@@ -4271,3 +4271,76 @@ class NFLPlayerGame(Base):
         Index("ix_nfl_player_game_season_week", "season", "week"),
         Index("ix_nfl_player_game_opp", "opponent", "season"),
     )
+
+
+class NFLStreakPick(Base):
+    """NFL Streak Finder board row: one per (season, week, player, market, run).
+
+    The NBA ``StreakPick`` shape keyed by (season, week) with nflverse ids and team
+    abbreviations. ``defense`` is the API's defense object (null when unknown). Times: run_at /
+    graded_at are tz-aware, commence_time is naive UTC.
+    """
+
+    __tablename__ = "pred_nfl_streak_picks"
+
+    id = Column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True)
+    season = Column(Integer, nullable=False)
+    week = Column(Integer, nullable=False)
+    game_date = Column(Date, nullable=False)
+    run_at = Column(DateTime(timezone=True), nullable=False)
+    player_id = Column(String(16), nullable=False)
+    player_name = Column(Text, nullable=True)
+    position = Column(String(8), nullable=True)
+    headshot_url = Column(Text, nullable=True)
+    team = Column(String(4), nullable=True)
+    opponent = Column(String(4), nullable=True)
+    is_home = Column(Boolean, nullable=True)
+    event_id = Column(Text, nullable=True)
+    commence_time = Column(DateTime, nullable=True)
+    market = Column(Text, nullable=False)
+    side = Column(Text, nullable=False)
+    line = Column(Numeric(asdecimal=False), nullable=True)
+    price = Column(Integer, nullable=True)
+    book = Column(Text, nullable=True)
+    best_price = Column(Integer, nullable=True)
+    best_book = Column(Text, nullable=True)
+    current_line = Column(Numeric(asdecimal=False), nullable=True)
+    current_price = Column(Integer, nullable=True)
+    tier = Column(Text, nullable=False)
+    near_miss_reason = Column(Text, nullable=True)
+    filters = Column(JSON().with_variant(JSONB(), "postgresql"), nullable=True)
+    warnings = Column(JSON().with_variant(JSONB(), "postgresql"), nullable=True)
+    defense = Column(JSON().with_variant(JSONB(), "postgresql"), nullable=True)
+    matchup_note = Column(Text, nullable=True)
+    matchup_source = Column(Text, nullable=True)
+    min_rate = Column(Numeric(asdecimal=False), nullable=True)
+    implied_prob = Column(Numeric(asdecimal=False), nullable=True)
+    edge = Column(Numeric(asdecimal=False), nullable=True)
+    rank_score = Column(Numeric(asdecimal=False), nullable=True)
+    total_games = Column(Integer, nullable=True)
+    withdrawn_reason = Column(Text, nullable=True)
+    closing_line = Column(Numeric(asdecimal=False), nullable=True)
+    closing_price = Column(Integer, nullable=True)
+    line_clv = Column(Numeric(asdecimal=False), nullable=True)
+    prob_clv = Column(Numeric(asdecimal=False), nullable=True)
+    actual_value = Column(Numeric(asdecimal=False), nullable=True)
+    result = Column(Text, nullable=True)
+    graded_at = Column(DateTime(timezone=True), nullable=True)
+    config_version = Column(Text, nullable=True)
+
+    __table_args__ = (
+        # side + tier let a run hold a carried (withdrawn) row beside its own scored row.
+        UniqueConstraint(
+            "season",
+            "week",
+            "player_id",
+            "market",
+            "run_at",
+            "side",
+            "tier",
+            name="uq_nfl_streak_pick_run",
+        ),
+        Index("ix_nfl_streak_pick_board", "season", "week", "tier", rank_score.desc()),
+        Index("ix_nfl_streak_pick_player", "player_id", "season", "week"),
+        Index("ix_nfl_streak_pick_run", "season", "week", "run_at"),
+    )

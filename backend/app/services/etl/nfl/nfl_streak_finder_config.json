@@ -1,0 +1,30 @@
+{
+  "config_version": "nfl-streak-v1",
+  "pass_bar": 0.90,
+  "near_floor": 0.80,
+  "snap_share_cutoff": 0.25,
+  "min_games": {
+    "l10": 10,
+    "l10_early": 8,
+    "position": 4,
+    "season": 5,
+    "venue": 4,
+    "rest_short": 3,
+    "rest_normal": 5,
+    "rest_long": 3
+  },
+  "rest_days": {"short_max": 5, "long_min": 9},
+  "history_seasons": 3,
+  "l10_window": 10,
+  "defense_tier_min_week": 5,
+  "tier_thirds": [11, 10, 11],
+  "max_missed_team_games": 3,
+  "position_filter_enabled": true,
+  "default_book": "fanduel",
+  "ladder": {
+    "passing_yards": [-75, -50, -25, 0, 25, 50, 75],
+    "receiving_yards": [-30, -20, -10, 0, 10, 20, 30],
+    "anytime_td": {"rungs": [0.5, 1.5]}
+  },
+  "markets": ["passing_yards", "receiving_yards", "anytime_td"]
+}
