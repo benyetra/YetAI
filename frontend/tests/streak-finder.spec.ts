@@ -29,7 +29,7 @@ async function expectFullCard(page: Page) {
   await expect(score).toContainText('17/18');
   await expect(dialog.getByTestId('streak-ladder')).toContainText('Line 24.5 (today)');
   await expect(dialog.getByTestId('streak-matchup').locator('tbody tr')).toHaveCount(4);
-  await expect(dialog.getByTestId('streak-matchup')).toContainText('Jan 14, 2026');
+  await expect(dialog.getByTestId('streak-matchup')).toContainText("Jan 14 '26");
   await expect(dialog.getByTestId('streak-season-toggle-position')).toContainText('vs J. Brunson');
 }
 

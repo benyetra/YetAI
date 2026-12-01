@@ -90,7 +90,7 @@ export default function StreakRow({
         <div className="sb-detail"><span className="badge badge-loss">Withdrawn · {withdrawnText(pick.withdrawn_reason as string)}</span></div>
       ) : (
         <>
-          {missText ? <div className="sb-detail sb-warn"><AlertTriangle size={13} aria-hidden /> Near miss: {missText}</div> : null}
+          {missText ? <div className="sb-detail sb-warn sb-near"><AlertTriangle size={13} aria-hidden /> Near miss: {missText}</div> : null}
           {warnings ? (
             <div className="sb-detail sb-warn" title={warnings}>
               <AlertTriangle size={13} aria-hidden /> {warnings}

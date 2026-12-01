@@ -60,9 +60,11 @@ describe('filterChip', () => {
     expect(c.label).toBe('Pos');
     expect(c.value).toBe('vs team');
   });
-  it('low sample shows a visible "2/10g" sample, not a percentage', () => {
+  it('low sample keeps the rate and shows "2/2 · min 10"', () => {
     const c = filterChip(filt({ status: 'low_sample', hits: 2, games: 2, rate: 1 }));
-    expect(c).toMatchObject({ tone: 'low', value: '2/10g', rateText: '100%', sample: '2/2' });
+    expect(c).toMatchObject({ tone: 'low', value: '100%', rateText: '100%', sample: '2/2 · min 10' });
+    expect(c.title).toContain('too few games to count: 2 of 10 needed');
+    expect(c.ariaLabel).toContain('too few games to count: 2 of 10 needed');
   });
   it('off has a dash and no sample', () => {
     const c = filterChip(filt({ status: 'off', hits: 0, games: 0, rate: null }));
@@ -96,7 +98,7 @@ describe('fmtEdge', () => {
 
 describe('fmtShortDate / fmtSigned', () => {
   it('formats dates and signed units', () => {
-    expect(fmtShortDate('2026-01-14')).toBe('Jan 14, 2026');
+    expect(fmtShortDate('2026-01-14')).toBe("Jan 14 '26");
     expect(fmtShortDate('bad')).toBe('bad');
     expect(fmtSigned(2.14, 'u')).toBe('+2.1u');
     expect(fmtSigned(-0.5, '%')).toBe('−0.5%');

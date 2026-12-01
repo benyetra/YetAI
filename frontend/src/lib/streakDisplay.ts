@@ -30,7 +30,7 @@ export type FilterChipTone = 'pass' | 'near' | 'fail' | 'low' | 'fallback' | 'of
 export interface FilterChip {
   tone: FilterChipTone;
   label: string;
-  /** Value line shown in the chip: "93%", "2g" (low sample), "vs team" (fallback), "—" (off). */
+  /** Value line shown in the chip: "93%" (low sample keeps its rate), "vs team" (fallback), "—" (off). */
   value: string;
   /** Plain hit-rate text ("93%" or "—"), whatever the chip shows. */
   rateText: string;
@@ -53,16 +53,18 @@ export function filterChip(f: StreakFilter): FilterChip {
   const tone = TONE[f.status] ?? 'off';
   const off = tone === 'off' || f.rate == null;
   const rateText = off ? '—' : fmtRate(f.rate);
-  const value = tone === 'low' ? `${f.games}/${f.min_games}g` : tone === 'fallback' ? 'vs team' : rateText;
-  const sample = f.games > 0 ? `${f.hits}/${f.games}` : '—';
+  const value = tone === 'fallback' ? 'vs team' : rateText;
+  const base = f.games > 0 ? `${f.hits}/${f.games}` : '—';
+  const sample = tone === 'low' && f.games > 0 ? `${base} · min ${f.min_games}` : base;
   const label = f.label;
   const sampleText = f.games > 0 ? `, ${f.hits} of ${f.games} games` : ', no games';
   const verdict = VERDICT[tone];
   const note = f.note && tone !== 'fallback' ? ` (${f.note})` : '';
+  const lowText = tone === 'low' ? `: ${f.games} of ${f.min_games} needed` : '';
   const ariaLabel = off
     ? `${f.label} ${verdict}${note}`
-    : `${f.label} ${rateText}${sampleText}, ${verdict}${note}`;
-  const title = off ? `${f.label}: ${verdict}` : `${f.label} ${rateText} · ${sample} games · ${verdict}${note}`;
+    : `${f.label} ${rateText}${sampleText}, ${verdict}${lowText}${note}`;
+  const title = off ? `${f.label}: ${verdict}` : `${f.label} ${rateText} · ${base} games · ${verdict}${lowText}${note}`;
   return { tone, label, value, rateText, sample, ariaLabel, title, icon: ICON[tone] };
 }
 
@@ -129,12 +131,12 @@ export function fmtWeekdayDate(iso: string): string {
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).replace(',', '');
 }
 
-/** "Jan 14, 2026" for an ISO date (no timezone shift). */
+/** "Jan 14 '26" for an ISO date (no timezone shift). */
 export function fmtShortDate(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return iso;
   const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1];
-  return mon ? `${mon} ${Number(m[3])}, ${m[1]}` : iso;
+  return mon ? `${mon} ${Number(m[3])} '${m[1].slice(2)}` : iso;
 }
 
 export const RESULT_TEXT = { hit: 'Hit', miss: 'Miss', push: 'Push' } as const;

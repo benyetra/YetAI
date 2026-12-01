@@ -45,7 +45,7 @@
 }
 .sb-chip-label { font-family: var(--sans); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 2px; }
 .sb-chip-val { font-size: 12.5px; font-weight: 600; display: inline-flex; gap: 3px; align-items: center; }
-.sb-chip-n { font-size: 10px; font-weight: 500; color: var(--text-2); opacity: 0.85; line-height: 1; }
+.sb-chip-n { white-space: nowrap; font-size: 10px; font-weight: 500; color: var(--text-2); opacity: 0.85; line-height: 1; }
 .sb-chip.is-short { outline: 2px solid var(--warn); outline-offset: 1px; }
 .sb-chip.t-pass { background: var(--win-soft); border-color: color-mix(in oklab, var(--win) 40%, var(--border)); color: var(--win); }
 .sb-chip.t-near { background: var(--warn-soft); border-color: color-mix(in oklab, var(--warn) 45%, var(--border)); color: var(--warn); }
@@ -60,6 +60,8 @@
 .sb-warn { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--warn); }
 .sb-warn svg { flex-shrink: 0; }
 .sb-detail { grid-column: 1 / -1; font-size: 12px; color: var(--text-2); }
+.sb-detail.sb-warn svg { color: var(--warn); }
+.sb-detail.sb-near { color: var(--warn); }
 .sb-result { font-family: var(--mono); font-size: 11.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
 .sb-result.r-hit { background: var(--accent-soft); color: var(--text); border-color: color-mix(in oklab, var(--accent) 45%, var(--border)); }
 .sb-result.r-miss { background: var(--surface-3); color: var(--text-3); }
@@ -86,6 +88,12 @@
   .sb-head { display: none; }
 }
 @media (max-width: 640px) {
+  .sb-record { flex-direction: column; align-items: flex-start; }
+  .sb-record-fresh { margin-left: 0; padding-left: 0; border-left: 0; }
+  .sb-matchup { width: 100%; table-layout: fixed; }
+  .sb-matchup th, .sb-matchup td { padding: 6px 4px; font-size: 11.5px; white-space: nowrap; }
+  .sb-matchup th:nth-child(1), .sb-matchup td:nth-child(1) { width: 25%; }
+  .sb-matchup th:nth-child(2), .sb-matchup td:nth-child(2) { width: 11%; }
   .sb-filters-btn { display: inline-flex; }
   .sb-filter-controls { display: none; flex-basis: 100%; flex-wrap: wrap; gap: 10px 12px; }
   .sb-filter-controls.is-open { display: flex; }

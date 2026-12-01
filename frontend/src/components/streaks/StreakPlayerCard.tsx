@@ -78,7 +78,7 @@ function Header({ pick, showGamble }: { pick: StreakPick; showGamble?: boolean }
         <span data-testid="streak-card-prop" style={{ fontSize: 18, fontWeight: 600, color: 'var(--text)' }}>{propLabel(pick)}</span>
         {' · '}
         {pick.price != null ? `${fmtOdds(pick.price)}${pick.book ? ` ${bookLabel(pick.book)}` : ''}` : 'No price'}
-        {better ? <span style={{ color: 'var(--text-3)' }}> · best {fmtOdds(pick.best_price as number)} {bookLabel(pick.best_book)}</span> : null}
+        {better ? <span style={{ color: 'var(--text-3)', whiteSpace: 'nowrap' }}> · best {fmtOdds(pick.best_price as number)} {bookLabel(pick.best_book)}</span> : null}
       </div>
       <div style={{ display: 'flex', gap: '4px 10px', flexWrap: 'wrap', alignItems: 'center', fontSize: 12.5, color: 'var(--text-2)' }}>
         <span className={`badge ${pick.tier === 'qualified' ? 'badge-ai' : 'badge-pending'}`} data-testid="streak-card-tier">
@@ -105,9 +105,9 @@ function MatchupTable({ detail }: { detail: StreakPickDetail }) {
       <h3 style={{ ...label, margin: '0 0 8px' }}>Matchup games</h3>
       {rows.length ? (
         <div className="data-table-wrap">
-          <table className="data-table">
+          <table className="data-table sb-matchup">
             <thead>
-              <tr><th>Date</th><th>Opp</th><th className="text-right">{detail.pick.market_label}</th><th className="text-right">Min</th><th className="text-right">Starter min</th><th>Result</th></tr>
+              <tr><th>Date</th><th>Opp</th><th className="text-right">{detail.pick.market_label}</th><th className="text-right">Min</th><th className="text-right">Opp min</th><th>Result</th></tr>
             </thead>
             <tbody>
               {rows.map((g) => (
