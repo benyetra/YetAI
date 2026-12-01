@@ -7,6 +7,8 @@ read (only the ladder is, with the same scoring functions). Rules-based filters,
 from __future__ import annotations
 
 import logging
+import threading
+import time
 from collections import defaultdict
 from datetime import date as date_type
 from datetime import datetime, timedelta, timezone
@@ -15,7 +17,7 @@ from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.api.v1.predictions import require_paid_tier
 from app.core.auth import get_current_user
@@ -28,18 +30,17 @@ from app.models.predictions_models import (
     TodayActivePlayers,
 )
 from app.services import odds_snapshots
-from app.services.cache_service import cache_service
 from app.services.etl.grading_window import eastern_today
 from app.services.etl.nba import streak_scoring as scoring
 from app.services.etl.nba._season import season_opener, season_start_year
-from app.services.etl.nba.streak_config import load_config, streak_flag
+from app.services.etl.nba.streak_config import load_config, odds_market, streak_flag
 from app.services.odds_math import Quote, best_quote, units_for_result
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/nba/streaks", tags=["predictions"])
 
-CACHE_TTL_SECONDS = 300  # backstop; a new run_at changes the key
+CACHE_TTL_SECONDS = 300  # backstop; a new run_at changes the board key
 TIERS = ("qualified", "near_miss")
 MARKET_LABELS = {
     "points": "PTS",
@@ -57,7 +58,7 @@ STAT_COLUMNS = ("points", "rebounds", "assists", "three_pt_made", "steals", "blo
 # ---------- access ----------
 
 
-async def streak_access(current_user: dict = Depends(get_current_user)) -> dict:
+def streak_access(current_user: dict = Depends(get_current_user)) -> dict:
     """Flag + tier gate. 401 comes from get_current_user; see STREAK-COMMON decision 8."""
     flag = streak_flag()
     is_admin = bool(current_user.get("is_admin"))
@@ -124,19 +125,26 @@ def _matchup(row: StreakPick) -> Optional[str]:
     return f"{opp} @ {team}" if row.is_home else f"{team} @ {opp}"
 
 
-async def _cached(key: str, build) -> dict:
-    """cache_service read-through; a cache failure never breaks the response."""
-    try:
-        hit = await cache_service.get(key)
-        if hit is not None:
-            return hit
-    except Exception:  # pragma: no cover - cache_service already swallows
-        logger.warning("streak cache get failed", exc_info=True)
+_CACHE: dict[str, tuple[float, dict]] = {}
+_CACHE_LOCK = threading.Lock()
+_CACHE_MAX = 256
+
+
+def _cached(key: str, build) -> dict:
+    """Process-level TTL read-through (routes are sync; each worker keeps its own copy)."""
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        hit = _CACHE.get(key)
+        if hit and hit[0] > now:
+            return hit[1]
     data = build()
-    try:
-        await cache_service.set(key, data, expire_seconds=CACHE_TTL_SECONDS)
-    except Exception:  # pragma: no cover
-        logger.warning("streak cache set failed", exc_info=True)
+    with _CACHE_LOCK:
+        if len(_CACHE) >= _CACHE_MAX:
+            for k in [k for k, (exp, _) in _CACHE.items() if exp <= now] or [
+                next(iter(_CACHE))
+            ]:
+                _CACHE.pop(k, None)
+        _CACHE[key] = (now + CACHE_TTL_SECONDS, data)
     return data
 
 
@@ -283,6 +291,19 @@ def _record_entries(db: Session, start: date_type, end: date_type) -> list[Strea
     """First published row per (game_date, player, market), graded hit/miss/push only."""
     rows = (
         db.query(StreakPick)
+        .options(
+            load_only(
+                StreakPick.id,
+                StreakPick.game_date,
+                StreakPick.player_id,
+                StreakPick.market,
+                StreakPick.tier,
+                StreakPick.run_at,
+                StreakPick.result,
+                StreakPick.price,
+                StreakPick.line_clv,
+            )
+        )
         .filter(
             StreakPick.game_date >= start,
             StreakPick.game_date <= end,
@@ -307,8 +328,15 @@ def _record_window(days: int) -> tuple[date_type, date_type]:
     return today - timedelta(days=days), today - timedelta(days=1)
 
 
-def _build_record(db: Session, days: int) -> dict:
+def _record(db: Session, days: int) -> dict:
+    """Cached on (days, end date): the board header reuses the days=30 entry."""
     start, end = _record_window(days)
+    return _cached(
+        f"nba_streaks:record:{days}:{end}", lambda: _build_record(db, days, start, end)
+    )
+
+
+def _build_record(db: Session, days: int, start: date_type, end: date_type) -> dict:
     entries = _record_entries(db, start, end)
     order = {m: i for i, m in enumerate(load_config().markets)}
     by_market = []
@@ -348,12 +376,29 @@ def _lines_as_of(
         db.query(func.max(OddsLineSnapshot.last_seen_at))
         .filter(
             OddsLineSnapshot.game_date == game_date,
-            OddsLineSnapshot.market.in_(list(markets)),
+            OddsLineSnapshot.market.in_([odds_market(m) for m in markets]),
             OddsLineSnapshot.last_seen_at <= _naive_utc(run_at),
         )
         .scalar()
     )
     return _iso(ts)
+
+
+def _newest(q, game_date: date_type, run_at: datetime) -> list:
+    """Newest published row per (player, market) up to ``run_at``: the board's row set.
+    ``q`` selects StreakPick or just the columns _order_and_rank/_sort_key read."""
+    newest: dict[tuple, Any] = {}
+    for r in (
+        q.filter(
+            StreakPick.game_date == game_date,
+            StreakPick.tier.in_(TIERS),
+            StreakPick.run_at <= run_at,
+        )
+        .order_by(StreakPick.run_at, StreakPick.id)
+        .all()
+    ):
+        newest[(r.player_id, r.market)] = r
+    return list(newest.values())
 
 
 def _games(rows: list[StreakPick]) -> list[dict]:
@@ -387,9 +432,13 @@ def _build_board(
     min_price: Optional[int],
 ) -> dict:
     cfg = load_config()
+    rec = _record(db, 30)
     record = {
         "days": 30,
-        **_record_tiers(_record_entries(db, *_record_window(30)), False),
+        **{
+            t: {k: v for k, v in rec["tiers"][t].items() if k != "avg_line_clv"}
+            for t in TIERS
+        },
     }
     base = {
         "date": game_date.isoformat(),
@@ -405,18 +454,10 @@ def _build_board(
     }
     if run_at is None:
         return base
-    q = db.query(StreakPick).filter(
-        StreakPick.game_date == game_date, StreakPick.tier.in_(TIERS)
-    )
     # The run stops re-scoring a prop once its game tips (and carries props that drop off as
     # withdrawn rows), so show each published prop at its newest row across the day's runs:
     # games that started before the latest run keep their picks, today and on past dates.
-    newest: dict[tuple, StreakPick] = {}
-    for r in q.filter(StreakPick.run_at <= run_at).order_by(
-        StreakPick.run_at, StreakPick.id
-    ):
-        newest[(r.player_id, r.market)] = r
-    run_rows = list(newest.values())
+    run_rows = _newest(db.query(StreakPick), game_date, run_at)
     # Tab badges: counts honour every filter except `tier`, so one tab's response still
     # carries the other tab's count.
     untiered = [
@@ -472,7 +513,11 @@ def _ladder_prices(db: Session, pick: StreakPick) -> dict[float, tuple[int, str]
     if not pick.player_name:
         return {}
     rows = odds_snapshots.quotes_at(
-        db, pick.game_date, pick.market, pick.player_name, _naive_utc(pick.run_at)
+        db,
+        pick.game_date,
+        odds_market(pick.market),
+        pick.player_name,
+        _naive_utc(pick.run_at),
     )
     sd = "o" if pick.side == "over" else "u"
     by_line: dict[float, list] = defaultdict(list)
@@ -505,14 +550,18 @@ def _ladder_prices(db: Session, pick: StreakPick) -> dict[float, tuple[int, str]
 def _build_card(db: Session, pick: StreakPick) -> dict:
     cfg = load_config()
     names = _matchup_names(db, [pick])
-    same = (
-        db.query(StreakPick)
-        .filter(
-            StreakPick.game_date == pick.game_date,
-            StreakPick.run_at == pick.run_at,
-            StreakPick.tier == pick.tier,
-        )
-        .all()
+    # Same row set and ordering as the board (its latest run for the date), from a few columns only.
+    same = _newest(
+        db.query(
+            StreakPick.id,
+            StreakPick.player_id,
+            StreakPick.market,
+            StreakPick.tier,
+            StreakPick.rank_score,
+            StreakPick.withdrawn_reason,
+        ),
+        pick.game_date,
+        _latest_run(db, pick.game_date) or pick.run_at,
     )
     rank = dict((r.id, k) for r, k in _order_and_rank(same)).get(pick.id)
 
@@ -612,18 +661,17 @@ def _build_card(db: Session, pick: StreakPick) -> dict:
 
 
 @router.get("/record")
-async def get_record(
+def get_record(
     days: int = Query(30, ge=1, le=365),
     db: Session = Depends(get_db),
     _user: dict = Depends(streak_access),
 ) -> dict:
-    key = f"nba_streaks:record:{days}:{_iso(_latest_run(db))}:{eastern_today()}"
-    return await _cached(key, lambda: _build_record(db, days))
+    return _record(db, days)
 
 
 @router.get("")
 @router.get("/", include_in_schema=False)
-async def get_board(
+def get_board(
     date: Optional[date_type] = Query(
         None, description="Game date (default: today, ET)"
     ),
@@ -640,13 +688,13 @@ async def get_board(
         f"nba_streaks:board:{game_date}:{_iso(run_at)}:{eastern_today()}"
         f":{tier}:{market}:{side}:{min_price}"
     )
-    return await _cached(
+    return _cached(
         key, lambda: _build_board(db, game_date, run_at, tier, market, side, min_price)
     )
 
 
 @router.get("/{pick_id}")
-async def get_card(
+def get_card(
     pick_id: int,
     db: Session = Depends(get_db),
     _user: dict = Depends(streak_access),
