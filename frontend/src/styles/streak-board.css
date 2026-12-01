@@ -37,6 +37,8 @@
 .sb-row:hover .sb-chev, .sb-row:focus-within .sb-chev { color: var(--text-2); transform: translateX(2px); }
 .sb-name { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .sb-sub-wrap { flex-wrap: wrap; row-gap: 0; } /* week leagues: the kickoff drops to its own line rather than truncating */
+.sb-row-wk:last-child { padding-bottom: 16px; }
+@media (min-width: 1281px) { .sb-sub-wrap .sb-kick { flex-basis: 100%; } .sb-kick-dot { display: none; } } /* wide rows: kickoff on its own line, no dangling dot */
 .sb-sub { display: flex; gap: 6px; align-items: center; font-size: 11.5px; color: var(--text-3); margin-top: 2px; white-space: nowrap; }
 .sb-prop { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .sb-price { display: block; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 600; line-height: 1.15; }
@@ -119,6 +121,11 @@
   .sb-matchup th, .sb-matchup td { padding: 6px 4px; font-size: 11.5px; white-space: nowrap; }
   .sb-matchup th:nth-child(1), .sb-matchup td:nth-child(1) { width: 25%; }
   .sb-matchup th:nth-child(2), .sb-matchup td:nth-child(2) { width: 11%; }
+  .sb-matchup-opp th:nth-child(1), .sb-matchup-opp td:nth-child(1) { width: 42%; }
+  .sb-matchup-opp th:nth-child(2), .sb-matchup-opp td:nth-child(2) { width: auto; }
+  .sb-matchup-opp th { white-space: normal; line-height: 1.15; vertical-align: bottom; }
+  .sb-week { flex: 1 1 100%; justify-content: space-between; }
+  .sb-week-label { flex: 1; }
   .sb-filters-btn { display: inline-flex; }
   .sb-filter-controls { display: none; flex-basis: 100%; flex-wrap: wrap; gap: 10px 12px; }
   .sb-filter-controls.is-open { display: flex; }
@@ -143,3 +150,4 @@
 .sb-week-now { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); min-height: 12px; }
 .sb-week-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--accent); }
 .sb-empty-week { display: grid; gap: 12px; justify-items: center; text-align: center; }
+.sb-week-now.is-sub { color: var(--text-3); }

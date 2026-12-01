@@ -28,14 +28,14 @@ export default function StreakRow({
     pick.best_price != null && pick.price != null && pick.best_price > pick.price
       ? pick
       : null;
-  const missText = pick.tier === 'near_miss' ? nearMissText(pick) : '';
+  const missText = pick.tier === 'near_miss' ? nearMissText(pick, league.explainLowSample) : '';
   const warnings = pick.warnings.map(warningText).join(' · ');
   const chips = pick.filters.map((f) => filterChip(f, pick.defense));
   const summaryId = `sb-sum-${pick.id}`;
   return (
     // The whole row opens the card for pointer users; keyboard users get the one name button (a single tab stop).
     <li
-      className={`sb-row${withdrawn ? ' is-withdrawn' : ''}`}
+      className={`sb-row${withdrawn ? ' is-withdrawn' : ''}${league.slateUnit === 'week' ? ' sb-row-wk' : ''}`}
       data-testid="streak-row"
       onClick={(e) => { if (!(e.target as HTMLElement).closest('a,button')) onOpen(pick); }}
     >
@@ -48,7 +48,9 @@ export default function StreakRow({
           <div className={`sb-sub${league.slateUnit === 'week' ? ' sb-sub-wrap' : ''}`} title={`${pick.position ? `${pick.position} · ` : ''}${pick.matchup}${pick.tip_time ? ` · ${league.fmtTip(pick.tip_time)}` : ''}`}>
             <TeamGlyph abbr={pick.team_abbr} league={league.glyphLeague} size={16} />
             <span className="mono">{pick.position ? `${pick.position} · ` : ''}{pick.matchup}</span>
-            {pick.tip_time ? <span className="mono">· {league.fmtTip(pick.tip_time)}</span> : null}
+            {pick.tip_time ? (league.slateUnit === 'week'
+              ? <span className="mono sb-kick"><span className="sb-kick-dot">· </span>{league.fmtTip(pick.tip_time)}</span>
+              : <span className="mono">· {league.fmtTip(pick.tip_time)}</span>) : null}
           </div>
         </div>
       </div>

@@ -64,6 +64,14 @@ for (const s of [{ w: 1440, h: 900 }, { w: 390, h: 844 }]) {
       await scrollPanel(page, 'end'); await shot(page, 'card-td-bottom');
     });
 
+    test('no previous games', async ({ page }) => {
+      const id = nfl.board.picks[0].id;
+      await go(page, URL, { details: { [id]: { ...nfl.receiving, pick: { ...nfl.receiving.pick, ...nfl.board.picks[0] }, matchup_games: [] } } });
+      await rows(page).first().getByRole('button', { name: /Open/ }).click();
+      await expect(page.getByTestId('streak-matchup-empty')).toContainText('No previous games against');
+      await scrollPanel(page, 'end'); await shot(page, 'card-no-previous-games');
+    });
+
     test('neutral site', async ({ page }) => {
       await go(page, URL, { board: withNeutralPick(nfl.board) });
       await expect(rows(page).first()).toContainText('DAL vs PHI');

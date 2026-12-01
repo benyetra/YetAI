@@ -89,7 +89,7 @@ export function filterChip(f: StreakFilter, defense?: StreakDefense | null): Fil
   const rateText = off ? '—' : fmtRate(f.rate);
   const value = rateText;
   const base = f.games > 0 ? `${f.hits}/${f.games}` : '—';
-  const sample = base;
+  const sample = off && f.key === 'venue' && /neutral/i.test(f.note ?? '') ? 'neutral' : base;
   const label = tone === 'fallback' ? `${f.label}·team` : f.label;
   const sampleText = f.games > 0 ? `, ${f.hits} of ${f.games} games` : ', no games';
   const verdict = VERDICT[tone];
@@ -116,8 +116,11 @@ export function propLabel(pick: Pick<StreakPick, 'market' | 'market_label' | 'si
 }
 
 /** Why a near miss missed, in the pick's own words. */
-export function nearMissText(pick: Pick<StreakPick, 'near_miss_detail' | 'near_miss_reason'>): string {
-  if (pick.near_miss_detail) return pick.near_miss_detail;
+export function nearMissText(pick: Pick<StreakPick, 'near_miss_detail' | 'near_miss_reason'> & { filters?: StreakPick['filters'] }, explainLowSample = false): string {
+  if (pick.near_miss_detail) {
+    const low = explainLowSample && pick.near_miss_reason === 'low_sample' ? pick.filters?.find((f) => f.status === 'low_sample') : undefined;
+    return low ? `${pick.near_miss_detail}: below the ${low.min_games}-game minimum` : pick.near_miss_detail;
+  }
   if (pick.near_miss_reason === 'low_sample') return 'Too few games';
   if (pick.near_miss_reason === 'rate_short') return 'Hit rate just short';
   return '';

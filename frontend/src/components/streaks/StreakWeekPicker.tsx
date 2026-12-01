@@ -19,6 +19,8 @@ export default function StreakWeekPicker({
   const boardWeek = board?.season != null && board.week != null ? { season: board.season, week: board.week } : null;
   const cur = state.season != null && state.week != null ? { season: state.season, week: state.week } : defaultWeek ?? boardWeek;
   const isCurrent = state.week == null || sameWeek(cur, defaultWeek);
+  // Reserve the sub-line under the label for every week so the label never jumps.
+  const earlier = !!cur && !!defaultWeek && (cur.season < defaultWeek.season || (cur.season === defaultWeek.season && cur.week < defaultWeek.week));
   const { prev, next } = weekNav(board?.weeks ?? [], cur, defaultWeek);
   const label = !cur ? '' : board?.weeks?.find((w) => sameWeek(w, cur))?.label ?? (sameWeek(cur, boardWeek) ? board?.week_label : undefined) ?? `Week ${cur.week}`;
   // The default week is written as no params at all, so the plain URL stays the current week.
@@ -30,7 +32,7 @@ export default function StreakWeekPicker({
       </button>
       <span className="sb-week-label" aria-live="polite">
         <span className="sb-week-name">{label || ' '}</span>
-        {isCurrent && cur ? <span className="sb-week-now"><span aria-hidden className="sb-week-dot" />This week<span className="sr-only"> (current week)</span></span> : null}
+        {isCurrent && cur ? <span className="sb-week-now"><span aria-hidden className="sb-week-dot" />This week<span className="sr-only"> (current week)</span></span> : cur ? <span className="sb-week-now is-sub">{earlier ? 'Final' : 'Upcoming'}</span> : null}
       </span>
       <button type="button" className="btn btn-sm sb-week-btn" aria-label="Next week" disabled={!next} onClick={() => next && go(next)}>
         <ChevronRight size={16} aria-hidden />

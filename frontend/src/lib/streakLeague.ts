@@ -28,6 +28,8 @@ export interface StreakLeague {
   logColumns: { minutes: boolean; snapPct: boolean };
   /** Game time text: NBA "7:30 PM ET", NFL "Sun 1:00 PM ET". */
   fmtTip: (iso: string | null | undefined) => string;
+  /** Near-miss text spells out a below-minimum sample ("below the 4-game minimum"). */
+  explainLowSample: boolean;
   /** Whether a link to the page is on (env flag). */
   uiFlag: () => boolean;
   copy: {
@@ -64,6 +66,7 @@ export const NBA_STREAK_LEAGUE: StreakLeague = {
   slateUnit: 'day',
   logColumns: { minutes: true, snapPct: false },
   fmtTip: fmtEtTip,
+  explainLowSample: false,
   uiFlag: () => isStreakFinderUiEnabled(),
   copy: {
     paywallTitle: 'Streak Finder is a PRO feature',
@@ -94,11 +97,12 @@ export const NFL_STREAK_LEAGUE: StreakLeague = {
   slateUnit: 'week',
   logColumns: { minutes: false, snapPct: true },
   fmtTip: fmtKickoff,
+  explainLowSample: true,
   uiFlag: () => isNflStreakFinderUiEnabled(),
   copy: {
     paywallTitle: 'Streak Finder is a PRO feature',
     paywallBody: "Rules-based NFL props that clear 90% on five filters, with the sample behind every number. Upgrade to see this week's board.",
-    subtitle: "A rules-based filter: five hit-rate checks against this week's line. NFL samples are small, so every sample size is shown. It surfaces props with a long record, not a guaranteed edge.",
+    subtitle: "A rules-based filter: five hit-rate checks against this week's line. NFL samples are small, so each is shown.",
     slateWord: 'this week',
     excludedLabel: 'Under 25% snaps (not counted)',
     excludedSummary: 'under 25% snaps',

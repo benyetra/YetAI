@@ -262,7 +262,7 @@ export function LadderChart({ ladder, side = 'over', market }: { ladder: StreakL
               <YAxis tick={AXIS} tickLine={false} axisLine={false} domain={[0, 100]} ticks={[0, 50, 90, 100]} unit="%" />
               <Tooltip content={<Tip onActive={setSel} />} cursor={{ fill: 'rgba(255,255,255,0.05)' }} isAnimationActive={false} />
               <ReferenceLine y={PASS_RATE * 100} stroke={LINE_COLOR} strokeDasharray="4 3" strokeOpacity={0.8} />
-              <Bar dataKey="pct" isAnimationActive={!reduced} radius={[2, 2, 0, 0]} onClick={(_d, i) => setSel(rows[i].text)} cursor="pointer">
+              <Bar dataKey="pct" maxBarSize={rows.length <= 3 ? 56 : undefined} isAnimationActive={!reduced} radius={[2, 2, 0, 0]} onClick={(_d, i) => setSel(rows[i].text)} cursor="pointer">
                 {data.map((r) => (
                   <Cell key={r.key} fill={TONE_FILL[r.tone]} stroke={r.today ? 'var(--text)' : 'none'} strokeWidth={r.today ? 2 : 0} />
                 ))}
@@ -271,7 +271,14 @@ export function LadderChart({ ladder, side = 'over', market }: { ladder: StreakL
             </BarChart>
           </ResponsiveContainer>
           </div>
-          <div className="mono" aria-hidden data-testid="streak-ladder-caption" style={{ marginLeft: 26, marginRight: 8, textAlign: 'center', fontSize: 10, color: 'var(--text-3)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Line</div>
+          {rows.length <= 3 && rows.some((r) => r.today) ? (
+            // Few rungs: the caption sits on today's rung, not between them.
+            <div className="mono" aria-hidden data-testid="streak-ladder-caption" style={{ display: 'flex', marginLeft: 26, marginRight: 8, fontSize: 10, color: 'var(--text-3)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+              {rows.map((r) => <span key={r.key} style={{ flex: 1, textAlign: 'center' }}>{r.today ? 'Line' : ''}</span>)}
+            </div>
+          ) : (
+            <div className="mono" aria-hidden data-testid="streak-ladder-caption" style={{ marginLeft: 26, marginRight: 8, textAlign: 'center', fontSize: 10, color: 'var(--text-3)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Line</div>
+          )}
           <div className="mono" aria-hidden style={{ display: 'flex', marginLeft: 26, marginRight: 8, fontSize: 10, color: 'var(--text-3)' }}>
             {rows.map((r) => (
               <span key={r.key} style={{ flex: 1, minWidth: 0, textAlign: 'center', lineHeight: 1.35, color: r.today ? 'var(--text)' : undefined }}>

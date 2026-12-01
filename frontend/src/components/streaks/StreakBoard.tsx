@@ -122,7 +122,7 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      <StreakRecordLine record={record} linesAsOf={board?.lines_as_of ?? null} starters={board?.starters ?? ''} pastDate={isPast ? (league.slateUnit === 'week' ? board?.date ?? state.date : state.date) : null} pastLabel={isPast && league.slateUnit === 'week' ? board?.week_label ?? null : null} tier={state.tab === 'all' ? 'qualified' : state.tab} anyPrice={(board?.picks ?? []).some((p) => p.price != null)} />
+      <StreakRecordLine record={record} linesAsOf={league.slateUnit === 'week' && counts && counts.qualified === 0 && counts.near_miss === 0 && !board?.picks.length ? null : board?.lines_as_of ?? null} starters={board?.starters ?? ''} pastDate={isPast ? (league.slateUnit === 'week' ? board?.date ?? state.date : state.date) : null} pastLabel={isPast && league.slateUnit === 'week' ? board?.week_label ?? null : null} tier={state.tab === 'all' ? 'qualified' : state.tab} anyPrice={(board?.picks ?? []).some((p) => p.price != null)} />
       <StreakFilters state={state} board={board} onChange={update} defaultWeek={defaultWeek} />
       <div className="tabs sb-tabs" role="tablist" aria-label="Tier" style={{ justifySelf: 'start' }}>
         {tabs.map(([key, label, n]) => (

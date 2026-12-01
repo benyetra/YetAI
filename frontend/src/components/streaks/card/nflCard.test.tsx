@@ -54,7 +54,7 @@ describe('NFL card', () => {
     const t = screen.getByTestId('streak-matchup');
     const txt = t.textContent ?? '';
     expect(txt).toContain('Games vs PHI');
-    expect(txt).toContain('2025 · W13');
+    expect(txt).toContain('2025 W13');
     expect(txt).not.toMatch(/\bMin\b/);
   });
   it('empty state', async () => {

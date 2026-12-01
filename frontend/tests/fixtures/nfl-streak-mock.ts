@@ -1,4 +1,6 @@
 import type { Page, Route } from '@playwright/test';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import engine from './nfl-streak-engine-api.json';
 import ours from './nfl-streak-api.json';
 
@@ -78,8 +80,9 @@ export async function mockNflStreaks(page: Page, mode: NflMode = {}): Promise<st
   const json = (route: Route, status: number, body: unknown) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route('**/api/**', (route) => json(route, 200, { status: 'success' }));
   await page.route('**/api/auth/me', (route) => json(route, 200, { status: 'success', user }));
-  // Headshots are external: abort so the initials fallback shows (never a flat disc).
-  await page.route('https://static.www.nfl.com/**', (route) => route.abort());
+  // Headshots are external: CeeDee Lamb's loads (a local PNG), every other URL is broken so the initials fallback shows.
+  const png = readFileSync(join(__dirname, 'headshot.png'));
+  await page.route('https://static.www.nfl.com/**', (route) => route.request().url().includes('000036358') ? route.fulfill({ status: 200, contentType: 'image/png', body: png }) : route.abort());
   await page.route(/\/api\/v1\/nfl\/streaks/, (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;

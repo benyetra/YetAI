@@ -59,7 +59,7 @@ function Header({ pick, showGamble, isPast }: { pick: StreakPick; showGamble?: b
   const league = useStreakLeague();
   const better = pick.best_price != null && pick.price != null && pick.best_price > pick.price;
   const tip = pick.tip_time ? league.fmtTip(pick.tip_time) : '';
-  const miss = pick.tier === 'near_miss' ? nearMissText(pick) : '';
+  const miss = pick.tier === 'near_miss' ? nearMissText(pick, league.explainLowSample) : '';
   const withdrawn = !!pick.withdrawn_reason;
   const moved = movedLine(pick);
   const canGamble = !!showGamble && !withdrawn && !pick.result && pick.price != null && moved?.kind !== 'line';
@@ -128,13 +128,12 @@ function OpponentGamesTable({ detail }: { detail: StreakPickDetail }) {
       <h3 style={{ ...label, margin: '0 0 8px' }}>{league.copy.matchupTitle.replace('opponent', opp)}</h3>
       {rows.length ? (
         <div className="data-table-wrap">
-          <table className="data-table sb-matchup">
-            <thead><tr><th>Date</th><th>Season</th><th className="text-right">{detail.pick.market_label}</th><th className="text-right">Snap %</th><th>Result</th></tr></thead>
+          <table className="data-table sb-matchup sb-matchup-opp">
+            <thead><tr><th>Game</th><th className="text-right">{detail.pick.market_label}</th><th className="text-right">Snap %</th><th>Result</th></tr></thead>
             <tbody>
               {rows.map((g) => (
                 <tr key={`${g.date}-${g.opponent_abbr}`}>
-                  <td className="mono">{fmtShortDate(g.date)}</td>
-                  <td className="mono">{g.season}{g.week != null ? ` · W${g.week}` : ''}</td>
+                  <td className="mono">{fmtShortDate(g.date)} · {g.season}{g.week != null ? ` W${g.week}` : ''}</td>
                   <td className="mono text-right">{g.value}</td>
                   <td className="mono text-right">{g.snap_pct != null ? `${Math.round(g.snap_pct * 100)}%` : '—'}</td>
                   <td>{g.result ? <span className={`badge ${g.result === 'hit' ? 'badge-ai' : 'badge-pending'}`}>{RESULT_TEXT[g.result]}</span> : '—'}</td>
