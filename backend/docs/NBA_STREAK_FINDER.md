@@ -1,0 +1,109 @@
+# NBA Streak Finder
+
+A **rules-based filter, not a proven edge.** It lists NBA player props (FanDuel line of record) whose
+historical hit rate clears a bar in five independent slices. It shows prices, sample sizes and its own
+graded record plainly. It does not feed auto-pick. Backtest and caveats:
+`docs/streak-finder-backtest-2026-11-30.md`.
+
+## The rules
+
+A **hit** is strict over/under against the line; a push is dropped from hits and games; games under the
+minutes cutoff are excluded (shown greyed on the card). PRA = pts + reb + ast. Both sides are scored;
+the kept side has the higher L10 rate (tie: higher minimum rate, then over).
+
+Five filters, each hits/games over its own pool:
+
+| key | pool | min games |
+|---|---|---|
+| `l10` | last 10 counted games (this season, then last; early-season fill flagged) | 10 (8 early season) |
+| `position` | games vs tonight's projected opposing starter at the player's slot (fallback "vs team") | 3 |
+| `season` | this season | 10 |
+| `venue` | this season, same home/away | 5 |
+| `rest` | this season, same rest state (`days_rest == 1` is back-to-back; else rested) | b2b 3, rested 5 |
+
+Informational sixth result `position_all` (every opposing starter at that slot this season) never affects tier or rank.
+
+Tiers: **Qualified** = all five at or above `pass_bar` with enough games and no vs-team fallback.
+**Near Miss** = exactly one of: one filter at 80-90% (`rate_short`); one filter short of its minimum games
+(`low_sample`); the position filter on the vs-team fallback at 90%+ (`team_fallback`); L10 at 8/10 (`l10_8of10`).
+Anything else is `none`. Early season, the season filter cannot count toward Qualified before 10 games.
+Warnings (`questionable`, `doubtful`, `minutes_restriction`, `early_season`) never remove a pick.
+Rank: lowest filter rate desc, then edge (lowest rate minus implied probability of the price), then total games.
+
+## Config (`backend/app/services/etl/nba/streak_finder_config.json`, loader `streak_config.py`)
+
+| key | default | meaning |
+|---|---|---|
+| `config_version` | `streak-v1` | saved on every pick |
+| `pass_bar` | 0.90 | rate needed to pass a filter |
+| `near_floor` | 0.80 | lowest rate that is a near miss |
+| `minutes_cutoff` | 10 | games under this are excluded |
+| `min_games.l10` / `l10_early` | 10 / 8 | L10 minimum (normal / early season) |
+| `min_games.position` / `season` / `venue` | 3 / 10 / 5 | per filter |
+| `min_games.rest_b2b` / `rest_rested` | 3 / 5 | rest filter, per state |
+| `history_seasons` | 3 | this season plus two earlier |
+| `l10_window` | 10 | games in the L10 filter |
+| `position_filter_enabled` | true | false = four-filter mode, position status `off` |
+| `default_book` | `fanduel` | line of record |
+| `position_overrides` | `{}` | `{player_id: slot}` manual slot fixes |
+| `ladder_offsets` | -3..3 | card ladder around the line |
+| `markets` | 7 markets | points, rebounds, assists, three_pt_made, pra, steals, blocks |
+
+Never hard-code a threshold elsewhere; change the file and bump `config_version`.
+
+## Flags
+
+| `NBA_STREAK_FINDER_ENABLED` | pipeline task | API |
+|---|---|---|
+| unset / `0` | no-ops (`{"status": "disabled"}`) | 404 `{"detail": "streak_finder_disabled"}` for everyone |
+| `admin` | runs | admins only; others get the same 404 |
+| `1` / `true` / `all` | runs | paid tiers (403 free tier); admins always |
+
+Frontend link: `NEXT_PUBLIC_NBA_STREAK_FINDER_UI` (off by default; admins always see the link).
+One function, `streak_flag()` in `streak_config.py`, serves the task and the API.
+
+## Schedule
+
+- Last phase (`streak_finder`, non-critical) of `NBA_PHASES` and `NBA_PREGAME_PHASES` in `app/tasks/etl_pipeline.py`: re-scores after each refresh, withdraws, grades.
+- Beat `nba-streak-finder` at 10:30 ET (board ready by 11:00); listed in `PIPELINE_ENQUEUE_CATALOG` so admins can move, disable or fire it. No Odds API credits.
+- Task: `app.tasks.etl_pipeline.nba.streak_finder`; `streak_finder.run(now=None, *, grade=True)`. Idempotent; never raises into the pipeline.
+
+## Endpoints (`/api/v1/nba/streaks`, `app/api/v1/nba_streaks.py`)
+
+- `GET /?date=&tier=qualified|near_miss&market=&side=over|under&min_price=-250` board (latest run; past dates show each published pick at its newest row, graded when settled; withdrawn picks last).
+- `GET /{pick_id}` card: pick, game log, ladder, matchup games.
+- `GET /record?days=30` graded record by tier and market.
+
+Board and record responses are cached (`cache_service`, keyed by date + latest `run_at`, 5 min TTL backstop).
+Full shapes: `docs/api/openapi*.json`.
+
+## Grading and the record
+
+- `pred_nba_streak_picks` holds one row per (game_date, player, market, run_at). Withdrawals carry the published line/price/tier plus a `withdrawn_reason`.
+- Grading (in `run`, or alone) fills `actual_value` and `result` hit/miss/push at the row's own line and side. **Void** = no box row (or 0 minutes) once the date is a day past: did not play or postponed. Stays ungraded while the game could be pending. Re-grading is idempotent.
+- CLV: `closing_line`, `closing_price`, `line_clv`, `prob_clv` via `closing_quotes` + `prop_clv.clv_vs_close`.
+- **Record counting (first-published rule):** one entry per (game_date, player, market), the first run that published it as qualified or near miss, at that run's line, price and tier. A pick later withdrawn still counts at its first line. Voids are excluded. `hit_rate = hits / (hits + misses)`; units at 1u via `odds_math.units_for_result`; `roi = units / (hits + misses + pushes)`.
+
+## Go-live runbook
+
+1. `cd backend && alembic upgrade head` (adds `pred_recent_games` columns `team_id`, `started`, `days_rest`, `position`, and `pred_nba_streak_picks`).
+2. Backfill the context columns: `PYTHONPATH=. python scripts/nba_streak_backfill.py` (dry run, default), then `--apply` (optionally `--since YYYY-MM-DD`).
+3. Set `NBA_STREAK_FINDER_ENABLED=admin`; deploy.
+4. Check the board as an admin by 11:00 ET: games present, lines recent, positions/starters sensible, no unmatched-name spike in logs.
+5. Once enough days have accumulated, backtest on prod snapshots (below). Review the record endpoint honestly; do not tune to it.
+6. Set `NBA_STREAK_FINDER_ENABLED=1` and the frontend flag `NEXT_PUBLIC_NBA_STREAK_FINDER_UI`.
+
+Rollback: set the flag to `0` (the table stays; nothing else changes).
+
+## Rerun the backtest
+
+```bash
+cd backend
+DATABASE_URL=<local db> PYTHONPATH=. python scripts/nba_streak_backtest.py \
+  --start 2025-11-15 --end 2026-04-12 --markets rebounds,assists --t-minus 360 \
+  --holdout-days 30 --sensitivity 0.85,0.95 --out-dir /tmp/streak [--four-filter] [--config PATH]
+```
+
+It needs `team_id`/`started` filled (run the backfill first) and `odds_line_snapshots`. Non-local hosts are
+refused unless `--i-mean-production` is passed (sqlite file URLs count as local). Use `--line-time 12:00`
+(default) instead of `--t-minus` to mirror the live line. Output is a CSV plus a markdown report per run.
