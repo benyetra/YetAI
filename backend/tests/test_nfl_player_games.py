@@ -197,6 +197,16 @@ def test_field_cleaning_and_filtering():
     assert r["attempts"] == 30
 
 
+def test_two_way_player_with_offensive_usage_keeps_row():
+    sched = [game(2026, 1, "JAX", "CAR", "2026-09-13")]
+    recs = [
+        weekly("hunter", "JAX", 1, season=2026, position="CB", targets=2, carries=1),
+        weekly("cb", "JAX", 1, season=2026, position="CB", targets=0, carries=0),
+    ]
+    rows, _ = build(recs, sched)
+    assert [(r["player_id"], r["position"]) for r in rows] == [("hunter", "CB")]
+
+
 def test_weeks_filter():
     sched = [
         game(2024, 1, "KC", "BAL", "2024-09-05"),

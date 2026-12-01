@@ -25,6 +25,9 @@ Rules:
 - Stats are copied as the frame has them (nflverse zero-fills, so a QB's receiving
   columns are 0, not NULL); a value the frame lacks or holds as NaN is stored NULL.
 - A player who did not play has no row: rows come only from the weekly frame.
+- Rows: every QB/RB/WR/TE/FB row, plus any other position with an attempt, carry or
+  target (two-way players such as Travis Hunter are listed CB by nflverse; an OL on a
+  tackle-eligible catch also lands). ``position`` is stored as nflverse lists it.
 - A weekly row whose game is not in the schedule is skipped (counted), never guessed.
 """
 
@@ -255,8 +258,10 @@ def build_rows(
     unscheduled = 0
     for rec in weekly_records:
         position = (_str(rec.get("position")) or "").upper()
-        if position not in SKILL_POSITIONS:
-            continue
+        if position not in SKILL_POSITIONS and not any(
+            (_int(rec.get(c)) or 0) > 0 for c in ("attempts", "carries", "targets")
+        ):
+            continue  # two-way players (Travis Hunter, listed CB) keep offensive rows
         pid = _str(rec.get("player_id"))
         season, week = _int(rec.get("season")), _int(rec.get("week"))
         if not (pid and season and week):
