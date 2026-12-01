@@ -3,6 +3,7 @@ import {
   buildGamblyUrl,
   gamblyLegFromDiscoveryRow,
   gamblyLegFromPick,
+  gamblyLegFromProp,
   gamblyLegFromProjection,
   gamblyLegFromSlipItem,
   gamblyPrompt,
@@ -216,5 +217,19 @@ describe('gamblyLegFromDiscoveryRow', () => {
         },
       ),
     ).toBe('Aaron Judge to record a hit');
+  });
+});
+
+describe('gamblyLegFromProp', () => {
+  it('builds an explicit prop leg', () => {
+    expect(
+      gamblyLegFromProp({ player: 'Jayson Tatum', side: 'over', line: 24.5, market: 'points', price: -140, book: 'fanduel' }),
+    ).toBe('Jayson Tatum Over 24.5 points (-140) at FanDuel');
+    expect(
+      gamblyLegFromProp({ player: 'Stephen Curry', side: 'under', line: 3.5, market: 'three_pt_made', price: null, book: null }),
+    ).toBe('Stephen Curry Under 3.5 threes');
+    expect(gamblyLegFromProp({ player: 'X', side: 'over', line: 1.5, market: 'pra', price: 105 })).toBe(
+      'X Over 1.5 points + rebounds + assists (+105)',
+    );
   });
 });

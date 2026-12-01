@@ -5,7 +5,7 @@ import {
   type TeamColorLeague,
   type TeamColorPair,
 } from '@/lib/team-colors-registry.generated';
-import { inferLogoLeague, normalizeTeamSlug } from '@/lib/team-logos';
+import { inferLogoLeague, normalizeTeamSlug, registryAbbr } from '@/lib/team-logos';
 
 export type { TeamColorLeague, TeamColorPair };
 
@@ -30,7 +30,7 @@ export function teamColors(
   const slug = normalizeTeamSlug(name);
   if (slug && reg.byName[slug]) return reg.byName[slug];
 
-  const upper = (opts.abbr || name).trim().toUpperCase();
+  const upper = registryAbbr(colorLeague, opts.abbr || name);
   if (upper.length <= 4 && reg.byAbbr[upper]) return reg.byAbbr[upper];
 
   return DEFAULT_COLORS;

@@ -1,0 +1,2296 @@
+{
+  "board": {
+    "date": "2026-11-30",
+    "run_at": "2026-11-30T17:02:11Z",
+    "lines_as_of": "2026-11-30T15:42:00Z",
+    "starters": "projected",
+    "position_filter_enabled": true,
+    "counts": {
+      "qualified": 5,
+      "near_miss": 9
+    },
+    "markets": [
+      "points",
+      "rebounds",
+      "assists",
+      "three_pt_made",
+      "pra",
+      "steals",
+      "blocks"
+    ],
+    "games": [
+      {
+        "event_id": "e1a9",
+        "matchup": "BOS @ NYK",
+        "away_abbr": "BOS",
+        "home_abbr": "NYK",
+        "tip_time": "2026-12-01T00:30:00Z"
+      },
+      {
+        "event_id": "f37c",
+        "matchup": "DEN @ OKC",
+        "away_abbr": "DEN",
+        "home_abbr": "OKC",
+        "tip_time": "2026-12-01T01:00:00Z"
+      },
+      {
+        "event_id": "b20d",
+        "matchup": "MIL @ LAL",
+        "away_abbr": "MIL",
+        "home_abbr": "LAL",
+        "tip_time": "2026-12-01T03:30:00Z"
+      }
+    ],
+    "record": {
+      "days": 30,
+      "qualified": {
+        "picks": 41,
+        "hits": 30,
+        "misses": 10,
+        "pushes": 1,
+        "hit_rate": 0.75,
+        "units": 2.1,
+        "roi": 0.051
+      },
+      "near_miss": {
+        "picks": 63,
+        "hits": 41,
+        "misses": 21,
+        "pushes": 1,
+        "hit_rate": 0.661,
+        "units": -3.4,
+        "roi": -0.054
+      }
+    },
+    "picks": [
+      {
+        "id": 101,
+        "player_id": 1628369,
+        "player_name": "Jayson Tatum",
+        "team_abbr": "BOS",
+        "opponent_abbr": "NYK",
+        "is_home": false,
+        "event_id": "e1a9",
+        "matchup": "BOS @ NYK",
+        "tip_time": "2026-12-01T00:30:00Z",
+        "market": "points",
+        "market_label": "PTS",
+        "side": "over",
+        "line": 22.5,
+        "price": -150,
+        "book": "fanduel",
+        "best_price": -138,
+        "best_book": "draftkings",
+        "current_line": 22.5,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 10,
+            "games": 10,
+            "rate": 1.0,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 4,
+            "games": 4,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": "vs O. Anunoby"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 18,
+            "games": 19,
+            "rate": 0.947,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 9,
+            "games": 9,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Rested",
+            "hits": 14,
+            "games": 15,
+            "rate": 0.933,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs SF",
+            "hits": 16,
+            "games": 17,
+            "rate": 0.941,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting SFs this season"
+          }
+        ],
+        "min_rate": 0.933,
+        "implied_prob": 0.6,
+        "edge": 0.333,
+        "total_games": 57,
+        "rank": 1,
+        "matchup_player": {
+          "id": 1628384,
+          "name": "OG Anunoby",
+          "source": "projected"
+        },
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      {
+        "id": 104,
+        "player_id": 203507,
+        "player_name": "Giannis Antetokounmpo",
+        "team_abbr": "MIL",
+        "opponent_abbr": "LAL",
+        "is_home": false,
+        "event_id": "b20d",
+        "matchup": "MIL @ LAL",
+        "tip_time": "2026-12-01T03:30:00Z",
+        "market": "assists",
+        "market_label": "AST",
+        "side": "under",
+        "line": 7.5,
+        "price": -130,
+        "book": "fanduel",
+        "best_price": -122,
+        "best_book": "draftkings",
+        "current_line": 7.5,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 10,
+            "games": 10,
+            "rate": 1.0,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 3,
+            "games": 3,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": "vs L. James"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 16,
+            "games": 17,
+            "rate": 0.941,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 8,
+            "games": 8,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Rested",
+            "hits": 12,
+            "games": 13,
+            "rate": 0.923,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs PF",
+            "hits": 15,
+            "games": 16,
+            "rate": 0.938,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting PFs this season"
+          }
+        ],
+        "min_rate": 0.923,
+        "implied_prob": 0.565,
+        "edge": 0.358,
+        "total_games": 51,
+        "rank": 2,
+        "matchup_player": {
+          "id": 2544,
+          "name": "LeBron James",
+          "source": "projected"
+        },
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      {
+        "id": 103,
+        "player_id": 1628983,
+        "player_name": "Shai Gilgeous-Alexander",
+        "team_abbr": "OKC",
+        "opponent_abbr": "DEN",
+        "is_home": true,
+        "event_id": "f37c",
+        "matchup": "DEN @ OKC",
+        "tip_time": "2026-12-01T01:00:00Z",
+        "market": "pra",
+        "market_label": "PRA",
+        "side": "over",
+        "line": 36.5,
+        "price": -125,
+        "book": "fanduel",
+        "best_price": -118,
+        "best_book": "caesars",
+        "current_line": 36.5,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 3,
+            "games": 3,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": "vs J. Murray"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 17,
+            "games": 18,
+            "rate": 0.944,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Home",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Rested",
+            "hits": 13,
+            "games": 14,
+            "rate": 0.929,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs PG",
+            "hits": 14,
+            "games": 15,
+            "rate": 0.933,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting PGs this season"
+          }
+        ],
+        "min_rate": 0.9,
+        "implied_prob": 0.556,
+        "edge": 0.344,
+        "total_games": 55,
+        "rank": 3,
+        "matchup_player": {
+          "id": 1627750,
+          "name": "Jamal Murray",
+          "source": "projected"
+        },
+        "warnings": [
+          "questionable"
+        ],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      {
+        "id": 102,
+        "player_id": 203999,
+        "player_name": "Nikola Jokic",
+        "team_abbr": "DEN",
+        "opponent_abbr": "OKC",
+        "is_home": false,
+        "event_id": "f37c",
+        "matchup": "DEN @ OKC",
+        "tip_time": "2026-12-01T01:00:00Z",
+        "market": "rebounds",
+        "market_label": "REB",
+        "side": "over",
+        "line": 10.5,
+        "price": -165,
+        "book": "fanduel",
+        "best_price": -160,
+        "best_book": "betmgm",
+        "current_line": 10.5,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": "vs C. Holmgren"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 17,
+            "games": 18,
+            "rate": 0.944,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 8,
+            "games": 8,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Rested",
+            "hits": 10,
+            "games": 11,
+            "rate": 0.909,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs C",
+            "hits": 15,
+            "games": 16,
+            "rate": 0.938,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting Cs this season"
+          }
+        ],
+        "min_rate": 0.9,
+        "implied_prob": 0.623,
+        "edge": 0.277,
+        "total_games": 52,
+        "rank": 4,
+        "matchup_player": {
+          "id": 1631096,
+          "name": "Chet Holmgren",
+          "source": "projected"
+        },
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      {
+        "id": 105,
+        "player_id": 1626157,
+        "player_name": "Karl-Anthony Towns",
+        "team_abbr": "NYK",
+        "opponent_abbr": "BOS",
+        "is_home": true,
+        "event_id": "e1a9",
+        "matchup": "BOS @ NYK",
+        "tip_time": "2026-12-01T00:30:00Z",
+        "market": "blocks",
+        "market_label": "BLK",
+        "side": "under",
+        "line": 1.5,
+        "price": -180,
+        "book": "fanduel",
+        "best_price": -170,
+        "best_book": "fanatics",
+        "current_line": 1.5,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 4,
+            "games": 4,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": "vs K. Porzingis"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 18,
+            "games": 19,
+            "rate": 0.947,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Home",
+            "hits": 10,
+            "games": 10,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Rested",
+            "hits": 11,
+            "games": 12,
+            "rate": 0.917,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs C",
+            "hits": 16,
+            "games": 17,
+            "rate": 0.941,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting Cs this season"
+          }
+        ],
+        "min_rate": 0.9,
+        "implied_prob": 0.643,
+        "edge": 0.257,
+        "total_games": 55,
+        "rank": 5,
+        "matchup_player": {
+          "id": 204001,
+          "name": "Kristaps Porzingis",
+          "source": "projected"
+        },
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      {
+        "id": 209,
+        "player_id": 201950,
+        "player_name": "Jrue Holiday",
+        "team_abbr": "BOS",
+        "opponent_abbr": "NYK",
+        "is_home": false,
+        "event_id": "e1a9",
+        "matchup": "BOS @ NYK",
+        "tip_time": "2026-12-01T00:30:00Z",
+        "market": "pra",
+        "market_label": "PRA",
+        "side": "under",
+        "line": 25.5,
+        "price": -125,
+        "book": "fanduel",
+        "best_price": -120,
+        "best_book": "draftkings",
+        "current_line": 25.5,
+        "tier": "near_miss",
+        "near_miss_reason": "low_sample",
+        "near_miss_detail": "Szn 9/9 (100%)",
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 10,
+            "games": 10,
+            "rate": 1.0,
+            "min_games": 10,
+            "status": "pass",
+            "note": "incl. last season"
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 3,
+            "games": 3,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": "vs J. Brunson"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 9,
+            "games": 9,
+            "rate": 1.0,
+            "min_games": 10,
+            "status": "low_sample",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "B2B",
+            "hits": 4,
+            "games": 4,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs PG",
+            "hits": 8,
+            "games": 9,
+            "rate": 0.889,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting PGs this season"
+          }
+        ],
+        "min_rate": 1.0,
+        "implied_prob": 0.556,
+        "edge": 0.444,
+        "total_games": 31,
+        "rank": 1,
+        "matchup_player": {
+          "id": 1630217,
+          "name": "Jalen Brunson",
+          "source": "projected"
+        },
+        "warnings": [
+          "early_season"
+        ],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      {
+        "id": 203,
+        "player_id": 1631096,
+        "player_name": "Chet Holmgren",
+        "team_abbr": "OKC",
+        "opponent_abbr": "DEN",
+        "is_home": true,
+        "event_id": "f37c",
+        "matchup": "DEN @ OKC",
+        "tip_time": "2026-12-01T01:00:00Z",
+        "market": "blocks",
+        "market_label": "BLK",
+        "side": "over",
+        "line": 1.5,
+        "price": -135,
+        "book": "fanduel",
+        "best_price": -128,
+        "best_book": "caesars",
+        "current_line": 1.5,
+        "tier": "near_miss",
+        "near_miss_reason": "low_sample",
+        "near_miss_detail": "Home 4/4 (100%)",
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 3,
+            "games": 3,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": "vs N. Jokic"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 17,
+            "games": 18,
+            "rate": 0.944,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Home",
+            "hits": 4,
+            "games": 4,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "low_sample",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Rested",
+            "hits": 12,
+            "games": 13,
+            "rate": 0.923,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs C",
+            "hits": 14,
+            "games": 15,
+            "rate": 0.933,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting Cs this season"
+          }
+        ],
+        "min_rate": 0.9,
+        "implied_prob": 0.574,
+        "edge": 0.326,
+        "total_games": 48,
+        "rank": 2,
+        "matchup_player": {
+          "id": 203999,
+          "name": "Nikola Jokic",
+          "source": "projected"
+        },
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      {
+        "id": 204,
+        "player_id": 1628401,
+        "player_name": "Derrick White",
+        "team_abbr": "BOS",
+        "opponent_abbr": "NYK",
+        "is_home": false,
+        "event_id": "e1a9",
+        "matchup": "BOS @ NYK",
+        "tip_time": "2026-12-01T00:30:00Z",
+        "market": "three_pt_made",
+        "market_label": "3PM",
+        "side": "over",
+        "line": 1.5,
+        "price": -170,
+        "book": "fanduel",
+        "best_price": -160,
+        "best_book": "draftkings",
+        "current_line": 1.5,
+        "tier": "near_miss",
+        "near_miss_reason": "team_fallback",
+        "near_miss_detail": "Pos vs team 6/6 (100%)",
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 6,
+            "games": 6,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "fallback",
+            "note": "vs team"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 17,
+            "games": 18,
+            "rate": 0.944,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 9,
+            "games": 9,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Rested",
+            "hits": 13,
+            "games": 14,
+            "rate": 0.929,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs SG",
+            "hits": 14,
+            "games": 16,
+            "rate": 0.875,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting SGs this season"
+          }
+        ],
+        "min_rate": 0.9,
+        "implied_prob": 0.63,
+        "edge": 0.27,
+        "total_games": 57,
+        "rank": 3,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      {
+        "id": 201,
+        "player_id": 1630217,
+        "player_name": "Jalen Brunson",
+        "team_abbr": "NYK",
+        "opponent_abbr": "BOS",
+        "is_home": true,
+        "event_id": "e1a9",
+        "matchup": "BOS @ NYK",
+        "tip_time": "2026-12-01T00:30:00Z",
+        "market": "assists",
+        "market_label": "AST",
+        "side": "over",
+        "line": 6.5,
+        "price": -140,
+        "book": "fanduel",
+        "best_price": -135,
+        "best_book": "draftkings",
+        "current_line": 6.5,
+        "tier": "near_miss",
+        "near_miss_reason": "rate_short",
+        "near_miss_detail": "Home 8/9 (89%)",
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 3,
+            "games": 3,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": "vs J. Holiday"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 17,
+            "games": 18,
+            "rate": 0.944,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Home",
+            "hits": 8,
+            "games": 9,
+            "rate": 0.889,
+            "min_games": 5,
+            "status": "near",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Rested",
+            "hits": 14,
+            "games": 15,
+            "rate": 0.933,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs PG",
+            "hits": 15,
+            "games": 17,
+            "rate": 0.882,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting PGs this season"
+          }
+        ],
+        "min_rate": 0.889,
+        "implied_prob": 0.583,
+        "edge": 0.306,
+        "total_games": 55,
+        "rank": 4,
+        "matchup_player": {
+          "id": 201950,
+          "name": "Jrue Holiday",
+          "source": "projected"
+        },
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      {
+        "id": 208,
+        "player_id": 1628384,
+        "player_name": "OG Anunoby",
+        "team_abbr": "NYK",
+        "opponent_abbr": "BOS",
+        "is_home": true,
+        "event_id": "e1a9",
+        "matchup": "BOS @ NYK",
+        "tip_time": "2026-12-01T00:30:00Z",
+        "market": "steals",
+        "market_label": "STL",
+        "side": "over",
+        "line": 0.5,
+        "price": -200,
+        "book": "fanduel",
+        "best_price": -190,
+        "best_book": "caesars",
+        "current_line": 0.5,
+        "tier": "near_miss",
+        "near_miss_reason": "rate_short",
+        "near_miss_detail": "Szn 16/18 (89%)",
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 4,
+            "games": 4,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": "vs J. Tatum"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 16,
+            "games": 18,
+            "rate": 0.889,
+            "min_games": 10,
+            "status": "near",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Home",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Rested",
+            "hits": 13,
+            "games": 14,
+            "rate": 0.929,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs SF",
+            "hits": 14,
+            "games": 17,
+            "rate": 0.824,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting SFs this season"
+          }
+        ],
+        "min_rate": 0.889,
+        "implied_prob": 0.667,
+        "edge": 0.222,
+        "total_games": 56,
+        "rank": 5,
+        "matchup_player": {
+          "id": 1628369,
+          "name": "Jayson Tatum",
+          "source": "projected"
+        },
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      {
+        "id": 206,
+        "player_id": 1627750,
+        "player_name": "Jamal Murray",
+        "team_abbr": "DEN",
+        "opponent_abbr": "OKC",
+        "is_home": false,
+        "event_id": "f37c",
+        "matchup": "DEN @ OKC",
+        "tip_time": "2026-12-01T01:00:00Z",
+        "market": "points",
+        "market_label": "PTS",
+        "side": "under",
+        "line": 23.5,
+        "price": -110,
+        "book": "fanduel",
+        "best_price": -105,
+        "best_book": "betmgm",
+        "current_line": 23.5,
+        "tier": "near_miss",
+        "near_miss_reason": "rate_short",
+        "near_miss_detail": "Rested 11/13 (85%)",
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 3,
+            "games": 3,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": "vs S. Gilgeous-Alexander"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 17,
+            "games": 18,
+            "rate": 0.944,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 8,
+            "games": 8,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Rested",
+            "hits": 11,
+            "games": 13,
+            "rate": 0.846,
+            "min_games": 5,
+            "status": "near",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs PG",
+            "hits": 13,
+            "games": 16,
+            "rate": 0.812,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting PGs this season"
+          }
+        ],
+        "min_rate": 0.846,
+        "implied_prob": 0.524,
+        "edge": 0.322,
+        "total_games": 52,
+        "rank": 6,
+        "matchup_player": {
+          "id": 1628983,
+          "name": "Shai Gilgeous-Alexander",
+          "source": "projected"
+        },
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      {
+        "id": 205,
+        "player_id": 2544,
+        "player_name": "LeBron James",
+        "team_abbr": "LAL",
+        "opponent_abbr": "MIL",
+        "is_home": true,
+        "event_id": "b20d",
+        "matchup": "MIL @ LAL",
+        "tip_time": "2026-12-01T03:30:00Z",
+        "market": "rebounds",
+        "market_label": "REB",
+        "side": "under",
+        "line": 9.5,
+        "price": -120,
+        "book": "fanduel",
+        "best_price": -115,
+        "best_book": "fanatics",
+        "current_line": 9.5,
+        "tier": "near_miss",
+        "near_miss_reason": "rate_short",
+        "near_miss_detail": "Szn 15/18 (83%)",
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 3,
+            "games": 3,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": "vs G. Antetokounmpo"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 15,
+            "games": 18,
+            "rate": 0.833,
+            "min_games": 10,
+            "status": "near",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Home",
+            "hits": 8,
+            "games": 8,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "B2B",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs PF",
+            "hits": 12,
+            "games": 15,
+            "rate": 0.8,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting PFs this season"
+          }
+        ],
+        "min_rate": 0.833,
+        "implied_prob": 0.545,
+        "edge": 0.288,
+        "total_games": 44,
+        "rank": 7,
+        "matchup_player": {
+          "id": 203507,
+          "name": "Giannis Antetokounmpo",
+          "source": "projected"
+        },
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      {
+        "id": 207,
+        "player_id": 203081,
+        "player_name": "Damian Lillard",
+        "team_abbr": "MIL",
+        "opponent_abbr": "LAL",
+        "is_home": false,
+        "event_id": "b20d",
+        "matchup": "MIL @ LAL",
+        "tip_time": "2026-12-01T03:30:00Z",
+        "market": "three_pt_made",
+        "market_label": "3PM",
+        "side": "over",
+        "line": 2.5,
+        "price": 105,
+        "book": "fanduel",
+        "best_price": 110,
+        "best_book": "draftkings",
+        "current_line": 2.5,
+        "tier": "near_miss",
+        "near_miss_reason": "rate_short",
+        "near_miss_detail": "Pos 4/5 (80%)",
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 4,
+            "games": 5,
+            "rate": 0.8,
+            "min_games": 3,
+            "status": "near",
+            "note": "vs L. Doncic"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 16,
+            "games": 17,
+            "rate": 0.941,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 8,
+            "games": 8,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Rested",
+            "hits": 12,
+            "games": 13,
+            "rate": 0.923,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs PG",
+            "hits": 12,
+            "games": 15,
+            "rate": 0.8,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting PGs this season"
+          }
+        ],
+        "min_rate": 0.8,
+        "implied_prob": 0.488,
+        "edge": 0.312,
+        "total_games": 53,
+        "rank": 8,
+        "matchup_player": {
+          "id": 1629029,
+          "name": "Luka Doncic",
+          "source": "projected"
+        },
+        "warnings": [
+          "minutes_restriction"
+        ],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      {
+        "id": 202,
+        "player_id": 1629029,
+        "player_name": "Luka Doncic",
+        "team_abbr": "LAL",
+        "opponent_abbr": "MIL",
+        "is_home": true,
+        "event_id": "b20d",
+        "matchup": "MIL @ LAL",
+        "tip_time": "2026-12-01T03:30:00Z",
+        "market": "points",
+        "market_label": "PTS",
+        "side": "over",
+        "line": 28.5,
+        "price": -115,
+        "book": "fanduel",
+        "best_price": -110,
+        "best_book": "betmgm",
+        "current_line": 28.5,
+        "tier": "near_miss",
+        "near_miss_reason": "l10_8of10",
+        "near_miss_detail": "L10 8/10 (80%)",
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 8,
+            "games": 10,
+            "rate": 0.8,
+            "min_games": 10,
+            "status": "near",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 3,
+            "games": 3,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": "vs D. Lillard"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 16,
+            "games": 17,
+            "rate": 0.941,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Home",
+            "hits": 9,
+            "games": 9,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Rested",
+            "hits": 12,
+            "games": 13,
+            "rate": 0.923,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs PG",
+            "hits": 13,
+            "games": 15,
+            "rate": 0.867,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting PGs this season"
+          }
+        ],
+        "min_rate": 0.8,
+        "implied_prob": 0.535,
+        "edge": 0.265,
+        "total_games": 52,
+        "rank": 9,
+        "matchup_player": {
+          "id": 203081,
+          "name": "Damian Lillard",
+          "source": "projected"
+        },
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      {
+        "id": 210,
+        "player_id": 1641717,
+        "player_name": "Cason Wallace",
+        "team_abbr": "DEN",
+        "opponent_abbr": "OKC",
+        "is_home": true,
+        "event_id": "f37c",
+        "matchup": "DEN @ OKC",
+        "tip_time": "2026-12-01T01:00:00Z",
+        "market": "points",
+        "market_label": "PTS",
+        "side": "over",
+        "line": 25.5,
+        "price": -120,
+        "book": "fanduel",
+        "best_price": -115,
+        "best_book": "betmgm",
+        "current_line": 27.5,
+        "tier": "near_miss",
+        "near_miss_reason": "rate_short",
+        "near_miss_detail": "Away 7/8 (88%)",
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 3,
+            "games": 3,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": "vs J. Murray"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 16,
+            "games": 17,
+            "rate": 0.941,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 7,
+            "games": 8,
+            "rate": 0.875,
+            "min_games": 5,
+            "status": "near",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Rested",
+            "hits": 12,
+            "games": 13,
+            "rate": 0.923,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs PG",
+            "hits": 12,
+            "games": 15,
+            "rate": 0.8,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting PGs this season"
+          }
+        ],
+        "min_rate": 0.875,
+        "implied_prob": 0.545,
+        "edge": 0.33,
+        "total_games": 51,
+        "rank": null,
+        "matchup_player": {
+          "id": 1627750,
+          "name": "Jamal Murray",
+          "source": "projected"
+        },
+        "warnings": [],
+        "withdrawn_reason": "line_moved",
+        "result": null,
+        "actual_value": null
+      }
+    ]
+  },
+  "cards": [
+    {
+      "pick": {
+        "id": 101,
+        "player_id": 1628369,
+        "player_name": "Jayson Tatum",
+        "team_abbr": "BOS",
+        "opponent_abbr": "NYK",
+        "is_home": false,
+        "event_id": "e1a9",
+        "matchup": "BOS @ NYK",
+        "tip_time": "2026-12-01T00:30:00Z",
+        "market": "points",
+        "market_label": "PTS",
+        "side": "over",
+        "line": 22.5,
+        "price": -150,
+        "book": "fanduel",
+        "best_price": -138,
+        "best_book": "draftkings",
+        "current_line": 22.5,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 10,
+            "games": 10,
+            "rate": 1.0,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 4,
+            "games": 4,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": "vs O. Anunoby"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 18,
+            "games": 19,
+            "rate": 0.947,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 9,
+            "games": 9,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Rested",
+            "hits": 14,
+            "games": 15,
+            "rate": 0.933,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs SF",
+            "hits": 16,
+            "games": 17,
+            "rate": 0.941,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting SFs this season"
+          }
+        ],
+        "min_rate": 0.933,
+        "implied_prob": 0.6,
+        "edge": 0.333,
+        "total_games": 57,
+        "rank": 1,
+        "matchup_player": {
+          "id": 1628384,
+          "name": "OG Anunoby",
+          "source": "projected"
+        },
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      "game_log": [
+        {
+          "game_id": 14820,
+          "date": "2026-10-22",
+          "season": "2026-27",
+          "opponent_abbr": "PHI",
+          "is_home": true,
+          "days_rest": null,
+          "minutes": 35.1,
+          "value": 27,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": false,
+            "season": true,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 14855,
+          "date": "2026-10-24",
+          "season": "2026-27",
+          "opponent_abbr": "NYK",
+          "is_home": false,
+          "days_rest": 2,
+          "minutes": 37.4,
+          "value": 29,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": true,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 14890,
+          "date": "2026-10-26",
+          "season": "2026-27",
+          "opponent_abbr": "DET",
+          "is_home": false,
+          "days_rest": 2,
+          "minutes": 33.0,
+          "value": 24,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": false,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 14931,
+          "date": "2026-10-28",
+          "season": "2026-27",
+          "opponent_abbr": "MIA",
+          "is_home": true,
+          "days_rest": 2,
+          "minutes": 8.2,
+          "value": 4,
+          "counted": false,
+          "excluded_reason": "under_minutes",
+          "result": "miss",
+          "in": {
+            "l10": false,
+            "position": false,
+            "season": false,
+            "venue": false,
+            "rest": false
+          }
+        },
+        {
+          "game_id": 14960,
+          "date": "2026-10-30",
+          "season": "2026-27",
+          "opponent_abbr": "CHI",
+          "is_home": true,
+          "days_rest": 2,
+          "minutes": 36.0,
+          "value": 21,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "miss",
+          "in": {
+            "l10": false,
+            "position": false,
+            "season": true,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 15001,
+          "date": "2026-11-01",
+          "season": "2026-27",
+          "opponent_abbr": "ORL",
+          "is_home": false,
+          "days_rest": 2,
+          "minutes": 38.2,
+          "value": 31,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": false,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 15012,
+          "date": "2026-11-02",
+          "season": "2026-27",
+          "opponent_abbr": "MIA",
+          "is_home": true,
+          "days_rest": 1,
+          "minutes": 36.2,
+          "value": 31,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": false,
+            "season": true,
+            "venue": false,
+            "rest": false
+          }
+        }
+      ],
+      "ladder": [
+        {
+          "offset": -3,
+          "line": 19.5,
+          "hits": 19,
+          "games": 19,
+          "rate": 1.0,
+          "price": null,
+          "book": null
+        },
+        {
+          "offset": -2,
+          "line": 20.5,
+          "hits": 19,
+          "games": 19,
+          "rate": 1.0,
+          "price": null,
+          "book": null
+        },
+        {
+          "offset": -1,
+          "line": 21.5,
+          "hits": 19,
+          "games": 19,
+          "rate": 1.0,
+          "price": -230,
+          "book": "fanduel"
+        },
+        {
+          "offset": 0,
+          "line": 22.5,
+          "hits": 18,
+          "games": 19,
+          "rate": 0.947,
+          "price": -150,
+          "book": "fanduel"
+        },
+        {
+          "offset": 1,
+          "line": 23.5,
+          "hits": 17,
+          "games": 19,
+          "rate": 0.895,
+          "price": -115,
+          "book": "fanduel"
+        },
+        {
+          "offset": 2,
+          "line": 24.5,
+          "hits": 15,
+          "games": 19,
+          "rate": 0.789,
+          "price": null,
+          "book": null
+        },
+        {
+          "offset": 3,
+          "line": 25.5,
+          "hits": 12,
+          "games": 19,
+          "rate": 0.632,
+          "price": null,
+          "book": null
+        }
+      ],
+      "matchup_games": [
+        {
+          "date": "2025-01-14",
+          "opponent_abbr": "NYK",
+          "value": 29,
+          "minutes": 37.0,
+          "opponent_player_minutes": 35.5,
+          "result": "hit"
+        },
+        {
+          "date": "2025-03-02",
+          "opponent_abbr": "NYK",
+          "value": 26,
+          "minutes": 36.1,
+          "opponent_player_minutes": 33.0,
+          "result": "hit"
+        },
+        {
+          "date": "2025-11-14",
+          "opponent_abbr": "NYK",
+          "value": 33,
+          "minutes": 39.4,
+          "opponent_player_minutes": 36.8,
+          "result": "hit"
+        },
+        {
+          "date": "2026-10-24",
+          "opponent_abbr": "NYK",
+          "value": 29,
+          "minutes": 37.4,
+          "opponent_player_minutes": 34.2,
+          "result": "hit"
+        }
+      ]
+    },
+    {
+      "pick": {
+        "id": 201,
+        "player_id": 1630217,
+        "player_name": "Jalen Brunson",
+        "team_abbr": "NYK",
+        "opponent_abbr": "BOS",
+        "is_home": true,
+        "event_id": "e1a9",
+        "matchup": "BOS @ NYK",
+        "tip_time": "2026-12-01T00:30:00Z",
+        "market": "assists",
+        "market_label": "AST",
+        "side": "over",
+        "line": 6.5,
+        "price": -140,
+        "book": "fanduel",
+        "best_price": -135,
+        "best_book": "draftkings",
+        "current_line": 6.5,
+        "tier": "near_miss",
+        "near_miss_reason": "rate_short",
+        "near_miss_detail": "Home 8/9 (89%)",
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Pos",
+            "hits": 3,
+            "games": 3,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": "vs J. Holiday"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 17,
+            "games": 18,
+            "rate": 0.944,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Home",
+            "hits": 8,
+            "games": 9,
+            "rate": 0.889,
+            "min_games": 5,
+            "status": "near",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Rested",
+            "hits": 14,
+            "games": 15,
+            "rate": 0.933,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [
+          {
+            "key": "position_all",
+            "label": "vs PG",
+            "hits": 15,
+            "games": 17,
+            "rate": 0.882,
+            "min_games": 0,
+            "status": "info",
+            "note": "all opposing starting PGs this season"
+          }
+        ],
+        "min_rate": 0.889,
+        "implied_prob": 0.583,
+        "edge": 0.306,
+        "total_games": 55,
+        "rank": 4,
+        "matchup_player": {
+          "id": 201950,
+          "name": "Jrue Holiday",
+          "source": "projected"
+        },
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null
+      },
+      "game_log": [
+        {
+          "game_id": 14821,
+          "date": "2026-10-22",
+          "season": "2026-27",
+          "opponent_abbr": "CLE",
+          "is_home": true,
+          "days_rest": null,
+          "minutes": 34.0,
+          "value": 8,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": false,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 14860,
+          "date": "2026-10-24",
+          "season": "2026-27",
+          "opponent_abbr": "BOS",
+          "is_home": true,
+          "days_rest": 2,
+          "minutes": 36.5,
+          "value": 7,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": true,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 14899,
+          "date": "2026-10-25",
+          "season": "2026-27",
+          "opponent_abbr": "WAS",
+          "is_home": false,
+          "days_rest": 1,
+          "minutes": 31.2,
+          "value": 5,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "miss",
+          "in": {
+            "l10": false,
+            "position": false,
+            "season": true,
+            "venue": false,
+            "rest": false
+          }
+        },
+        {
+          "game_id": 14940,
+          "date": "2026-10-28",
+          "season": "2026-27",
+          "opponent_abbr": "ATL",
+          "is_home": true,
+          "days_rest": 3,
+          "minutes": 35.8,
+          "value": 9,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": false,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        }
+      ],
+      "ladder": [
+        {
+          "offset": -3,
+          "line": 3.5,
+          "hits": 18,
+          "games": 18,
+          "rate": 1.0,
+          "price": null,
+          "book": null
+        },
+        {
+          "offset": -2,
+          "line": 4.5,
+          "hits": 18,
+          "games": 18,
+          "rate": 1.0,
+          "price": null,
+          "book": null
+        },
+        {
+          "offset": -1,
+          "line": 5.5,
+          "hits": 18,
+          "games": 18,
+          "rate": 1.0,
+          "price": -260,
+          "book": "fanduel"
+        },
+        {
+          "offset": 0,
+          "line": 6.5,
+          "hits": 17,
+          "games": 18,
+          "rate": 0.944,
+          "price": -140,
+          "book": "fanduel"
+        },
+        {
+          "offset": 1,
+          "line": 7.5,
+          "hits": 12,
+          "games": 18,
+          "rate": 0.667,
+          "price": 120,
+          "book": "draftkings"
+        },
+        {
+          "offset": 2,
+          "line": 8.5,
+          "hits": 7,
+          "games": 18,
+          "rate": 0.389,
+          "price": null,
+          "book": null
+        },
+        {
+          "offset": 3,
+          "line": 9.5,
+          "hits": 3,
+          "games": 18,
+          "rate": 0.167,
+          "price": null,
+          "book": null
+        }
+      ],
+      "matchup_games": [
+        {
+          "date": "2025-02-08",
+          "opponent_abbr": "BOS",
+          "value": 9,
+          "minutes": 35.0,
+          "opponent_player_minutes": 32.1,
+          "result": "hit"
+        },
+        {
+          "date": "2025-12-25",
+          "opponent_abbr": "BOS",
+          "value": 7,
+          "minutes": 37.2,
+          "opponent_player_minutes": 30.4,
+          "result": "hit"
+        },
+        {
+          "date": "2026-10-24",
+          "opponent_abbr": "BOS",
+          "value": 7,
+          "minutes": 36.5,
+          "opponent_player_minutes": 33.3,
+          "result": "hit"
+        }
+      ]
+    }
+  ],
+  "record": {
+    "days": 30,
+    "from": "2026-10-31",
+    "to": "2026-11-29",
+    "tiers": {
+      "qualified": {
+        "picks": 41,
+        "hits": 30,
+        "misses": 10,
+        "pushes": 1,
+        "hit_rate": 0.75,
+        "units": 2.1,
+        "roi": 0.051,
+        "avg_line_clv": 0.2
+      },
+      "near_miss": {
+        "picks": 63,
+        "hits": 41,
+        "misses": 21,
+        "pushes": 1,
+        "hit_rate": 0.661,
+        "units": -3.4,
+        "roi": -0.054,
+        "avg_line_clv": -0.1
+      }
+    },
+    "by_market": [
+      {
+        "tier": "qualified",
+        "market": "points",
+        "market_label": "PTS",
+        "picks": 12,
+        "hits": 9,
+        "misses": 3,
+        "pushes": 0,
+        "hit_rate": 0.75,
+        "units": 0.4,
+        "roi": 0.033
+      },
+      {
+        "tier": "qualified",
+        "market": "rebounds",
+        "market_label": "REB",
+        "picks": 15,
+        "hits": 11,
+        "misses": 3,
+        "pushes": 1,
+        "hit_rate": 0.786,
+        "units": 1.2,
+        "roi": 0.08
+      },
+      {
+        "tier": "qualified",
+        "market": "assists",
+        "market_label": "AST",
+        "picks": 14,
+        "hits": 10,
+        "misses": 4,
+        "pushes": 0,
+        "hit_rate": 0.714,
+        "units": 0.5,
+        "roi": 0.036
+      },
+      {
+        "tier": "near_miss",
+        "market": "points",
+        "market_label": "PTS",
+        "picks": 30,
+        "hits": 19,
+        "misses": 11,
+        "pushes": 0,
+        "hit_rate": 0.633,
+        "units": -2.6,
+        "roi": -0.087
+      },
+      {
+        "tier": "near_miss",
+        "market": "three_pt_made",
+        "market_label": "3PM",
+        "picks": 33,
+        "hits": 22,
+        "misses": 10,
+        "pushes": 1,
+        "hit_rate": 0.688,
+        "units": -0.8,
+        "roi": -0.024
+      }
+    ]
+  }
+}

@@ -7,6 +7,7 @@
  */
 import { slipItemToSelection, slipKeyToBetType } from '@/lib/slip-to-bet';
 import { fmtOdds } from '@/lib/yetai-format';
+import { bookName } from '@/lib/pickQuote';
 import { isPickWithheld } from '@/lib/pickWithheld';
 import { hasRealMatchup } from '@/lib/yetai-matchup';
 import { asNumber, rowPersonName, type DiscoveryGroupConfig } from '@/lib/propDiscovery';
@@ -113,6 +114,29 @@ export function gamblyLegFromProjection(p: GamblyProjectionPick): string {
   else if (p.kind === 'spread') bet = line ? `${p.team} ${line} spread` : `${p.team} spread`;
   else bet = `${p.team} moneyline`;
   return `${withOdds(bet, p.odds)}${p.book ? ` at ${p.book}` : ''} — ${p.matchup}`;
+}
+
+export type GamblyPropLeg = {
+  player: string;
+  side: 'over' | 'under';
+  line: number;
+  /** Backend market key, e.g. "three_pt_made". */
+  market: string;
+  price?: number | null;
+  book?: string | null;
+};
+
+const STREAK_MARKET: Record<string, string> = {
+  points: 'points', rebounds: 'rebounds', assists: 'assists', three_pt_made: 'threes',
+  pra: 'points + rebounds + assists', steals: 'steals', blocks: 'blocks',
+};
+
+/** Explicit prop leg, e.g. "Jayson Tatum Over 24.5 points (-140) at FanDuel". */
+export function gamblyLegFromProp(p: GamblyPropLeg): string {
+  const market = STREAK_MARKET[p.market] ?? p.market.replace(/_/g, ' ');
+  const bet = withOdds(`${p.player} ${p.side === 'under' ? 'Under' : 'Over'} ${p.line} ${market}`, p.price);
+  const book = bookName(p.book);
+  return book ? `${bet} at ${book}` : bet;
 }
 
 /** Map a stat-group title to the prop market name Gambly understands. */
