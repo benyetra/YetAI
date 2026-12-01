@@ -599,13 +599,14 @@ def _build(db, now_utc, season, week, games, cfg, out: dict) -> None:
         r["tier"] == "near_miss" and r["withdrawn_reason"] is None for r in final
     )
     db.bulk_insert_mappings(NFLStreakPick, final)
-    # Only the newest run of a week keeps its unshown 'none' rows.
-    db.query(NFLStreakPick).filter(
-        NFLStreakPick.season == season,
-        NFLStreakPick.week == week,
-        NFLStreakPick.run_at < run_at,
-        NFLStreakPick.tier == "none",
-    ).delete(synchronize_session=False)
+    # Older unshown rows go only where this run re-scored the same prop.
+    pub.prune_unshown(
+        db,
+        NFLStreakPick,
+        [NFLStreakPick.season == season, NFLStreakPick.week == week],
+        run_at,
+        final,
+    )
     db.commit()
 
 

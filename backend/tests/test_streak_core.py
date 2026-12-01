@@ -250,3 +250,78 @@ def test_lineless_prop_is_not_no_line():
     # still qualifying -> sticky, and the identical row is not duplicated
     (c, s, rep), _ = run(now_row(line=None), None, p=p, offered=True)
     assert not c and len(s) == 1 and rep == {(1, "m")}
+
+
+def test_none_rows_order_by_passes_then_near_then_history_then_score():
+    def r(pid, st, tg, score):
+        return NS(
+            filters=[{"status": x} for x in st],
+            total_games=tg,
+            rank_score=score,
+            player_id=pid,
+            market="m",
+        )
+
+    rows = [
+        r(1, ["pass", "pass"], 2, 99),  # 2-for-2 rookie: all pass, tiny history
+        r(2, ["pass", "pass", "pass"], 40, 10),  # most passes first
+        r(3, ["pass", "pass"], 30, 5),  # same passes as 1, longer history
+        r(4, ["pass", "near"], 30, 50),
+        r(5, ["pass", "fail"], 30, 50),
+        r(6, ["pass", "pass"], 30, 7),  # ties 3 on all but rank_score
+    ]
+    assert [x.player_id for x in sorted(rows, key=ac.none_sort_key)] == [
+        2,
+        6,
+        3,
+        1,
+        4,
+        5,
+    ]
+
+
+def test_newest_unshown_keeps_latest_row_and_skips_published():
+    a, b, c = (NS(player_id=i, market="m") for i in (1, 1, 2))
+    assert ac.newest_unshown([a, b, c], have=set()) == [b, c]
+    assert ac.newest_unshown([a, b, c], have={(2, "m")}) == [b]
+
+
+def test_prune_unshown_deletes_only_props_rescored_this_run():
+    from datetime import datetime as dt
+    from sqlalchemy import Column, DateTime, Integer, String, create_engine
+    from sqlalchemy.orm import declarative_base, sessionmaker
+
+    B = declarative_base()
+
+    class P(B):
+        __tablename__ = "p"
+        id = Column(Integer, primary_key=True)
+        d = Column(Integer)
+        player_id = Column(Integer)
+        market = Column(String)
+        tier = Column(String)
+        run_at = Column(DateTime)
+
+    eng = create_engine("sqlite://")
+    B.metadata.create_all(eng)
+    db = sessionmaker(bind=eng)()
+    old, new = dt(2026, 1, 1, 12), dt(2026, 1, 1, 18)
+    db.add_all(
+        [
+            P(
+                id=1, d=1, player_id=1, market="m", tier="none", run_at=old
+            ),  # re-scored: go
+            P(
+                id=2, d=1, player_id=2, market="m", tier="none", run_at=old
+            ),  # not re-scored: stay
+            P(
+                id=3, d=1, player_id=1, market="m", tier="qualified", run_at=old
+            ),  # published: stay
+            P(
+                id=4, d=2, player_id=1, market="m", tier="none", run_at=old
+            ),  # other scope: stay
+        ]
+    )
+    db.commit()
+    publish.prune_unshown(db, P, [P.d == 1], new, [{"player_id": 1, "market": "m"}])
+    assert sorted(i for (i,) in db.query(P.id)) == [2, 3, 4]

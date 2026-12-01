@@ -8,9 +8,8 @@ the ladder is, with the same scoring functions). Rules-based filters, not a prov
 from __future__ import annotations
 
 import threading
-import time
 from datetime import date as date_type
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -25,7 +24,7 @@ from app.services import odds_snapshots
 from app.services.etl.grading_window import eastern_today
 from app.services.etl.nfl import streak_scoring as scoring
 from app.services.etl.nfl.nfl_common import get_current_nfl_week, get_nfl_season
-from app.services.etl.nfl import streak_finder
+from app.services.etl.nfl import slate_store, streak_finder
 from app.services.etl.nfl.streak_config import load_config, streak_flag
 from app.services.etl.nfl.streak_markets import (
     STREAK_MARKETS,
@@ -37,10 +36,6 @@ from app.services.streaks import api_common as ac
 router = APIRouter(prefix="/api/v1/nfl/streaks", tags=["predictions"])
 
 CACHE_TTL_SECONDS = 300  # backstop; a new run_at changes the board key
-SLATE_TTL_SECONDS = 600  # how long the schedule-derived default week is reused
-SLATE_FAIL_TTL_SECONDS = (
-    60  # a schedule outage is remembered this long (no refetch per request)
-)
 MAX_WEEKS = 25
 TIERS = ("qualified", "near_miss")
 FILTER_KEYS = ("l10", "position", "season", "venue", "rest")
@@ -65,6 +60,7 @@ def streak_access(current_user: dict = Depends(get_current_user)) -> dict:
 _utc, _iso, _naive_utc, _r3, _num = ac.utc, ac.iso, ac.naive_utc, ac.r3, ac.num
 _filter_out = ac.filter_out
 _sort_key = ac.sort_key
+_none_key = ac.none_sort_key
 _tally = ac.tally
 
 _CACHE: dict[str, tuple[float, dict]] = {}
@@ -111,39 +107,51 @@ def _order_and_rank(
 
 # ---------- the default week ----------
 
-_SLATE: dict[str, Any] = {"until": 0.0, "week": None}
+
+def _newest_run_week(
+    db: Session, season: Optional[int] = None
+) -> Optional[tuple[int, int]]:
+    """(season, week) of the newest week that has a run (within ``season`` when given)."""
+    q = db.query(NFLStreakPick.season, NFLStreakPick.week)
+    if season is not None:
+        q = q.filter(NFLStreakPick.season == season)
+    row = q.order_by(NFLStreakPick.season.desc(), NFLStreakPick.week.desc()).first()
+    return None if row is None else (row[0], row[1])
 
 
-def _slate_week() -> Optional[tuple[int, int]]:
-    """The open slate's (season, week), reused for SLATE_TTL_SECONDS so a request never fetches the
-    schedule. None when the schedule is down; that outcome is also reused, for a shorter time.
-    The week logic is the finder's own (one definition)."""
-    now = time.monotonic()
-    if _SLATE["until"] > now:
-        return _SLATE["week"]
-    season = get_nfl_season()
-    week, games = streak_finder._slate(season, datetime.now(timezone.utc))
-    up = games is not None
-    result = (season, week) if up else None
-    ttl = SLATE_TTL_SECONDS if up else SLATE_FAIL_TTL_SECONDS
-    _SLATE.update(until=now + ttl, week=result)
-    return result
+def _default_week(db: Session) -> Optional[tuple[int, int]]:
+    """The newer of the newest week with a run and the newest saved slate (the "new week, no
+    lines yet" case). Database reads only: a request never touches the schedule source. None when
+    there is neither (empty board)."""
+    slate = slate_store.load_slate(db)
+    cands = [
+        w
+        for w in (_newest_run_week(db), slate and (slate["season"], slate["week"]))
+        if w
+    ]
+    return max(cands) if cands else None
 
 
-def _default_week(db: Session) -> tuple[int, int]:
-    """Open slate week; with no schedule, the newest week that has a run."""
-    slate = _slate_week()
-    if slate is not None:
-        return slate
-    newest = (
-        db.query(NFLStreakPick.season, NFLStreakPick.week)
-        .order_by(NFLStreakPick.season.desc(), NFLStreakPick.week.desc())
-        .first()
-    )
-    if newest is not None:
-        return newest[0], newest[1]
-    season = get_nfl_season()
-    return season, get_current_nfl_week(season)
+def _resolve_week(
+    db: Session, season: Optional[int], week: Optional[int]
+) -> tuple[int, int]:
+    """Season/week for a board request. A missing week is the newest week of that season with a
+    run (else its newest saved slate week, else week 1: an empty board)."""
+    if season is not None and week is not None:
+        return season, week
+    if season is None:
+        d = _default_week(db)
+        if d is None:
+            s0 = get_nfl_season()
+            d = (
+                s0,
+                get_current_nfl_week(s0),
+            )  # calendar only, no network; nothing stored anyway
+        return d[0], d[1] if week is None else week
+    run = _newest_run_week(db, season)
+    slate = slate_store.load_slate(db, season=season)
+    cands = [w for w in (run, slate and (slate["season"], slate["week"])) if w]
+    return season, max(cands)[1] if cands else 1
 
 
 def _weeks(db: Session) -> list[tuple[int, int]]:
@@ -409,6 +417,9 @@ def _build_board(
         "weeks": [_week_ref(s, w) for s, w in _weeks(db)],
         "date": _week_date(db, season, week),
         "run_at": None,
+        "availability": (
+            slate_store.load_slate(db, season=season, week=week) or {}
+        ).get("availability"),
         "lines_as_of": None,
         "starters": None,
         "position_filter_enabled": cfg.position_filter_enabled,
@@ -444,15 +455,17 @@ def _build_board(
             .filter(
                 NFLStreakPick.season == season,
                 NFLStreakPick.week == week,
-                NFLStreakPick.run_at == run_at,
+                NFLStreakPick.run_at <= run_at,
                 NFLStreakPick.tier == "none",
             )
+            .order_by(NFLStreakPick.run_at, NFLStreakPick.id)
             .all()
         )
+        below = ac.newest_unshown(below, have)
         game_rows = run_rows + below  # the game filter lists the whole slate here
-        below = [r for r in below if (r.player_id, r.market) not in have and keep(r)]
+        below = [r for r in below if keep(r)]
         rows += below
-        ordered += [(r, None) for r in sorted(below, key=_sort_key)]
+        ordered += [(r, None) for r in sorted(below, key=_none_key)]
     base.update(
         run_at=_iso(run_at),
         lines_as_of=_lines_as_of(
@@ -635,10 +648,7 @@ def get_board(
     db: Session = Depends(get_db),
     _user: dict = Depends(streak_access),
 ) -> dict:
-    if season is None or week is None:
-        d_season, d_week = _default_week(db)
-        season = d_season if season is None else season
-        week = d_week if week is None else week
+    season, week = _resolve_week(db, season, week)
     run_at = _latest_run(db, season, week)
     key = (
         f"nfl_streaks:board:{season}:{week}:{_iso(run_at)}:{eastern_today()}"

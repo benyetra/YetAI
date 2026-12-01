@@ -16,8 +16,14 @@ from sqlalchemy.pool import StaticPool
 from app.api.v1 import nfl_streaks as api
 from app.core.auth import get_current_user
 from app.core.database import Base, get_db
-from app.models.predictions_models import NFLPlayerGame, NFLStreakPick, OddsLineSnapshot
+from app.models.predictions_models import (
+    NFLPlayerGame,
+    NFLSlate,
+    NFLStreakPick,
+    OddsLineSnapshot,
+)
 from app.services import odds_snapshots
+from app.services.etl.nfl import slate_store
 
 TODAY = date(2026, 12, 2)
 W13, W12 = date(2026, 12, 6), date(2026, 11, 29)
@@ -26,7 +32,8 @@ R1 = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
 R2 = datetime(2026, 12, 2, 17, 0, tzinfo=UTC)
 
 BOARD_KEYS = {
-    "season", "week", "week_label", "previous_week", "weeks", "date", "run_at", "lines_as_of",
+    "season", "week", "week_label", "previous_week", "weeks", "date", "run_at", "availability",
+    "lines_as_of",
     "starters", "position_filter_enabled", "counts", "markets", "games", "record", "picks",
 }  # fmt: skip
 PICK_KEYS = {
@@ -83,7 +90,8 @@ class Env:
         Base.metadata.create_all(
             self.engine,
             tables=[
-                t.__table__ for t in (NFLStreakPick, NFLPlayerGame, OddsLineSnapshot)
+                t.__table__
+                for t in (NFLStreakPick, NFLPlayerGame, OddsLineSnapshot, NFLSlate)
             ],
         )
         self.db = sessionmaker(bind=self.engine)()
@@ -164,9 +172,9 @@ def seed_quotes(db, rows, now, market="player_reception_yds", player="Player One
 def env(monkeypatch):
     monkeypatch.setenv("NFL_STREAK_FINDER_ENABLED", "all")
     monkeypatch.setattr(api, "eastern_today", lambda: TODAY)
-    monkeypatch.setattr(api, "_slate_week", lambda: (2026, 13))  # no network
     api._CACHE.clear()
     e = Env()
+    slate_store.save_slate(e.db, 2026, 13, [])  # the open week, saved by the run
     yield e
     e.db.close()
 
@@ -263,7 +271,8 @@ def test_tier_all_adds_the_latest_runs_unshown_props_and_whole_slate_games(env):
     shown = _ids(_board(env))
     assert _ids(body)[: len(shown)] == shown
     extra = body["picks"][len(shown) :]
-    assert [p["player_id"] for p in extra] == ["00-7"]  # not 00-9: older run
+    # 00-9 was not re-scored by the latest run (kicked off) but keeps its last unshown row
+    assert sorted(p["player_id"] for p in extra) == ["00-7", "00-9"]
     assert extra[0]["tier"] == "none" and extra[0]["rank"] is None
     assert {g["event_id"] for g in body["games"]} == {"e1", "e2"}
     assert {g["event_id"] for g in _board(env)["games"]} == {"e1"}
@@ -337,37 +346,85 @@ def test_weeks_list_is_capped_at_25(env):
     assert len(ws) == 25 and ws[0]["week"] == 30 and ws[-1]["week"] == 6
 
 
-def test_default_week_uses_cached_schedule_then_falls_back_to_newest_run(
-    env, monkeypatch
-):
+def test_default_week_is_the_newer_of_newest_run_and_saved_slate(env):
     env.pick(week=12, game_date=W12)
-    monkeypatch.undo()  # drop the fixture's patches; set what this test needs
-    monkeypatch.setenv("NFL_STREAK_FINDER_ENABLED", "all")
-    monkeypatch.setattr(api, "eastern_today", lambda: TODAY)
-    calls = []
-    sched = [{"week": 13, "game_type": "REG", "home_team": "PHI", "away_team": "DAL", "gameday": "2099-12-06"}]  # fmt: skip
-    monkeypatch.setattr(
-        api.streak_finder,
-        "_load_schedule",
-        lambda season: calls.append(season) or sched,
-    )
-    api._SLATE.update(until=0.0, week=None)
-    assert api._default_week(env.db) == (2026, 13) and api._default_week(env.db) == (
-        2026,
-        13,
-    )
-    assert len(calls) == 1  # the schedule is fetched once, not per request
-    api._SLATE.update(until=0.0, week=None)
-    monkeypatch.setattr(
-        api.streak_finder, "_load_schedule", lambda season: calls.append(0) or None
-    )
-    n = len(calls)
-    assert api._default_week(env.db) == (2026, 12)  # newest week that has a run
-    assert api._default_week(env.db) == (2026, 12)
+    assert api._default_week(env.db) == (2026, 13)  # saved slate is newer: no lines yet
+    env.pick(week=14, game_date=W13 + timedelta(days=7))
+    assert api._default_week(env.db) == (2026, 14)  # a run is newer than the slate
+    env.db.query(NFLStreakPick).delete()
+    env.db.query(NFLSlate).delete()
+    env.db.commit()
+    assert api._default_week(env.db) is None
+    body = _board(env)  # neither: an empty board, no error
     assert (
-        len(calls) == n + 1
-    )  # the outage is cached too: one fetch, not one per request
-    api._SLATE.update(until=0.0, week=None)
+        body["picks"] == [] and body["run_at"] is None and body["availability"] is None
+    )
+
+
+def test_unshown_rows_order_by_passes_near_history_then_score(env):  # review ordering
+    ok, nr = f("l10", "L10", 10, 10), f("venue", "Home", 8, 9, status="near")
+    env.pick(
+        player_id="rookie", tier="none", total_games=2, rank_score=999, filters=[ok]
+    )
+    env.pick(
+        player_id="deep", tier="none", total_games=40, rank_score=1, filters=[ok, ok]
+    )
+    env.pick(
+        player_id="vet", tier="none", total_games=30, rank_score=5, filters=[ok, nr]
+    )
+    env.pick(
+        player_id="vet2", tier="none", total_games=30, rank_score=9, filters=[ok, nr]
+    )
+    env.pick(player_id="shown")  # published rows still lead
+    ids = [p["player_id"] for p in _board(env, tier="all")["picks"]]
+    assert ids == ["shown", "deep", "vet2", "vet", "rookie"]
+
+
+def test_season_without_week_is_the_newest_week_of_that_season_with_a_run(env):  # M9
+    env.pick(season=2025, week=17, game_date=date(2026, 1, 3), player_id="a")
+    env.pick(season=2025, week=18, game_date=date(2026, 1, 10), player_id="b")
+    env.pick(season=2026, week=12, game_date=W12, player_id="c")
+    body = _board(env, season=2025)
+    assert (body["season"], body["week"]) == (2025, 18)
+    assert [p["player_id"] for p in body["picks"]] == ["b"]
+    body = _board(env, season=2024)  # no run that season: empty board, not 2026's week
+    assert (body["season"], body["picks"]) == (2024, [])
+
+
+def test_board_availability_comes_from_the_slate_row_of_its_week(env):
+    env.pick(week=13)
+    assert _board(env)["availability"] is None
+    slate_store.record_run(env.db, 2026, 13, "report_pending", R1)
+    api._CACHE.clear()
+    assert _board(env)["availability"] == "report_pending"
+    assert (
+        _board(env, season=2026, week=12)["availability"] is None
+    )  # no slate row for 12
+    slate_store.record_run(env.db, 2026, 13, "reported", R2)
+    api._CACHE.clear()
+    assert _board(env)["availability"] == "reported"
+
+
+def test_no_route_touches_the_schedule_or_network(env, monkeypatch):  # S3
+    from app.services.etl.nfl import recv_yds_usage, schedule_source, streak_finder
+
+    def boom(*a, **k):
+        raise AssertionError("a request must not load a schedule")
+
+    for mod in (streak_finder, schedule_source, recv_yds_usage):
+        for name in dir(mod):
+            if "schedule" in name.lower() and name.startswith(
+                ("_load", "load", "import")
+            ):
+                monkeypatch.setattr(mod, name, boom)
+    import nfl_data_py
+
+    monkeypatch.setattr(nfl_data_py, "import_schedules", boom, raising=False)
+    pick = env.pick()
+    for path in ("", "/record", f"/{pick.id}"):
+        assert env.get(path).status_code == 200
+    assert env.get("", season=2026).status_code == 200
+    assert env.get("", season=2026, week=13, tier="all").status_code == 200
 
 
 def test_neutral_game_matchup_and_games_do_not_crash(env):
@@ -765,7 +822,9 @@ def test_fixture_key_sets_match_endpoints(env):
     fx = json.loads(FIXTURES.read_text())
     for name in ("board", "board_all"):
         b = fx[name]
-        assert set(b) == BOARD_KEYS and set(b["games"][0]) == GAME_KEYS
+        assert (
+            set(b) | {"availability"} == BOARD_KEYS and set(b["games"][0]) == GAME_KEYS
+        )
         assert set(b["weeks"][0]) == {"season", "week", "label"}
         assert set(b["previous_week"]) == {"season", "week"}
         assert set(b["record"]["qualified"]) == TALLY_KEYS | {"avg_line_clv"}
@@ -786,9 +845,9 @@ def test_fixture_key_sets_match_endpoints(env):
     # the live endpoints return those same key sets
     _seed_board(env)
     body = _board(env)
-    assert set(body) == set(fx["board"]) and set(body["weeks"][0]) == set(
-        fx["board"]["weeks"][0]
-    )
+    assert set(body) == set(fx["board"]) | {"availability"} and set(
+        body["weeks"][0]
+    ) == set(fx["board"]["weeks"][0])
     assert set(body["picks"][0]) == set(fx["board"]["picks"][0])
     env.db.query(
         NFLStreakPick

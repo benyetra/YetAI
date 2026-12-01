@@ -525,6 +525,15 @@ def test_only_the_newest_run_keeps_none_rows(w):
     }
 
 
+def test_unshown_row_of_a_kicked_off_game_survives_later_runs(w):  # review S1
+    w.history("00-1", "Ann Alpha")
+    w.capture([("fanduel", "player_pass_yds", "Ann Alpha", 250.5, None, -105)])  # unshown
+    run(w)
+    after = datetime(2026, 12, 6, 19, 0, tzinfo=timezone.utc)  # an hour after kickoff
+    run(w, after)  # the game is not re-scored, so nothing replaces its row
+    assert [p.tier for p in w.picks(player_id="00-1")] == ["none"]
+
+
 # ---------------------------------------------------------------------------------- runtime
 
 

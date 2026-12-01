@@ -103,3 +103,19 @@ def final_rows(carried, sticky, now_rows, replaced) -> list[dict]:
     """Carried/sticky rows go in with this run's own scored rows (tier none when a published row
     exists, so the API and record only ever see the published one)."""
     return carried + sticky + [r for k, r in now_rows.items() if k not in replaced]
+
+
+def prune_unshown(db, model, scope, run_at, final) -> None:
+    """Delete older ``none`` rows of ``scope`` (a list of filter clauses: the run's date/week) only
+    where this run wrote a row for the same (player, market). A prop that stopped being scored
+    (its game kicked off) keeps its last unshown row, so All props, cards and grades survive.
+    """
+    keys = {(r["player_id"], r["market"]) for r in final}
+    old = db.query(model.id, model.player_id, model.market).filter(
+        *scope, model.run_at < run_at, model.tier == "none"
+    )
+    ids = [i for i, pid, m in old if (pid, m) in keys]
+    for k in range(0, len(ids), 500):
+        db.query(model).filter(model.id.in_(ids[k : k + 500])).delete(
+            synchronize_session=False
+        )
