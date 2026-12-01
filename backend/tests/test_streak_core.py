@@ -109,7 +109,7 @@ def pick(**kw):
     return NS(**{**d, **kw})
 
 
-def run(cur, line_now, *, gone=False, stale=(), p=None):
+def run(cur, line_now, *, gone=False, stale=(), p=None, offered=None):
     key = (1, "m")
     cols = [
         "player_id",
@@ -130,7 +130,8 @@ def run(cur, line_now, *, gone=False, stale=(), p=None):
         cols=cols,
         now_naive=NOW,
         run_at=NOW,
-        lines_now={} if line_now is None else {key: line_now},
+        # offered=True: the prop is on the board with no line (anytime TD), so key present, value None
+        lines_now={key: line_now} if (offered or line_now is not None) else {},
         current_price=lambda k, p: -105,
         gone=lambda p: gone,
         stale_ids=set(stale),
@@ -236,3 +237,16 @@ def test_cached_and_ladder_prices():
     rows = [q("b", 20.5, -120, 100), q("c", 20.5, -105, 100), q("c", 21.5, 110, -130)]
     got = ac.ladder_prices(rows, "b", "over")
     assert got[20.5] == (-120, "b") and got[21.5] == (110, "c")
+
+
+def test_lineless_prop_is_not_no_line():
+    """Anytime-TD style: line None on both sides. On the board -> not "no_line"; off it -> "no_line"."""
+    p = pick(line=None)
+    lineless = now_row(tier="none", line=None)
+    (c, _, _), _ = run(lineless, None, p=p, offered=True)
+    assert c[0]["withdrawn_reason"] == "no_longer_qualifies"
+    (c, _, _), _ = run(None, None, p=p)
+    assert c[0]["withdrawn_reason"] == "no_line"
+    # still qualifying -> sticky, and the identical row is not duplicated
+    (c, s, rep), _ = run(now_row(line=None), None, p=p, offered=True)
+    assert not c and len(s) == 1 and rep == {(1, "m")}

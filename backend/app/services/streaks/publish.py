@@ -39,7 +39,8 @@ def carry_published(
     now_rows      {key: this run's scored row dict}; mutated: a re-score that is not the published
                   row is stored as tier "none" with slim filters
     cols          column names to copy from the published pick
-    lines_now     {key: line offered now}; missing = no line
+    lines_now     {key: line offered now}; key missing = nothing offered (no_line); value None = on
+                  the board without a line (anytime TD)
     current_price callable(key, pick) -> current price at the published book (None if unknown)
     gone          callable(pick) -> True when the player is ruled out
     stale_ids     player ids whose box history is stale
@@ -53,6 +54,7 @@ def carry_published(
             continue  # game started
         cur = now_rows.get(key)
         line_now = lines_now.get(key)
+        offered = key in lines_now  # a line-less prop (anytime TD) is offered with line None
         is_gone = gone(p)
         shown = cur is not None and cur["tier"] in SHOWN
         flipped = shown and cur["side"] != p.side
@@ -75,13 +77,15 @@ def carry_published(
         else:
             if is_gone:
                 reason = "ruled_out"
-            elif line_now is None:
+            elif not offered:
                 reason = "no_line"
             elif p.player_id in stale_ids:
                 reason = "stale_history"
             elif flipped:
                 reason = "no_longer_qualifies"  # the published side is gone
-            elif p.line is None or abs(line_now - p.line) > 1e-9:
+            elif (line_now is None) != (p.line is None) or (
+                line_now is not None and abs(line_now - p.line) > 1e-9
+            ):
                 reason = "line_moved"
             else:
                 reason = "no_longer_qualifies"
