@@ -35,6 +35,7 @@ def weekly(pid, team, week, season=2024, position="WR", **kw):
         "season": season,
         "week": week,
         "recent_team": team,
+        "targets": 1,  # offensive usage, so the row is kept
         **kw,
     }
 
@@ -74,7 +75,24 @@ def test_neutral_site_is_home_follows_nominal_home():
     sched = [game(2024, 4, "MIN", "NYJ", "2024-10-06", location="Neutral")]
     rows, _ = build([weekly("a", "MIN", 4), weekly("b", "NYJ", 4)], sched)
     by = {r["player_id"]: r["is_home"] for r in rows}
-    assert by == {"a": True, "b": False}
+    assert by == {"a": None, "b": None}  # neither home nor away
+
+
+def test_special_teams_only_dropped_blocker_with_snaps_kept():
+    sched = [game(2024, 1, "KC", "BAL", "2024-09-05")]
+    snaps = [
+        {"player_id": "te", "season": 2024, "week": 1, "offense_snaps": 30,
+         "offense_pct": 0.5},
+        {"player_id": "st", "season": 2024, "week": 1, "offense_snaps": 0,
+         "offense_pct": 0.0},
+    ]  # fmt: skip
+    recs = [
+        weekly("te", "KC", 1, position="TE", targets=0),
+        weekly("st", "KC", 1, position="RB", targets=0),
+        weekly("nosnap", "KC", 1, position="WR", targets=0),
+    ]
+    rows, _ = build(recs, sched, snaps)
+    assert [r["player_id"] for r in rows] == ["te"]
 
 
 def test_abbreviation_drift_joins_and_stores_schedule_set():
@@ -183,8 +201,8 @@ def test_field_cleaning_and_filtering():
             targets=0,
             receiving_yards=0.0,
         ),
-        weekly("k", "KC", 1, position="K"),
-        weekly("lb", "KC", 1, position="LB"),
+        weekly("k", "KC", 1, position="K", targets=0),
+        weekly("lb", "KC", 1, position="LB", targets=0),
         weekly("ghost", "KC", 9),  # no schedule game
     ]
     rows, skipped = build(recs, sched)
@@ -290,8 +308,30 @@ def test_run_offseason_gate_and_explicit_seasons(monkeypatch, db):
     monkeypatch.setattr(upg, "load_season_inputs", lambda s: ([], None, []))
     assert upg.run(db=db) == {"status": "skipped", "reason": "offseason"}
     out = upg.run([2024], db=db)  # explicit seasons bypass the gate
-    assert out["status"] == "ok"
+    assert out["status"] == "no_data"  # nflverse down is not reported as ok
     assert out["seasons"][2024]["status"] == "no_data"
+
+
+@pytest.mark.parametrize(
+    "current,expected",
+    [(13, {11, 12, 13}), (1, {1}), (18, {16, 17, 18, 19, 20, 21, 22})],
+)
+def test_run_default_weeks_window(monkeypatch, db, current, expected):
+    import app.services.etl.nfl.nfl_common as common
+    import app.services.odds_api_service as odds
+
+    monkeypatch.setattr(odds, "sport_in_season", lambda key, **k: True)
+    monkeypatch.setattr(common, "get_current_nfl_week", lambda *a, **k: current)
+    monkeypatch.setattr(common, "get_nfl_season", lambda: 2026)
+    seen = {}
+
+    def fake_update(db_, season, *, weeks=None, **k):
+        seen[season] = weeks
+        return {"status": "ok"}
+
+    monkeypatch.setattr(upg, "update_season", fake_update)
+    assert upg.run(db=db)["status"] == "ok"
+    assert seen == {2026: expected}
 
 
 # --- schedule loader fallback -------------------------------------------------------
@@ -322,6 +362,12 @@ def test_load_schedule_rows_falls_back_to_parquet(monkeypatch):
     rows = usage.load_schedule_rows(2024)
     assert seen == [usage.SCHEDULES_URL]
     assert [r["home_team"] for r in rows] == ["KC"]
+
+    # A working import is returned as-is (even empty): no network fallback.
+    seen.clear()
+    fake.import_schedules = lambda years: frame.iloc[0:0]
+    assert usage.load_schedule_rows(2024) == []
+    assert seen == []
 
 
 # --- backfill coverage ----------------------------------------------------------------

@@ -409,17 +409,14 @@ def load_schedule_rows(season: int) -> list[dict[str, Any]] | None:
     try:
         import nfl_data_py as nfl
 
-        rows = nfl.import_schedules([int(season)]).to_dict(orient="records")
-        if rows:
-            return rows
+        return nfl.import_schedules([int(season)]).to_dict(orient="records")
     except Exception:
         pass
     try:
         import pandas as pd
 
         frame = pd.read_parquet(SCHEDULES_URL)
-        rows = frame[frame["season"] == int(season)].to_dict(orient="records")
-        return rows or None
+        return frame[frame["season"] == int(season)].to_dict(orient="records")
     except Exception:
         return None
 

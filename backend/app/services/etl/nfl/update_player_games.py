@@ -17,16 +17,18 @@ drifted file still joins.
 Rules:
 - date / kickoff / is_home / opponent / days_rest come from the schedule game of
   (season, week, team). ``kickoff`` is naive UTC (nflverse ``gametime`` is US Eastern).
-  Neutral-site games keep the schedule's nominal home team as ``is_home``.
+  ``is_home`` is NULL for neutral-site games (schedule ``location`` "Neutral": Super
+  Bowls, international games), so they count as neither home nor away.
 - ``days_rest`` = schedule ``home_rest`` / ``away_rest``, else days since the team's
   previous game that season; NULL for the team's first game of the season.
 - POST rows keep the schedule's own week numbers (19-22), so the unique key never collides.
 - snaps by (GSIS id, season, week): ``offense_pct`` 0-1; NULL when absent, never 0.
 - Stats are copied as the frame has them (nflverse zero-fills, so a QB's receiving
   columns are 0, not NULL); a value the frame lacks or holds as NaN is stored NULL.
-- A player who did not play has no row: rows come only from the weekly frame.
-- Rows: every QB/RB/WR/TE/FB row, plus any other position with an attempt, carry or
-  target (two-way players such as Travis Hunter are listed CB by nflverse; an OL on a
+- A player who did not play on offense has no row: rows come only from the weekly frame,
+  and a row needs an attempt, carry or target, or (QB/RB/WR/TE/FB only) offensive snaps.
+  Special-teams-only appearances are dropped. Other positions with offensive usage are
+  kept (two-way players such as Travis Hunter are listed CB by nflverse; an OL on a
   tackle-eligible catch also lands). ``position`` is stored as nflverse lists it.
 - A weekly row whose game is not in the schedule is skipped (counted), never guessed.
 """
@@ -98,7 +100,7 @@ VALUE_COLUMNS = (
 )
 KEY = ("player_id", "season", "week")
 
-BATCH_SIZE = 2000
+BATCH_SIZE = 1000  # 28 columns x 1000 stays far under Postgres' 65,535 binds
 
 
 def norm_team(abbr: Any) -> str | None:
@@ -190,6 +192,7 @@ def schedule_index(
                 "game_date": game_date,
                 "kickoff": _kickoff_utc(game_date, game.get("gametime")),
                 "season_type": "REG" if game_type == "REG" else "POST",
+                "neutral": (_str(game.get("location")) or "").lower() == "neutral",
                 "home_rest": _int(game.get("home_rest")),
                 "away_rest": _int(game.get("away_rest")),
             }
@@ -221,7 +224,7 @@ def schedule_index(
                 "game_date": g["game_date"],
                 "kickoff": g["kickoff"],
                 "opponent": opp,
-                "is_home": is_home,
+                "is_home": None if g["neutral"] else is_home,
                 "days_rest": days_rest,
                 "season_type": g["season_type"],
             }
@@ -258,10 +261,8 @@ def build_rows(
     unscheduled = 0
     for rec in weekly_records:
         position = (_str(rec.get("position")) or "").upper()
-        if position not in SKILL_POSITIONS and not any(
-            (_int(rec.get(c)) or 0) > 0 for c in ("attempts", "carries", "targets")
-        ):
-            continue  # two-way players (Travis Hunter, listed CB) keep offensive rows
+        if not position:
+            continue
         pid = _str(rec.get("player_id"))
         season, week = _int(rec.get("season")), _int(rec.get("week"))
         if not (pid and season and week):
@@ -277,6 +278,11 @@ def build_rows(
             )
             continue
         offense_snaps, offense_pct = snaps.get((pid, season, week), (None, None))
+        used = any(
+            (_int(rec.get(c)) or 0) > 0 for c in ("attempts", "carries", "targets")
+        )
+        if not used and (position not in SKILL_POSITIONS or not offense_snaps):
+            continue  # special teams only: did not play on offense
         row: dict[str, Any] = {
             "player_id": pid[:20],
             "season": season,
@@ -434,11 +440,10 @@ def run(seasons=None, *, weeks=None, db=None) -> dict:
                 db.rollback()
                 logger.exception("nfl player games failed for %s", season)
                 by_season[int(season)] = {"status": "error", "error": str(exc)}
-        status = (
-            "error"
-            if any(v.get("status") == "error" for v in by_season.values())
-            else "ok"
-        )
+        statuses = {v.get("status") for v in by_season.values()}
+        status = next((s for s in ("error", "no_data") if s in statuses), "ok")
+        if status == "no_data":
+            logger.warning("nfl player games: no nflverse data for %s", by_season)
         return {"status": status, "seasons": by_season}
     except Exception as exc:
         logger.exception("nfl player games run failed")
