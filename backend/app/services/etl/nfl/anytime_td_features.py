@@ -1669,9 +1669,11 @@ def fetch_weekly_feature_inputs_nflverse(season: int, week: int) -> dict[str, An
     _ = week
     from app.services.etl.nfl.anytime_td_pbp import load_pbp_records_with_fallback
 
+    from app.services.etl.nfl.schedule_source import load_schedules_or_raise
+
     nfl = _import_nfl()
     weekly, weekly_season = load_weekly_records_with_fallback(season)
-    schedules = records_from_dataframe(nfl.import_schedules([season]))
+    schedules = records_from_dataframe(load_schedules_or_raise([season]))
     try:
         from app.services.etl.nfl.qb_starter_registry import (
             filter_depth_charts_to_latest_snapshot,

@@ -25,10 +25,24 @@ def _boundaries(n: int, cfg) -> tuple[int, int]:
     return (n * a + total // 2) // total, (n * (a + b) + total // 2) // total
 
 
-def _rank(allowed: dict, played: dict, cfg) -> dict:
-    """{team: (rank, value, tier)}; value = allowed per game played. Rank 1 = fewest allowed."""
+# Yards that count toward the anytime-TD tie-break, by the offensive group faced.
+_TIEBREAK_YARDS = {
+    "WR": ("receiving_yards",),
+    "TE": ("receiving_yards",),
+    "RB": ("rushing_yards", "receiving_yards"),
+    "QB": ("rushing_yards",),
+}
+
+
+def _rank(allowed: dict, played: dict, cfg, yards: Optional[dict] = None) -> dict:
+    """{team: (rank, value, tier)}; value = allowed per game played. Rank 1 = fewest allowed.
+
+    Ties on value (common for TDs allowed per game) go to the defense that allowed fewer
+    yards per game to the same group (`yards`, anytime TD only), then team abbreviation, so
+    the thirds are never decided alphabetically unless the yards tie too."""
     vals = {t: allowed.get(t, 0.0) / played[t] for t in played}
-    order = sorted(vals, key=lambda t: (vals[t], t))  # ties: team abbreviation
+    ypg = {t: (yards or {}).get(t, 0.0) / played[t] for t in played}
+    order = sorted(vals, key=lambda t: (vals[t], ypg[t], t))
     t_end, a_end = _boundaries(len(order), cfg)
     out = {}
     for i, team in enumerate(order, 1):
@@ -44,10 +58,14 @@ def build_tiers(rows, cfg, markets) -> dict:
     as_of_week None is the full season. group is the offensive position group (WR/TE/RB/QB)
     for markets that split by position, else None. Value = allowed per game the defense
     played (every game counts, even one where nobody in the group scored).
+    Anytime-TD ties (many defenses allow the same TDs per game) are broken by yards allowed
+    per game to that group (WR/TE receiving; RB rushing + receiving; QB rushing), then by
+    team abbreviation. The `defense` object is unchanged; the tie-break only fixes the rank.
     """
     games = _games(rows)
     # (season, week, defense, market, group) -> total allowed
     by_game: dict = defaultdict(float)
+    by_yards: dict = defaultdict(float)  # anytime-TD tie-break: same key as by_game
     played: dict = defaultdict(set)  # (season, defense) -> weeks played
     for g in games:
         played[(g.season, g.opponent)].add(g.week)
@@ -63,6 +81,10 @@ def build_tiers(rows, cfg, markets) -> dict:
             if STREAK_MARKETS[m]["group_by_position"] and grp is None:
                 continue
             by_game[(g.season, g.week, g.opponent, m, grp)] += v
+            if m == "anytime_td":
+                by_yards[(g.season, g.week, g.opponent, m, grp)] += sum(
+                    g.stats.get(c) or 0.0 for c in _TIEBREAK_YARDS.get(grp, ())
+                )
     tiers: dict = {}
     seasons = {s for s, _ in played}
     for s in seasons:
@@ -73,6 +95,7 @@ def build_tiers(rows, cfg, markets) -> dict:
             for grp in groups:
                 for cut in cuts + [None]:
                     allowed: dict = defaultdict(float)
+                    yds: dict = defaultdict(float)
                     pl: dict = {}
                     for team in {t for (ss, t) in played if ss == s}:
                         wk = [w for w in played[(s, team)] if cut is None or w < cut]
@@ -83,8 +106,11 @@ def build_tiers(rows, cfg, markets) -> dict:
                                 for w in wk
                                 if (s, w, team, m, grp) in by_game
                             )
+                            yds[team] = sum(
+                                by_yards.get((s, w, team, m, grp), 0.0) for w in wk
+                            )
                     if pl:
-                        tiers[(s, cut, m, grp)] = _rank(allowed, pl, cfg)
+                        tiers[(s, cut, m, grp)] = _rank(allowed, pl, cfg, yds)
     return tiers
 
 

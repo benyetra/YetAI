@@ -189,6 +189,7 @@ def _pick_out(row: StreakPick, names: dict[int, str], rank: Optional[int]) -> di
 
 
 _sort_key = ac.sort_key
+_none_key = ac.none_sort_key
 
 
 def _order_and_rank(rows: list[StreakPick]) -> list[tuple[StreakPick, Optional[int]]]:
@@ -387,22 +388,23 @@ def _build_board(
             db.query(StreakPick)
             .filter(
                 StreakPick.game_date == game_date,
-                StreakPick.run_at == run_at,
+                StreakPick.run_at <= run_at,
                 StreakPick.tier == "none",
             )
+            .order_by(StreakPick.run_at, StreakPick.id)
             .all()
         )
+        below = ac.newest_unshown(below, have)
         game_rows = run_rows + below  # the game filter lists the whole slate here
         below = [
             r
             for r in below
-            if (r.player_id, r.market) not in have
-            and (market is None or r.market == market)
+            if (market is None or r.market == market)
             and (side is None or r.side == side)
             and (min_price is None or (r.price is not None and r.price >= min_price))
         ]
         rows = rows + below
-        ordered += [(r, None) for r in sorted(below, key=_sort_key)]
+        ordered += [(r, None) for r in sorted(below, key=_none_key)]
     names = _matchup_names(db, rows)
     base.update(
         run_at=_iso(run_at),

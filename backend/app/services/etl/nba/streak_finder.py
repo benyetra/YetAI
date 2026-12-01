@@ -687,12 +687,15 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
         r["tier"] == "near_miss" and r["withdrawn_reason"] is None for r in final
     )
     db.bulk_insert_mappings(StreakPick, final)
-    # Only the newest run of a date keeps its unshown 'none' rows (earlier ones are dead weight).
-    db.query(StreakPick).filter(
-        StreakPick.game_date == today,
-        StreakPick.run_at < run_at,
-        StreakPick.tier == "none",
-    ).delete(synchronize_session=False)
+    # Older unshown rows go only where this run re-scored the same prop.
+    pub.prune_unshown(
+        db,
+        StreakPick,
+        [StreakPick.game_date == today],
+        run_at,
+        final,
+        {(pid_of[c.key], c.market) for c in cands if inactive(pid_of[c.key])},
+    )
     db.commit()
 
 

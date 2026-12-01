@@ -10,14 +10,15 @@ import pytest
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
-from app.models.database_models import PipelineSchedule, SleeperPlayer
+from app.models.database_models import PipelineSchedule
 from app.models.predictions_models import (
     NFLPlayerGame,
+    NFLSlate,
     NFLStreakPick,
     OddsLineSnapshot,
 )
 from app.services import odds_snapshots as snaps
-from app.services.etl.nfl import streak_finder as sf
+from app.services.etl.nfl import slate_store, streak_finder as sf
 from app.services.etl.nfl.streak_markets import NFL_SPORT
 from app.services.etl.nfl.team_names import _CANONICAL_BY_ABBR
 
@@ -31,21 +32,25 @@ SCHEDULE = [
     {
         "week": 13, "game_type": "REG", "home_team": "PHI", "away_team": "DAL",
         "gameday": "2026-12-06", "gametime": "13:00", "home_rest": 7, "away_rest": 7,
-    }
+    },
+    {  # Monday night: the week stays open after the Sunday game kicks off
+        "week": 13, "game_type": "REG", "home_team": "KC", "away_team": "LV",
+        "gameday": "2026-12-07", "gametime": "20:15", "home_rest": 7, "away_rest": 7,
+    },
 ]  # fmt: skip
 
 
 class World:
     def __init__(self, monkeypatch):
         monkeypatch.setenv("NFL_STREAK_FINDER_ENABLED", "all")
-        monkeypatch.setattr(sf, "get_nfl_season", lambda: SEASON)
-        monkeypatch.setattr(sf, "get_current_nfl_week", lambda season=None: 12)
         monkeypatch.setattr(sf, "_load_schedule", lambda season: SCHEDULE)
-        self.injuries = {}
-        monkeypatch.setattr(sf, "_load_injuries", lambda s, w: self.injuries)
+        self.injuries, self.reported = {}, True
+        monkeypatch.setattr(
+            sf, "_load_injuries", lambda s, w: (self.injuries, self.reported)
+        )
         self.engine = create_engine("sqlite://")
         for t in (
-            NFLPlayerGame, NFLStreakPick, OddsLineSnapshot, PipelineSchedule, SleeperPlayer,
+            NFLPlayerGame, NFLSlate, NFLStreakPick, OddsLineSnapshot, PipelineSchedule,
         ):  # fmt: skip
             t.__table__.create(self.engine)
         self.db = sessionmaker(bind=self.engine)()
@@ -342,25 +347,79 @@ def test_out_is_dropped_questionable_is_a_warning(w):
     assert w.picks(player_id="00-7") == []
 
 
-def test_injury_load_failure_warns_and_falls_back_to_sleeper(w, monkeypatch):
+def test_injury_load_failure_warns_and_nothing_is_dropped(w, monkeypatch):
     qb_world(w)
 
     def down(season, week):
         raise TimeoutError("nflverse down")
 
     monkeypatch.setattr(sf, "_load_injuries", down)
-    w.db.add(
-        SleeperPlayer(
-            sleeper_player_id="s1",
-            full_name="Ann Alpha",
-            team="PHI",
-            injury_status="Out",
-        )
-    )
-    w.db.commit()
     r = run(w)
     assert r["status"] == "ok" and "injuries_unavailable" in r["warnings"]
-    assert r["dropped_inactive"] == 1 and w.picks() == []
+    assert r["availability"] is None and r["dropped_inactive"] == 0 and r["scored"] == 1
+
+
+def test_report_pending_vs_reported(w):  # M2
+    qb_world(w)
+    w.reported = False  # the file loads but the open week has no record yet (Tuesday)
+    r = run(w)
+    assert (
+        r["availability"] == "report_pending"
+        and "injuries_unavailable" not in r["warnings"]
+    )
+    assert (
+        slate_store.load_slate(w.db, SEASON, WEEK)["availability"] == "report_pending"
+    )
+    w.reported = True
+    r = run(w, NOW + timedelta(minutes=5))
+    assert r["availability"] == "reported"
+    assert slate_store.load_slate(w.db, SEASON, WEEK)["availability"] == "reported"
+
+
+def test_did_not_practice_is_a_warning_not_a_drop(w):  # M2
+    qb_world(w)
+    w.injuries["00-1"] = "did_not_practice"
+    r = run(w)
+    assert r["dropped_inactive"] == 0 and "did_not_practice" in w.pick("00-1").warnings
+
+
+def test_real_injury_loader_rules(
+    monkeypatch,
+):  # M2: NaN game status, practice only, no carry-over
+    from app.services.etl.nfl import anytime_td_availability as av
+
+    nan = float("nan")
+    recs = [
+        {"gsis_id": "a", "week": 13, "report_status": nan, "practice_status": "Did Not Participate In Practice"},
+        {"gsis_id": "b", "week": 13, "report_status": "Questionable", "practice_status": "Limited Participation in Practice"},
+        {"gsis_id": "c", "week": 13, "report_status": "Doubtful", "practice_status": "Did Not Participate In Practice"},
+        {"gsis_id": "d", "week": 13, "report_status": nan, "practice_status": "Full Participation in Practice"},
+        {"gsis_id": "e", "week": 13, "report_status": "Out", "practice_status": nan},
+        {"gsis_id": "f", "week": 12, "report_status": "Out", "practice_status": nan},  # last week
+    ]  # fmt: skip
+    monkeypatch.setattr(av, "load_injury_records", lambda season: recs)
+    got, reported = _REAL_LOAD_INJURIES(SEASON, WEEK)
+    assert got == {
+        "a": "did_not_practice",
+        "b": "Questionable",
+        "c": "Doubtful",
+        "e": "Out",
+    }
+    assert reported
+    assert _REAL_LOAD_INJURIES(SEASON, 14) == (
+        {},
+        False,
+    )  # loads, but no report for week 14 yet
+    monkeypatch.setattr(av, "load_injury_records", lambda season: [])
+    assert _REAL_LOAD_INJURIES(SEASON, WEEK) is None  # cannot load
+
+
+def test_latest_injury_status_reads_practice_when_game_status_is_nan():  # M2 at the source
+    from app.services.etl.nfl import anytime_td_availability as av
+
+    recs = [{"gsis_id": "a", "week": 13, "report_status": float("nan"),
+             "practice_status": "Did Not Participate In Practice"}]  # fmt: skip
+    assert av.latest_injury_status_by_player(recs, week=13) == {"a": "Out"}
 
 
 def test_injury_timeout_does_not_hang_the_run(w, monkeypatch):
@@ -396,23 +455,6 @@ def test_neutral_game_gets_inactive_venue_filter_and_null_is_home(w, monkeypatch
     assert p.is_home is None
     v = next(f for f in p.filters if f["key"] == "venue")
     assert (v["status"], v["label"]) == ("off", "Venue")
-
-
-def test_schedule_unavailable_falls_back_to_snapshots(w, monkeypatch):
-    qb_world(w)
-    monkeypatch.setattr(sf, "_load_schedule", lambda season: None)
-    r = run(w)
-    assert "schedule_unavailable" in r["warnings"] and r["scored"] == 1
-    p = w.pick("00-1")
-    assert (p.team, p.opponent, p.is_home, p.week) == (
-        "PHI",
-        "DAL",
-        True,
-        12,
-    )  # calendar week
-    assert (
-        p.filters[4]["label"] == "Long"
-    )  # 12 days since the team's newest row (2026-11-24)
 
 
 # ---------------------------------------------------------------------------------- withdrawals
@@ -525,6 +567,17 @@ def test_only_the_newest_run_keeps_none_rows(w):
     }
 
 
+def test_unshown_row_of_a_kicked_off_game_survives_later_runs(w):  # review S1
+    w.history("00-1", "Ann Alpha")
+    w.capture(
+        [("fanduel", "player_pass_yds", "Ann Alpha", 250.5, None, -105)]
+    )  # unshown
+    run(w)
+    after = datetime(2026, 12, 6, 19, 0, tzinfo=timezone.utc)  # an hour after kickoff
+    run(w, after)  # the game is not re-scored, so nothing replaces its row
+    assert [p.tier for p in w.picks(player_id="00-1")] == ["none"]
+
+
 # ---------------------------------------------------------------------------------- runtime
 
 
@@ -601,7 +654,7 @@ def test_old_injury_report_does_not_keep_a_returned_player_out(w, monkeypatch):
         {"gsis_id": "00-2", "week": 13, "report_status": "Doubtful"},
     ]
     monkeypatch.setattr(av, "load_injury_records", lambda season: recs)
-    assert _REAL_LOAD_INJURIES(SEASON, WEEK) == {"00-2": "Doubtful"}
+    assert _REAL_LOAD_INJURIES(SEASON, WEEK) == ({"00-2": "Doubtful"}, True)
 
 
 def test_line_moving_back_keeps_the_published_row_live(w):
@@ -664,3 +717,296 @@ def test_la_and_lar_spellings_match_across_table_and_snapshots(w, monkeypatch):
     r = run(w)
     assert r["scored"] == 1
     assert w.pick("00-1").team == "LAR"
+
+
+# ---------------------------------------------------------------------------------- round 2: B1
+
+
+def _later_week(weeks=(13, 14)):
+    """Schedule rows: week 13 as SCHEDULE plus a week 14 (PHI-DAL again, a week later)."""
+    rows = list(SCHEDULE)
+    if 14 in weeks:
+        rows.append({**SCHEDULE[0], "week": 14, "gameday": "2026-12-13"})
+    return rows
+
+
+def test_schedule_down_uses_the_last_saved_slate(w, monkeypatch):
+    qb_world(w)
+    assert run(w)["week"] == WEEK  # schedule up: slate saved
+    saved = slate_store.load_slate(w.db)
+    assert (saved["season"], saved["week"]) == (SEASON, WEEK)
+    assert {frozenset((g["home"], g["away"])) for g in saved["games"]} == {
+        frozenset(("PHI", "DAL")), frozenset(("KC", "LV"))
+    }  # fmt: skip
+    monkeypatch.setattr(sf, "_load_schedule", lambda season: None)
+    later = NOW + timedelta(hours=3)
+    r = run(w, later)
+    assert r["status"] == "ok" and r["week"] == WEEK and r["scored"] == 1
+    assert {p.week for p in w.picks()} == {WEEK}
+
+
+def test_schedule_down_and_nothing_saved_writes_and_deletes_nothing(
+    w, monkeypatch
+):  # B1
+    qb_world(w)
+    run(w)
+    before = sorted((p.id, p.tier) for p in w.picks())
+    w.db.query(NFLSlate).delete()  # nothing saved
+    w.db.commit()
+    monkeypatch.setattr(sf, "_load_schedule", lambda season: None)
+    r = run(w, NOW + timedelta(hours=3))
+    assert r == {"status": "error", "reason": "schedule_unavailable"}
+    assert sorted((p.id, p.tier) for p in w.picks()) == before
+    assert w.db.query(NFLSlate).count() == 0
+
+
+def test_schedule_down_and_saved_slate_all_kicked_off_is_an_error(w, monkeypatch):  # B1
+    qb_world(w)
+    run(w)
+    monkeypatch.setattr(sf, "_load_schedule", lambda season: None)
+    r = run(
+        w, datetime(2026, 12, 9, 15, 0, tzinfo=timezone.utc)
+    )  # Wednesday after the week
+    assert r == {"status": "error", "reason": "schedule_unavailable"}
+
+
+def test_week_never_comes_from_the_calendar(
+    w, monkeypatch
+):  # B1: the reviewer's Tuesday case
+    # Tuesday 12-01: the calendar week still says 12 (Thursday rollover) but the open slate is 13.
+    monkeypatch.setattr(sf, "_load_schedule", lambda season: [
+        {**SCHEDULE[0], "week": 12, "gameday": "2026-11-29", "gametime": "13:00"},
+        *SCHEDULE,
+    ])  # fmt: skip
+    w.history("00-1", "Ann Alpha")
+    w.capture([("fanduel", "player_pass_yds", "Ann Alpha", 250.5, -115, -105)],
+              at=datetime(2026, 12, 1, 14, 0))  # fmt: skip
+    r = run(w, datetime(2026, 12, 1, 17, 0, tzinfo=timezone.utc))
+    assert r["week"] == 13 and {p.week for p in w.picks()} == {13}
+
+
+def test_each_event_is_stored_under_the_week_of_its_own_game(w, monkeypatch):  # B1
+    qb_world(w)
+    w.history("00-3", "Rex Rematch")
+    # Next week's PHI-DAL rematch (same teams, a week later) must not be filed under week 13.
+    w.capture([("fanduel", "player_pass_yds", "Rex Rematch", 250.5, -115, -105)],
+              commence=datetime(2026, 12, 13, 18, 0), event_id="ev-next")  # fmt: skip
+    monkeypatch.setattr(sf, "_load_schedule", lambda season: _later_week())
+    r = run(w)
+    assert r["week"] == 13 and r["candidates"] == 1
+    assert {(p.player_id, p.week) for p in w.picks()} == {("00-1", 13)}
+
+
+def test_slate_week_rolls_when_the_last_game_kicks_off(w, monkeypatch):  # B1
+    qb_world(w)
+    monkeypatch.setattr(sf, "_load_schedule", lambda season: _later_week())
+    r = run(
+        w, datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc)
+    )  # Tuesday after Monday night
+    assert r["week"] == 14 and r["candidates"] == 0
+
+
+def _pick(w, **kw):
+    base = dict(
+        season=SEASON, week=WEEK, game_date=GAME_DATE, run_at=NOW, player_id="00-1",
+        player_name="Ann Alpha", team="PHI", opponent="DAL", market="passing_yards",
+        side="over", line=250.5, price=-115, book="fanduel", tier="qualified",
+    )  # fmt: skip
+    w.db.add(NFLStreakPick(**{**base, **kw}))
+    w.db.commit()
+
+
+def _row(w, game_date, week=WEEK, yds=300):
+    w.db.add(NFLPlayerGame(
+        player_id="00-1", player_name="Ann Alpha", position="QB", season=SEASON, week=week,
+        season_type="REG", game_date=game_date, team="PHI", opponent="DAL", passing_yards=yds,
+        attempts=30, passing_tds=1, interceptions=0, completions=20,
+    ))  # fmt: skip
+    w.db.commit()
+
+
+def test_grading_cannot_use_another_games_row(w):  # B1 belt and braces
+    _pick(w)  # a week-13 pick for the 12-06 game
+    _row(w, date(2026, 11, 29))  # but the only 'week 13' row is last Sunday's game
+    r = sf._grade(w.db, date(2026, 12, 8))
+    assert (
+        r["graded"] == 0 and w.picks()[0].result is None
+    )  # pending, never graded from it
+    w.db.query(NFLPlayerGame).update(
+        {"game_date": date(2026, 12, 6), "passing_yards": 320}
+    )
+    w.db.commit()  # the stats ETL now has the real game's row
+    assert sf._grade(w.db, date(2026, 12, 8))["graded"] == 1
+    assert (w.picks()[0].result, w.picks()[0].actual_value) == ("hit", 320)
+
+
+def test_grading_matches_a_row_a_day_off(w):  # time zones: stored date within a day
+    _pick(w)
+    _row(w, date(2026, 12, 7))
+    assert sf._grade(w.db, date(2026, 12, 8))["graded"] == 1
+
+
+def test_mislabelled_pick_is_not_voided_by_another_games_rows(w):  # B1
+    _pick(w)
+    w.db.add(NFLPlayerGame(  # a teammate's row for the week-13 label, but of the earlier game
+        player_id="00-9", player_name="Tim Mate", position="WR", season=SEASON, week=WEEK,
+        season_type="REG", game_date=date(2026, 11, 29), team="PHI", opponent="DAL",
+    ))  # fmt: skip
+    w.db.commit()
+    r = sf._grade(w.db, date(2026, 12, 8))
+    assert (r["void"], r["pending"]) == (0, 1)
+
+
+# ---------------------------------------------------------------------------------- round 2: M7, M4, M1, M5
+
+
+def test_run_uses_now_for_the_season_and_week(w, monkeypatch):  # M7
+    qb_world(w)
+    seen = []
+    monkeypatch.setattr(
+        sf, "_load_schedule", lambda season: seen.append(season) or SCHEDULE
+    )
+    run(w, NOW)
+    assert seen == [2026]
+    run(
+        w, datetime(2027, 2, 2, 12, 0, tzinfo=timezone.utc)
+    )  # Super Bowl season: still 2026
+    assert seen[-1] == 2026
+
+
+def test_team_defense_props_are_skipped_not_unmatched(w):  # M4
+    qb_world(w)
+    w.capture([
+        ("fanduel", "player_anytime_td", "Rams D/ST", None, 900, None),
+        ("fanduel", "player_anytime_td", "Cowboys Defense", None, 900, None),
+        ("fanduel", "player_anytime_td", "Nobody Known", None, 300, None),
+    ])  # fmt: skip
+    r = run(w)
+    assert (r["skipped_defense"], r["unmatched_names"], r["scored"]) == (2, 1, 1)
+
+
+def _td_world(w, hist_name, team="PHI", pid="00-2", prop_name="Irv Charles"):
+    w.history("00-1", "Ann Alpha")
+    w.history(pid, hist_name, team=team, pos="WR", market="receiving_yards", td=True)
+    w.capture([("fanduel", "player_anytime_td", prop_name, None, 300, None)])
+
+
+def test_nickname_matches_a_unique_prefix_on_the_same_team(w):  # M4 hit
+    _td_world(w, "Irvin Charles")
+    r = run(w)
+    assert (r["unmatched_names"], r["ambiguous_names"], r["scored"]) == (0, 0, 2 - 1)
+    assert w.pick("00-2", "anytime_td").player_name == "Irv Charles"
+
+
+def test_nickname_with_two_candidates_stays_unmatched(w):  # M4 ambiguous
+    _td_world(w, "Irvin Charles")
+    w.history("00-3", "Irving Charles", pos="WR", market="receiving_yards", td=True)
+    r = run(w)
+    assert (r["unmatched_names"], r["scored"]) == (1, 0)
+
+
+def test_nickname_on_the_wrong_team_stays_unmatched(w):  # M4 wrong team
+    _td_world(w, "Irvin Charles", team="SEA")
+    r = run(w)
+    assert (r["unmatched_names"], r["scored"]) == (1, 0)
+
+
+def test_short_first_names_never_prefix_match(w):  # M4: min 3 letters
+    _td_world(w, "Irvin Charles", prop_name="Ir Charles")
+    assert run(w)["unmatched_names"] == 1
+
+
+def test_off_position_player_is_tiered_as_wr_when_he_has_targets(w):  # M1
+    w.history("00-1", "Ann Alpha")
+    w.history("00-5", "Corey Corner", pos="CB", market="receiving_yards")
+    w.history(
+        "00-6", "Wes Wideout", pos="WR", market="receiving_yards"
+    )  # the WR defense pool
+    w.capture([("fanduel", "player_reception_yds", "Corey Corner", 60.5, -115, -105)])
+    assert run(w)["scored"] == 1
+    p = w.pick("00-5", "receiving_yards")
+    assert p.position == "CB" and p.matchup_note.startswith("listed CB, tiered as WR")
+    assert p.defense is not None and "to WR" in p.defense["stat_label"]
+    assert next(f for f in p.filters if f["key"] == "position")["status"] != "off"
+
+
+def test_off_position_player_without_targets_stays_ungrouped(w):  # M1
+    w.history("00-1", "Ann Alpha")
+    w.history("00-5", "Kyle Kicker", pos="K", market="receiving_yards")
+    w.db.query(NFLPlayerGame).filter_by(player_id="00-5").update({"targets": 0})
+    w.db.commit()
+    w.capture([("fanduel", "player_reception_yds", "Kyle Kicker", 60.5, -115, -105)])
+    run(w)
+    p = w.pick("00-5", "receiving_yards")
+    assert p.defense is None and p.matchup_note is None
+
+
+def test_tier_group_is_the_current_position_for_every_past_game(w):  # M5
+    from app.services.etl.nfl import streak_scoring as sc
+
+    class G:
+        def __init__(self, pos, targets):
+            self.stats = {"targets": targets}
+
+    games = [G("RB", 5)]
+    assert sc.tier_group("receiving_yards", "TE", games) == (
+        "TE",
+        None,
+    )  # newest row wins
+    assert sc.tier_group("receiving_yards", "FB", games) == ("RB", None)
+    assert sc.tier_group("passing_yards", "CB", games) == (
+        None,
+        None,
+    )  # QB market unaffected
+    assert sc.tier_group("receiving_yards", "CB", games) == (
+        "WR",
+        "listed CB, tiered as WR",
+    )
+    assert sc.tier_group("receiving_yards", "CB", [G("CB", 0)]) == (None, None)
+
+
+# ---------------------------------------------------------------------------------- round 2 review R6
+
+
+def test_schedule_error_still_grades_earlier_picks(
+    w, monkeypatch
+):  # R6: grading needs no slate
+    _pick(w)
+    _row(w, GAME_DATE)
+    monkeypatch.setattr(sf, "_load_schedule", lambda season: None)
+    w.db.query(NFLSlate).delete()
+    w.db.commit()
+    r = run(w, datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc))
+    assert r["status"] == "error" and r["reason"] == "schedule_unavailable"
+    assert r["graded"] == 1 and w.picks()[0].result == "hit"
+    assert (
+        w.db.query(NFLStreakPick).count() == 1
+    )  # nothing written or deleted besides the grade
+
+
+def test_ruled_out_players_unshown_row_is_pruned(
+    w,
+):  # R6 S1: no stale All-props row for an Out player
+    w.history("00-1", "Ann Alpha")
+    w.capture(
+        [("fanduel", "player_pass_yds", "Ann Alpha", 250.5, None, -105)]
+    )  # unshown
+    run(w)
+    assert [p.tier for p in w.picks(player_id="00-1")] == ["none"]
+    w.injuries["00-1"] = "Out"
+    run(w, LATER)
+    assert w.picks(player_id="00-1") == []
+
+
+def test_january_postseason_week_stays_in_the_regular_season_year(
+    w, monkeypatch
+):  # R6 rollover
+    monkeypatch.delenv("NFL_SEASON", raising=False)
+    seen = []
+    post = {**SCHEDULE[0], "week": 19, "game_type": "WC", "gameday": "2027-01-10"}
+    monkeypatch.setattr(
+        sf, "_load_schedule", lambda season: seen.append(season) or [post]
+    )
+    r = run(w, datetime(2027, 1, 6, 15, 0, tzinfo=timezone.utc))
+    assert seen == [2026] and (r["season"], r["week"]) == (2026, 19)
+    assert [(s.season, s.week) for s in w.db.query(NFLSlate)] == [(2026, 19)]

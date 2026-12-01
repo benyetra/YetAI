@@ -10,11 +10,13 @@ the in-season gate belongs to the wiring task, not here.
 from __future__ import annotations
 
 import logging
+import os
+import re
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import replace
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo
 
@@ -29,14 +31,14 @@ from app.models.predictions_models import (
 from app.services import odds_math, odds_snapshots as snaps
 from app.services.etl.grading_window import grading_dates
 from app.services.etl.nfl import defense_tiers as dt, streak_scoring as sc
-from app.services.etl.nfl.nfl_common import get_current_nfl_week, get_nfl_season
+from app.services.etl.nfl import slate_store
+from app.services.etl.nfl.nfl_common import get_nfl_season
 from app.services.etl.nfl.player_names import player_name_key
 from app.services.etl.nfl.streak_config import load_config, streak_flag
 from app.services.etl.nfl.streak_markets import (
     NFL_SPORT,
     STREAK_MARKETS,
     odds_market,
-    position_group,
 )
 from app.services.etl.nfl.team_names import team_name_to_abbr
 from app.services.prop_clv import clv_vs_close
@@ -50,9 +52,15 @@ SHOWN = pub.SHOWN
 BEAT_KEY = "nfl-streak-finder"
 GRADING_DAYS = 21  # decision 8: games are weekly, so the window is 21 days, not NBA's 3
 INJURY_TIMEOUT_S = (
-    15  # nflverse injuries must not stall the run; past this we fall back
+    15  # nflverse injuries must not stall the run; past this they are unavailable
 )
-NO_SCHEDULE_HORIZON_DAYS = 8  # schedule down: events kicking off within this many days
+DID_NOT_PRACTICE = "did_not_practice"
+SCHEDULE_TIMEOUT_S = (
+    50  # > library + release-file timeouts in schedule_source, so the fallback can run
+)
+_TEAM_DEFENSE = re.compile(
+    r"\b(d/st|dst|defen[sc]e)\b", re.I
+)  # 'Rams D/ST', 'Chiefs Defense'
 _HIST_COLS = (
     "id", "player_id", "player_name", "position", "season", "week", "season_type", "game_date",
     "team", "opponent", "is_home", "days_rest", "attempts", "completions", "passing_yards",
@@ -75,47 +83,101 @@ def _game(row) -> sc.Game:
 
 
 def _load_schedule(season: int):
-    """nflverse schedule rows, or None when down (the module attribute so tests can patch it)."""
+    """nflverse schedule rows, or None when down or slower than SCHEDULE_TIMEOUT_S (the module
+    attribute so tests can patch it)."""
     from app.services.etl.nfl import recv_yds_usage
 
+    ex = ThreadPoolExecutor(max_workers=1)
     try:
-        return recv_yds_usage.load_schedule_rows(season)
+        return ex.submit(recv_yds_usage.load_schedule_rows, season).result(
+            timeout=SCHEDULE_TIMEOUT_S
+        )
+    except FutureTimeout:
+        logger.warning("streak finder: schedule load timed out")
     except Exception:
         logger.exception("streak finder: schedule load failed")
+    finally:
+        ex.shutdown(wait=False)  # never block the run on a hung download
+    return None
+
+
+def _season_for(now_utc: datetime) -> int:
+    """The NFL season at ``now``: NFL_SEASON when set, else Jan-Feb still belongs to last year's."""
+    if "NFL_SEASON" in os.environ:
+        return get_nfl_season()
+    d = now_utc.astimezone(ET)
+    return d.year if d.month >= 3 else d.year - 1
+
+
+def _num(v) -> Optional[int]:
+    """int(v), or None for a missing / NaN value (nflverse gives NaN for unknown rest)."""
+    try:
+        return int(v) if v == v else None
+    except (TypeError, ValueError):
         return None
 
 
-def _slate(season: int, now_utc: datetime):
-    """-> (week, {frozenset({home, away}): {home: rest, away: rest}} | None).
-    The week is the open slate week; None for the game map means the schedule is unavailable
-    (the week then comes from the calendar)."""
-    from app.services.etl.nfl import recv_yds_usage
-
-    cur = get_current_nfl_week(season)
-    rows = _load_schedule(season)
-    if not rows:
-        return cur, None
-    try:
-        week = recv_yds_usage.open_slate_week(rows, week=cur, now=now_utc)
-    except Exception:
-        logger.exception("streak finder: open_slate_week failed")
-        return cur, None
-    games = {}
+def _slate_games(rows, week: int) -> list[dict]:
+    """The slate_store game list for ``week`` of the nflverse schedule rows."""
+    out = []
     for g in rows:
-        try:
-            if int(g.get("week") or 0) != week:
-                continue
-        except (TypeError, ValueError):
+        if _num(g.get("week")) != week:
             continue
         home, away = _abbr(g.get("home_team")), _abbr(g.get("away_team"))
-        if home and away:
-            games[frozenset((home, away))] = {
-                home: g.get("home_rest"),
-                away: g.get("away_rest"),
-                "neutral": g.get("location")
-                == "Neutral",  # lowercase key, never a team
+        day = str(g.get("gameday") or "")[:10]
+        if not (home and away and day):
+            continue
+        kickoff = None
+        try:  # nflverse kickoffs are Eastern wall-clock times
+            gt = str(g.get("gametime") or "").strip()[:5]
+            kickoff = (
+                datetime.strptime(f"{day} {gt}", "%Y-%m-%d %H:%M")
+                .replace(tzinfo=ET)
+                .astimezone(timezone.utc)
+                .isoformat()
+            )
+        except ValueError:
+            pass
+        out.append(
+            {
+                "home": home, "away": away, "gameday": day, "kickoff": kickoff,
+                "home_rest": _num(g.get("home_rest")), "away_rest": _num(g.get("away_rest")),
+                "neutral": g.get("location") == "Neutral",
             }
-    return week, games
+        )  # fmt: skip
+    return out
+
+
+def _resolve_slate(db, now_utc: datetime, season: int):
+    """-> (season, week, games) or None. The open week is the first schedule week with a game still
+    to kick off at ``now``, and it is saved. When the schedule cannot be loaded the last saved slate
+    that still has such a game is used. Never a guessed week: None means write nothing.
+    """
+    rows = _load_schedule(season)
+    for wk in sorted({_num(g.get("week")) for g in rows or []} - {None, 0}):
+        games = _slate_games(rows, wk)
+        if slate_store.open_week({"games": games}, now_utc):
+            slate_store.save_slate(db, season, wk, games)
+            return season, wk, games
+    saved = slate_store.latest_open(db, now_utc)
+    if saved:
+        logger.warning(
+            "streak finder: schedule unavailable, using the saved week %s slate",
+            saved["week"],
+        )
+        return saved["season"], saved["week"], saved["games"]
+    return None
+
+
+def _game_map(games: list[dict]) -> dict:
+    """{frozenset({home, away}): {home: rest, away: rest, "neutral": bool, "gameday": date}}."""
+    return {
+        frozenset((g["home"], g["away"])): {
+            g["home"]: g["home_rest"], g["away"]: g["away_rest"], "neutral": g["neutral"],
+            "gameday": date.fromisoformat(g["gameday"]),
+        }
+        for g in games
+    }  # fmt: skip
 
 
 # ----------------------------------------------------------------------------- candidates
@@ -152,8 +214,8 @@ def _td_price(obs, default_book: str):
 
 
 def _candidates(db, now_naive: datetime, cfg, week_games):
-    """Newest observations per (event, player, market) for games still to kick off. With a
-    schedule, only events of the open week; without, events within NO_SCHEDULE_HORIZON_DAYS.
+    """Newest observations per (event, player, market) for games still to kick off. Only events
+    that are a game of the slate: same two teams and a kickoff within a day of its gameday.
     """
     omarkets = {odds_market(m): m for m in cfg.markets}
     q = db.query(S).filter(
@@ -161,15 +223,12 @@ def _candidates(db, now_naive: datetime, cfg, week_games):
         S.market.in_(list(omarkets)),
         S.commence_time > now_naive,
     )
-    if week_games is None:
-        q = q.filter(
-            S.commence_time <= now_naive + timedelta(days=NO_SCHEDULE_HORIZON_DAYS)
-        )
     groups = defaultdict(list)
     latest_capture: dict[tuple, datetime] = {}
     for r in q:
         teams = (_abbr(r.home_team), _abbr(r.away_team))
-        if week_games is not None and frozenset(teams) not in week_games:
+        game = week_games.get(frozenset(teams))
+        if game is None or abs((r.commence_time.date() - game["gameday"]).days) > 1:
             continue
         groups[(r.event_id, r.player_key, omarkets[r.market])].append(r)
         if r.first_seen_at <= now_naive:
@@ -204,15 +263,39 @@ def _candidates(db, now_naive: datetime, cfg, week_games):
 # ----------------------------------------------------------------------------- availability
 
 
-def _load_injuries(season: int, week: int) -> dict[str, str]:
-    """{gsis id: status} from nflverse. Empty = unavailable (an in-season empty report is not
-    believable) -> the caller falls back. Runs in a worker thread (see _injuries)."""
+_RANK = {"Out": 3, "Doubtful": 3, "Questionable": 2, DID_NOT_PRACTICE: 1}
+
+
+def _load_injuries(season: int, week: int):
+    """-> ({gsis id: status}, reported) from nflverse, or None when the file cannot be loaded.
+    Only the open week's records count (a player is listed just in the weeks he is on the report,
+    and last week's status is never carried over). status: Out / Doubtful / Questionable from the
+    game status, or did_not_practice when the latest practice status is Did Not Participate and
+    there is no game status yet. reported = the file has any record for the open week; a Tuesday
+    file has none yet (the Wednesday practice report is the first). Runs in a worker thread.
+    """
     from app.services.etl.nfl import anytime_td_availability as av
 
-    # Only the open week's report counts: nflverse lists a player just in the weeks he is on it,
-    # so an older 'Out' with no later entry means he is healthy again.
-    recs = [r for r in av.load_injury_records(season) or [] if _week_of(r) == week]
-    return av.latest_injury_status_by_player(recs, week=week) if recs else {}
+    recs = av.load_injury_records(season) or []
+    if not recs:
+        return None
+    mine = [r for r in recs if _week_of(r) == week]
+    out: dict[str, str] = {}
+    for r in mine:
+        pid = str(r.get("gsis_id") or "").strip()
+        game = av.normalize_injury_status(r.get("report_status"))
+        if game in ("Out", "Doubtful", "Questionable"):
+            status = game
+        elif (
+            game is None
+            and "did not participate" in str(r.get("practice_status") or "").lower()
+        ):
+            status = DID_NOT_PRACTICE
+        else:
+            continue
+        if pid and _RANK[status] > _RANK.get(out.get(pid), 0):
+            out[pid] = status
+    return out, bool(mine)
 
 
 def _week_of(rec) -> Optional[int]:
@@ -223,49 +306,22 @@ def _week_of(rec) -> Optional[int]:
 
 
 def _injuries(season: int, week: int):
-    """-> (statuses | None, ok). One load per run, bounded by INJURY_TIMEOUT_S, never raises."""
+    """-> (statuses, reported) or None when unavailable. One load per run, bounded by
+    INJURY_TIMEOUT_S, never raises."""
     ex = ThreadPoolExecutor(max_workers=1)
     try:
-        got = ex.submit(_load_injuries, season, week).result(timeout=INJURY_TIMEOUT_S)
-        return got, bool(got)
+        return ex.submit(_load_injuries, season, week).result(timeout=INJURY_TIMEOUT_S)
     except FutureTimeout:
         logger.warning("streak finder: injuries load timed out")
     except Exception:
         logger.exception("streak finder: injuries load failed")
     finally:
         ex.shutdown(wait=False)  # never block the run on a hung download
-    return {}, False
-
-
-def _sleeper_injuries(db, by_name: dict) -> dict[str, str]:
-    """Fallback: {gsis id: status} from sleeper_players.injury_status, matched by name key + team
-    (only when exactly one table player has that key on that team)."""
-    from app.models.database_models import SleeperPlayer as SP
-
-    out = {}
-    try:
-        for r in db.query(SP.full_name, SP.team, SP.injury_status).filter(
-            SP.injury_status.isnot(None)
-        ):
-            ids = by_name.get((_abbr(r.team), player_name_key(r.full_name)), ())
-            if len(ids) == 1:
-                out[next(iter(ids))] = r.injury_status
-    except Exception:
-        db.rollback()
-        logger.exception("streak finder: sleeper injury fallback failed")
-    return out
+    return None
 
 
 def _unavailable(status: Optional[str]) -> bool:
-    from app.services.etl.nfl import anytime_td_availability as av
-
-    return av.is_unavailable_status(status)
-
-
-def _questionable(status: Optional[str]) -> bool:
-    from app.services.etl.nfl import anytime_td_availability as av
-
-    return status is not None and av.normalize_injury_status(status) == "Questionable"
+    return status in ("Out", "Doubtful")
 
 
 # ----------------------------------------------------------------------------- run
@@ -303,16 +359,34 @@ def run(now: Optional[datetime] = None, *, grade: bool = True, db=None) -> dict:
         cfg = load_config()
         out = {
             "status": "ok", "season": None, "week": None, "candidates": 0, "unmatched_names": 0,
-            "ambiguous_names": 0, "dropped_inactive": 0, "stale_history": 0, "scored": 0,
+            "ambiguous_names": 0, "skipped_defense": 0, "availability": None, "dropped_inactive": 0, "stale_history": 0, "scored": 0,
             "qualified": 0, "near_miss": 0, "withdrawn": 0, "graded": 0, "lines_as_of": None,
             "warnings": [],
         }  # fmt: skip
         run_at = now_utc.replace(second=0, microsecond=0)
         disabled = _admin_disabled(db)
-        season = get_nfl_season()
+        season = _season_for(now_utc)
         week = games = None
+
+        def grade_now():  # grading needs no slate; it must not stop the board
+            if grade:
+                try:
+                    out["graded"] = _grade(db, today)["graded"]
+                except Exception as e:
+                    db.rollback()
+                    logger.exception("nfl streak grading failed")
+                    out["grade_error"] = f"{type(e).__name__}: {e}"
+
         if not disabled:
-            week, games = _slate(season, now_utc)
+            slate = _resolve_slate(db, now_utc, season)
+            if (
+                slate is None
+            ):  # no schedule and no saved open slate: no board, no deletes
+                grade_now()
+                err = {"status": "error", "reason": "schedule_unavailable"}
+                return {**err, "graded": out["graded"]} if out["graded"] else err
+            season, week, glist = slate
+            games = _game_map(glist)
             out.update(season=season, week=week)
             if (
                 db.query(NFLStreakPick.id)
@@ -324,18 +398,11 @@ def run(now: Optional[datetime] = None, *, grade: bool = True, db=None) -> dict:
                 .first()
             ):
                 return {"status": "skipped"}
-        if grade:
-            try:
-                out["graded"] = _grade(db, today)["graded"]
-            except Exception as e:  # grading must not stop the board
-                db.rollback()
-                logger.exception("nfl streak grading failed")
-                out["grade_error"] = f"{type(e).__name__}: {e}"
+        grade_now()
         if disabled:
             return {"status": "disabled", "graded": out["graded"], "reason": "admin"}
-        if games is None:
-            out["warnings"].append("schedule_unavailable")
         _build(db, now_utc, season, week, games, cfg, out)
+        slate_store.record_run(db, season, week, out["availability"], now_utc)
         out["runtime_s"] = round(time.monotonic() - t0, 2)
         return out
     except Exception as e:
@@ -393,14 +460,37 @@ def _build(db, now_utc, season, week, games, cfg, out: dict) -> None:
         by_name[(team, player_name_key(name))].add(pid)
 
     # ---- names -> GSIS, never guessed: exactly one player on the event's two teams
+    by_last: dict[tuple, list] = defaultdict(
+        list
+    )  # (team, last name) -> [(first name, pid)]
+    for (team, nk), pids in by_name.items():
+        if " " in nk:
+            by_last[(team, nk.rsplit(" ", 1)[1])].extend(
+                (nk.split(" ", 1)[0], i) for i in pids
+            )
     pid_of: dict[tuple, str] = {}
-    unmatched, ambiguous = set(), set()
+    unmatched, ambiguous, team_def = set(), set(), set()
     for c in cands:
+        if _TEAM_DEFENSE.search(
+            c.first.player_name or ""
+        ):  # a team-defense prop, not a player
+            team_def.add(c.key)
+            continue
         if None in c.teams:
             unmatched.add(c.key)
             continue
         nk = player_name_key(c.first.player_name)
         ids = {i for t in c.teams for i in by_name.get((t, nk), ())}
+        if not ids and " " in nk:
+            # Nickname ("Irv Charles" = "Irvin Charles"): same team, same last name, one first
+            # name a prefix (3+ letters) of the other; only when exactly one player fits.
+            first, last = nk.split(" ", 1)[0], nk.rsplit(" ", 1)[1]
+            ids = {
+                i for t in c.teams for f, i in by_last.get((t, last), ())
+                if min(len(f), len(first)) >= 3 and (f.startswith(first) or first.startswith(f))
+            }  # fmt: skip
+            if len(ids) > 1:
+                ids = set()
         if len(ids) == 1:
             pid_of[c.key] = next(iter(ids))
         elif ids:
@@ -408,17 +498,21 @@ def _build(db, now_utc, season, week, games, cfg, out: dict) -> None:
         else:
             unmatched.add(c.key)
     out["unmatched_names"], out["ambiguous_names"] = len(unmatched), len(ambiguous)
+    out["skipped_defense"] = len(team_def)
     if unmatched:
         logger.info("nfl streak finder: unmatched names: %s", sorted(unmatched))
     if ambiguous:
         logger.warning("nfl streak finder: ambiguous names: %s", sorted(ambiguous))
     cands = [c for c in cands if c.key in pid_of]
 
-    # ---- availability (decision 7): nflverse once per run, sleeper_players as the fallback
-    inj, ok = _injuries(season, week)
-    if not ok:
+    # ---- availability (decision 7): nflverse once per run
+    got = _injuries(season, week)
+    if got is None:
         out["warnings"].append("injuries_unavailable")
-        inj = _sleeper_injuries(db, by_name)
+        inj = {}
+    else:
+        inj = got[0]
+        out["availability"] = "reported" if got[1] else "report_pending"
 
     def inactive(pid: str) -> bool:
         return _unavailable(inj.get(pid))
@@ -478,9 +572,9 @@ def _build(db, now_utc, season, week, games, cfg, out: dict) -> None:
             stale[pid] = c.first.player_name
             continue
         market = c.market
-        grp = (
-            position_group(pos) if STREAK_MARKETS[market]["group_by_position"] else None
-        )
+        grp, off_note = sc.tier_group(
+            market, pos, mine
+        )  # current group; WR when off-position
         info = (
             None
             if STREAK_MARKETS[market]["group_by_position"] and grp is None
@@ -495,6 +589,8 @@ def _build(db, now_utc, season, week, games, cfg, out: dict) -> None:
             defense = dt.defense_object(
                 market, grp, opp, tier_name, rank, of, value, basis
             )
+        if off_note:
+            note = f"{off_note}. {note}" if note else off_note
         sched = games.get(frozenset(c.teams)) if games else None
         wk = sc.Week(
             season=season, week=week, game_date=game_date, is_home=None if (sched or {}).get("neutral") else team == c.teams[0],
@@ -503,15 +599,12 @@ def _build(db, now_utc, season, week, games, cfg, out: dict) -> None:
             defense_tier=info[2] if info else None, defense_note=note,
         )  # fmt: skip
 
-        def tier_of(g, market=market):
-            gg = (
-                position_group(g.position)
-                if STREAK_MARKETS[market]["group_by_position"]
-                else None
-            )
-            if STREAK_MARKETS[market]["group_by_position"] and gg is None:
+        def tier_of(
+            g, market=market, grp=grp
+        ):  # his current group tiers every past game
+            if STREAK_MARKETS[market]["group_by_position"] and grp is None:
                 return None
-            i = tier_info(market, gg, g.opponent, g.week, g.season)
+            i = tier_info(market, grp, g.opponent, g.week, g.season)
             return i[2] if i else None
 
         res = sc.score_prop(mine, market, c.line, None, wk, cfg, tier_of=tier_of)
@@ -535,7 +628,10 @@ def _build(db, now_utc, season, week, games, cfg, out: dict) -> None:
                 "none",
                 None,
             )  # nothing to bet at the book of record: never published
-        extra = ["questionable"] if _questionable(inj.get(pid)) else []
+        extra = {
+            "Questionable": ["questionable"],
+            DID_NOT_PRACTICE: [DID_NOT_PRACTICE],
+        }.get(inj.get(pid), [])
         rows.append(
             dict(
                 season=season, week=week, game_date=game_date, run_at=run_at, player_id=pid,
@@ -599,13 +695,15 @@ def _build(db, now_utc, season, week, games, cfg, out: dict) -> None:
         r["tier"] == "near_miss" and r["withdrawn_reason"] is None for r in final
     )
     db.bulk_insert_mappings(NFLStreakPick, final)
-    # Only the newest run of a week keeps its unshown 'none' rows.
-    db.query(NFLStreakPick).filter(
-        NFLStreakPick.season == season,
-        NFLStreakPick.week == week,
-        NFLStreakPick.run_at < run_at,
-        NFLStreakPick.tier == "none",
-    ).delete(synchronize_session=False)
+    # Older unshown rows go only where this run re-scored the same prop.
+    pub.prune_unshown(
+        db,
+        NFLStreakPick,
+        [NFLStreakPick.season == season, NFLStreakPick.week == week],
+        run_at,
+        final,
+        {(pid_of[c.key], c.market) for c in cands if inactive(pid_of[c.key])},
+    )
     db.commit()
 
 
@@ -630,6 +728,11 @@ _GRADE_COLS = (
 )  # fmt: skip
 
 
+def _same_game(a: date, b: date) -> bool:
+    """A stat row belongs to a pick's game when the dates are within a day (time zones)."""
+    return abs((a - b).days) <= 1
+
+
 def _grade(db, today: date) -> dict:
     """Grade ungraded picks in the 21-day window and re-check voids inside it (a late row wins).
 
@@ -651,7 +754,9 @@ def _grade(db, today: date) -> dict:
         return res
     weeks = {(p.season, p.week) for p in picks}
     mine: dict[tuple, sc.Game] = {}
-    teams_on: dict[tuple, set] = defaultdict(set)
+    teams_on: dict[tuple, set] = defaultdict(
+        set
+    )  # (season, week) -> {(team, game_date)}
     for r in db.query(P).filter(
         P.season.in_(sorted({s for s, _ in weeks})),
         P.week.in_(sorted({w for _, w in weeks})),
@@ -660,16 +765,22 @@ def _grade(db, today: date) -> dict:
             continue
         g = _game(r)
         mine[(g.player_id, g.season, g.week)] = g
-        teams_on[(g.season, g.week)].update((g.team, g.opponent))
+        teams_on[(g.season, g.week)].update(
+            ((g.team, g.game_date), (g.opponent, g.game_date))
+        )
     closes: dict[tuple, dict] = {}
     now = datetime.now(timezone.utc)
     for p in picks:
         g = mine.get((p.player_id, p.season, p.week))
+        if g is not None and not _same_game(g.game_date, p.game_date):
+            g = None  # another game's line (a mislabelled week): never graded from it
         if g is None:
             if p.result == "void":
                 continue
-            if {_abbr(p.team), _abbr(p.opponent)} & teams_on.get(
-                (p.season, p.week), set()
+            if any(
+                _same_game(d, p.game_date)
+                for t, d in teams_on.get((p.season, p.week), ())
+                if t in (_abbr(p.team), _abbr(p.opponent))
             ):
                 p.result, p.graded_at = "void", now
                 res["void"] += 1

@@ -15,6 +15,7 @@ import pandas as pd
 
 from app.models.predictions_models import QBActuals, QBPredictions
 from app.services.etl.nfl._db import db_session
+from app.services.etl.nfl.schedule_source import load_schedules_or_raise
 from app.services.etl.nfl.nflverse_weekly import load_weekly_frame
 from app.services.etl.nfl.qb_tiers import predict_qb_passing_yards
 
@@ -38,7 +39,7 @@ def _weekly_qb_rows_from_pbp(season: int, week: int) -> list[dict[str, Any]]:
     ]
     if week_data.empty:
         return []
-    schedules = nfl.import_schedules([season])
+    schedules = load_schedules_or_raise([season])
     week_sched = schedules[schedules["week"] == week]
     if "game_type" in week_sched.columns:
         week_sched = week_sched[week_sched["game_type"] == "REG"]
@@ -133,7 +134,7 @@ def _weekly_qb_rows(
         frame = frame[frame["attempts"].fillna(0) >= 5]
 
     if schedules is None:
-        schedules = nfl.import_schedules([season])
+        schedules = load_schedules_or_raise([season])
     week_sched = schedules[schedules["week"] == week]
     if "game_type" in week_sched.columns:
         week_sched = week_sched[week_sched["game_type"] == "REG"]
@@ -354,7 +355,7 @@ def backfill_qb_actuals(
             print(f"weekly unavailable for {season}: {exc}; will use PBP fallback")
             weekly = None
         try:
-            schedules = nfl.import_schedules([season])
+            schedules = load_schedules_or_raise([season])
         except Exception as exc:
             totals.setdefault("errors", []).append({season: str(exc)})
             continue

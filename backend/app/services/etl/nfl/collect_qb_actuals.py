@@ -21,6 +21,7 @@ warnings.filterwarnings("ignore")
 from app.services.etl.nfl._db import db_session
 from app.models.predictions_models import QBPredictions, QBActuals
 from app.services.etl.nfl.nfl_common import get_current_nfl_week, get_nfl_season
+from app.services.etl.nfl.schedule_source import load_schedules_or_raise
 
 try:
     import nfl_data_py as nfl
@@ -86,7 +87,7 @@ def collect_qb_game_stats(season: int, week: int) -> List[Dict]:
         ).clip(0, 158.3)
 
         # Get opponent info from schedule
-        schedules = nfl.import_schedules([season])
+        schedules = load_schedules_or_raise([season])
         week_schedule = schedules[schedules["week"] == week]
 
         results = []

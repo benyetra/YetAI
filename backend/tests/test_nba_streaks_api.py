@@ -313,7 +313,8 @@ def test_tier_all_adds_the_latest_runs_unshown_props_after_the_published_ones(en
     shown = _ids(_board(env))
     assert _ids(body)[: len(shown)] == shown
     extra = body["picks"][len(shown) :]
-    assert [p["player_id"] for p in extra] == [7]  # not 9: older run
+    # 9 was not re-scored by the latest run (its game started) but keeps its last unshown row
+    assert sorted(p["player_id"] for p in extra) == [7, 9]
     assert extra[0]["tier"] == "none" and extra[0]["rank"] is None
     # the game filter covers every scored game on this tab, even with filters applied
     one_side = _board(env, tier="all", side="over")

@@ -101,11 +101,9 @@ def score_player_week(hist, tiers, cfg, pid, row, market, line, price):
     if not past:
         return None
     games = [g for _, g in past]
-    group = (
-        position_group(past[-1][0].position)
-        if STREAK_MARKETS[market]["group_by_position"]
-        else None
-    )
+    group, _off = ss.tier_group(
+        market, past[-1][0].position, games
+    )  # same rule as the run (M1/M5)
     hit = dt.tier_for(tiers, row.season, row.week, market, group, row.opponent, cfg)
     wk = ss.Week(
         season=row.season, week=row.week, game_date=row.game_date, is_home=None if row.is_home is None else bool(row.is_home),
@@ -120,7 +118,7 @@ def score_player_week(hist, tiers, cfg, pid, row, market, line, price):
 
     def tier_of(g):  # the opponent's tier for that past game, as of that game
         h = dt.tier_for(
-            tiers, g.season, g.week, market, position_group(g.position) if group else None, g.opponent, cfg
+            tiers, g.season, g.week, market, group, g.opponent, cfg
         )  # fmt: skip
         return h[2] if h else None
 

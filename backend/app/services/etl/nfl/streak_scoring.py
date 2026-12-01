@@ -13,7 +13,7 @@ from typing import Any, Callable, Mapping, Optional
 from app.services.streaks import core
 
 from .streak_config import NFLStreakConfig
-from .streak_markets import STREAK_MARKETS, stat_value as _market_stat
+from .streak_markets import STREAK_MARKETS, position_group, stat_value as _market_stat
 
 _STAT_COLS = (
     "attempts",
@@ -85,6 +85,21 @@ class Week:
     defense: Optional[dict]  # the API `defense` object
     defense_tier: Optional[str]  # tough | average | soft | None
     defense_note: Optional[str]
+
+
+def tier_group(
+    market: str, position: Optional[str], games
+) -> tuple[Optional[str], Optional[str]]:
+    """-> (group, off_position_note). The player's CURRENT position group (his most recent row)
+    picks which defense stat his whole pool is tiered on. A listed position with no group (a CB
+    who plays receiver) is tiered as WR when he has targets in his games, and the note says so.
+    """
+    if not STREAK_MARKETS[market]["group_by_position"]:
+        return None, None
+    group = position_group(position)
+    if group is None and any((g.stats.get("targets") or 0) > 0 for g in games):
+        return "WR", f"listed {position or 'unknown'}, tiered as WR"
+    return group, None
 
 
 def stat_value(game: Game, market: str) -> Optional[float]:

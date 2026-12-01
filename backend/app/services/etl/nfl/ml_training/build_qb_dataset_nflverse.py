@@ -26,6 +26,7 @@ from app.services.etl.nfl.qb_passing_yards_ml import (
     feature_names,
 )
 from app.services.etl.nfl.qb_tiers import predict_qb_passing_yards
+from app.services.etl.nfl.schedule_source import load_schedules_or_raise
 
 
 def _load_schemes() -> dict[str, dict[str, Any]]:
@@ -46,7 +47,7 @@ def _schedule_market_index(seasons: list[int]) -> dict[tuple[int, int, str], dic
         # Optional for prod DB-backed eval; callers tolerate empty market index.
         return out
     try:
-        schedules = nfl.import_schedules([int(s) for s in seasons])
+        schedules = load_schedules_or_raise([int(s) for s in seasons])
     except Exception:
         return out
     if schedules is None or getattr(schedules, "empty", True):

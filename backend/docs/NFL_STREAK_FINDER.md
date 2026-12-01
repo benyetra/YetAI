@@ -53,10 +53,14 @@ are shared code:
   game *played* for that market: passing yards allowed (`passing_yards`); receiving yards allowed to the
   player's position group WR / TE / RB (`receiving_yards`); touchdowns allowed to the position group
   (`anytime_td`, group QB included; FB counts as RB). Rank 1 = fewest allowed. Thirds are 11 / 10 / 11
-  (`tier_thirds`) = **tough / average / soft**; ties break by team abbreviation; with fewer than 32 teams the thirds
+  (`tier_thirds`) = **tough / average / soft**; ties break by team abbreviation (anytime TD first by yards allowed per game to the group: WR/TE receiving yards, RB
+  rushing + receiving, QB rushing; many defenses tie on TDs per game, so alphabetical order never decides a third
+  unless yards tie too; the `defense` object is unchanged); with fewer than 32 teams the thirds
   scale proportionally. The tier is **point in time**: classifying a game at week W uses only that season's
   games with week < W (so a historical game is judged by the defense as it looked then, never by later
-  results). Each past game uses the opponent's tier for the position group on *that* game row.
+  results). Every past game is tiered on the player's *current* position group (his most recent row), so his
+  whole pool uses one defense stat. A listed position with no group (a CB who plays receiver) is tiered as WR when he
+  has targets in his games, and the note says so ("listed CB, tiered as WR").
   **Week-5 rule:** for weeks below `defense_tier_min_week` (5) the season-to-date table is too thin, so the
   opponent's tier comes from last season's full table (note ends "tier from last season"; `defense.basis`
   "2025 season" vs "2026 to date"). If the history is a week behind, the newest cut at or before the week is
@@ -85,23 +89,40 @@ for NFL). They never remove a pick.
   (`streaks.lines.line_of_record`); price = the kept side at the book of record. **Unpriced picks are never
   published**: scored and saved as tier `none` for backtesting only.
 - **Candidates**: newest quotes of `odds_line_snapshots` (`americanfootball_nfl`) for events that have not kicked off,
-  restricted to the open slate week's games. With the schedule down, events kicking off within 8 days are used and
-  the run reports `schedule_unavailable`. A prop none of whose quotes appeared in the newest capture of its
+  restricted to the open slate week's games (same two teams, kickoff within a day of the scheduled gameday).
+  **The week is never guessed.** The open week is the first schedule week with a game still to kick off; it is saved
+  in `pred_nfl_slates`. If the schedule cannot be loaded (20 s timeout) the last saved slate that still has a game to
+  kick off is used; if there is none the run returns `{"status": "error", "reason": "schedule_unavailable"}` and
+  writes and deletes nothing. A pick is graded only from the player's row of the same (season, week) whose game
+  date is within a day of the pick's game date. A prop none of whose quotes appeared in the newest capture of its
   event+market is treated as gone (best-effort: a partial-book capture hides props only other books offer).
 - **Names** map odds name -> GSIS id through `pred_nfl_player_games` (name key + one of the event's two teams).
   Unmatched or ambiguous names are counted (`unmatched_names`, `ambiguous_names`) and skipped, never guessed.
-- **Availability**: nflverse injuries (one load per run, 15 s timeout) else `sleeper_players.injury_status`
-  (matched by name key + team, only when unique); the run then reports `injuries_unavailable`. **Out / Doubtful**
-  = dropped (`dropped_inactive`) and a published prop is withdrawn `ruled_out`; Questionable = `questionable` warning.
+  Team-defense props ("Rams D/ST") are skipped first and counted as `skipped_defense`. A nickname ("Irv Charles")
+  matches only when the same team has exactly one player with that last name and a first name that is a prefix
+  (3+ letters) of, or prefixed by, the prop's.
+- **Availability**: the nflverse injury file (one load per run, 15 s timeout), open week's records only (last
+  week's status is never carried). Game status **Out / Doubtful** = dropped (`dropped_inactive`) and a published
+  prop is withdrawn `ruled_out`; **Questionable** = `questionable` warning; no game status yet and the latest
+  practice status is Did Not Participate = `did_not_practice` warning. Practice reports start Wednesday and game
+  statuses Friday, so **availability is only known from the Wednesday practice report on (game statuses from Friday)**;
+  before that it is not known: the run reports `availability: "report_pending"`
+  (else `"reported"`, stored on the week's slate row). `injuries_unavailable` means the file could not be loaded
+  (nothing is dropped; `availability` is null). There is no other fallback source.
 - **Stale-history guard**: a player is skipped (`stale_history`, logged at WARNING) when his team has played
-  `max_missed_team_games` (3) or more games after his newest stored row. A nonzero count signals a gap in the
-  `nfl.player_games` ETL; fix that before trusting the board.
+  `max_missed_team_games` (3) or more games after his newest stored row. A nonzero count is **not** an ETL-gap
+  signal: it is players returning after 3+ missed team games (injury, suspension), whose newest stored games are too old
+  to describe their role now (real week 13 had 6). They are skipped, not repaired. A count far above a handful, or
+  players who did play recently, is the ETL signal.
 
 ### The week, sticky lines and withdrawals
 
 A board is one **(season, week)**, not a day. Picks store `season`, `week`, `game_date`. The default board is the
-open slate week (`recv_yds_usage.open_slate_week`: the week whose games have not all kicked off); on Tuesday /
-Wednesday before new lines post that week is empty, so the API also returns `previous_week`. A prop is not re-scored
+newer of the newest week that has a run and the saved slate week (`pred_nfl_slates`); the API reads only the database
+(no schedule download in a request), and with neither it returns an empty board. On Tuesday / Wednesday before new
+lines post the saved slate week is empty, so the API also returns `previous_week`. A `season` without a `week` is that
+season's newest week with a run. The board response carries `availability` (`reported` / `report_pending` / null) of
+the week's slate row. A prop is not re-scored
 or carried once its game kicks off, so its newest row may come from an earlier run.
 
 The published line is sticky exactly as NBA (shared `streaks.publish.carry_published`), with "previous run today"
@@ -132,6 +153,13 @@ week; later runs write a copy carrying `current_line` / `current_price`. Withdra
 
 Same flag vocabulary, tier maths, side choice, ranking, record rule and API shapes (board response also carries
 `season`, `week`, `week_label`, `previous_week`, `weeks` (<= 25), and the pick's `defense` object).
+
+## Schedule source
+
+Every NFL schedule read goes through `etl/nfl/schedule_source.py` (`load_schedules`, 20 s timeout): `nfl_data_py`
+first, then the nflverse release `games.parquet` with the same columns; the log line says which served
+(`schedules: served by ...`). `nfl_data_py.import_schedules` (habitatring) was failing on 2026-12-01. The run's open
+week and slate come from it and are saved (see Candidates); requests never load it.
 
 ## Shared core
 
@@ -196,8 +224,8 @@ admins always see it). `streak_flag()` in `streak_config.py` serves the task and
 - `GET /{pick_id}` card: pick, `game_log` (with `snap_pct`, `excluded_reason`), `ladder`, `matchup_games`.
 - `GET /record?days=30` graded record by tier and market.
 
-Plain `def` routes with a 5-minute per-process TTL cache keyed by season, week, latest `run_at` and filters. The open
-slate week is cached 10 min (60 s after a schedule outage; then the newest week with a run). Full shapes:
+Plain `def` routes with a 5-minute per-process TTL cache keyed by season, week, latest `run_at` and filters. No route
+downloads anything (a test fails if one does). Full shapes:
 `docs/api/openapi*.json`.
 
 ## Grading and the record
@@ -205,9 +233,10 @@ slate week is cached 10 min (60 s after a schedule outage; then the newest week 
 - `pred_nfl_streak_picks` holds one row per (season, week, player, market, run, side, tier). Withdrawals carry the
   published line, price and tier plus `withdrawn_reason`.
 - Grading (in `run`, or `streak_finder.grade()` alone) covers the **last 21 days** (`NFL_GRADING_LOOKBACK_DAYS` overrides),
-  matching `pred_nfl_player_games` by (player, season, week): `actual_value`, `result` hit / miss / push at the row's own
+  matching `pred_nfl_player_games` by (player, season, week) and game date within a day of the pick's: `actual_value`, `result` hit / miss / push at the row's own
   line and side. Anytime TD grades on rushing + receiving TDs (both must be non-NULL, else it stays pending).
-- **Void**: the pick's game has rows (any row with the pick's team or opponent that week) and the player has none.
+- **Void**: the pick's game has rows (any row with the pick's team or opponent that week) and the player has none
+  (a special-teams-only appearance has no row, so that pick is void too).
   While the week has no rows the pick stays pending (late ETL). A void inside the window is re-checked each run and
   becomes hit/miss/push if his row arrives. Idempotent. A rostered player nflverse omits entirely is voided, not a miss.
 - **CLV is best-effort**: `closing_line` / `closing_price` / `line_clv` / `prob_clv` come from the last snapshot seen
@@ -223,8 +252,10 @@ Rows per run = props scored that run. The backtest scored 14,813 player-weeks ov
 TD, ~185 receiving yards, ~25 passing yards), and that counts every player with a game row, so it is a ceiling; books post
 fewer props, so expect roughly **150-450 scored props per run**. Runs per week: up to ~21 (04:30 daily 7, game-day
 availability 9, Tue-Sat 11:30 beat 5), fewer once games kick off because kicked-off props are not re-scored.
-Shown (qualified / near miss / withdrawn) rows keep every run; unshown `none` rows keep only the week's newest run
-(a new run deletes the week's older `none` rows in the same transaction). Steady state per week:
+Shown (qualified / near miss / withdrawn) rows keep every run; an older unshown `none` row is deleted only when
+the same (player, market) has a newer row in this run, so rows of kicked-off games survive later runs (All props and
+cards keep them; `tier=all` lists the newest `none` row per prop, ordered by filters passed, then near, then games,
+then `rank_score`). Steady state per week:
 ~150-450 `none` rows + (shown props x runs they stay live), e.g. ~10-30 shown x ~15 runs = 150-450 -> **~300-900 rows per
 week**, ~22 weeks (regular season + playoffs) -> **~7-20k rows per season, a few MB to ~30 MB** at 0.5-3 KB a row.
 Transient peak per run = one extra ~150-450 rows before the delete. This is negligible next to NBA (~2k rows/day).
@@ -246,8 +277,8 @@ safe ahead of the code). Revision ids stay <= 32 chars.
    percentages and the "suspicious" list (a team-game with no QB or fewer than 3 other players).
 3. Set `NFL_STREAK_FINDER_ENABLED=admin`; deploy.
 4. Fire **NFL Streak Finder** once from the admin pipeline page (or wait for 11:30 ET Tue-Sat) and read the run's result:
-   `scored`, `unmatched_names`, `stale_history` (should be ~0), `dropped_inactive`, `warnings`
-   (`schedule_unavailable`, `injuries_unavailable`).
+   `scored`, `unmatched_names`, `skipped_defense`, `stale_history` (should be ~0), `dropped_inactive`, `availability`,
+   `warnings` (`injuries_unavailable`); `reason: schedule_unavailable` = nothing was written.
 5. Check the board as an admin: right week, lines recent, Def tier notes sensible, anytime TD priced at Yes, no unmatched-name
    spike in logs. Review the record honestly once weeks are graded; do not tune to it.
 6. Set `NFL_STREAK_FINDER_ENABLED=1` and the frontend flag `NEXT_PUBLIC_NFL_STREAK_FINDER_UI`.

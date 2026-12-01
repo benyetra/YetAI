@@ -26,7 +26,9 @@ def test_chain_single_head_and_id_length():
     assert mig.down_revision == "20261201_nfl_player_games"
     cfg = Config()
     cfg.set_main_option("script_location", str(ROOT / "alembic"))
-    assert ScriptDirectory.from_config(cfg).get_heads() == [mig.revision]
+    sd = ScriptDirectory.from_config(cfg)
+    assert len(sd.get_heads()) == 1  # a later migration may chain after this one
+    assert mig.revision in {r.revision for r in sd.walk_revisions()}
 
 
 def test_model_matches_migration_on_sqlite_and_downgrade_drops_table():

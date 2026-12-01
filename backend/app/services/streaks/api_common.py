@@ -60,6 +60,28 @@ def sort_key(r):
     return (-(r.rank_score or 0), r.player_id, r.market)
 
 
+def none_sort_key(r):
+    """Unshown rows (tier=all, below the published ones): most filters passed, then most near,
+    then the longest history, then rank_score, then the plain tiebreak. A 2-for-2 rookie has a
+    high rate but no history, so it must not lead."""
+    st = [f.get("status") for f in (r.filters or [])]
+    return (
+        -st.count("pass"),
+        -st.count("near"),
+        -(r.total_games or 0),
+        *sort_key(r),
+    )
+
+
+def newest_unshown(rows, have) -> list:
+    """Newest ``none`` row per (player, market) from ``rows`` (in run order), skipping props that
+    already have a published row (``have`` = {(player_id, market)})."""
+    newest = {}
+    for r in rows:
+        newest[(r.player_id, r.market)] = r
+    return [r for k, r in newest.items() if k not in have]
+
+
 def order_and_rank(rows, tiers) -> list:
     """Live rows (qualified first, rank 1..n per tier), then withdrawn (rank None)."""
     out = []

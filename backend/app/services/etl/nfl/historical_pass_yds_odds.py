@@ -313,11 +313,12 @@ def extract_pass_yds_lines(event_odds: dict[str, Any]) -> dict[str, dict[str, An
 
 
 def schedule_reg_games(seasons: Iterable[int]) -> list[dict[str, Any]]:
-    import nfl_data_py as nfl
     import pandas as pd
 
+    from app.services.etl.nfl.schedule_source import load_schedules_or_raise
+
     seasons_l = [int(s) for s in seasons]
-    sched = nfl.import_schedules(seasons_l)
+    sched = load_schedules_or_raise(seasons_l)
     if "game_type" in sched.columns:
         sched = sched[sched["game_type"] == "REG"]
     out: list[dict[str, Any]] = []

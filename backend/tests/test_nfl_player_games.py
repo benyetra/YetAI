@@ -357,10 +357,13 @@ def test_load_schedule_rows_falls_back_to_parquet(monkeypatch):
             {"season": 2023, "week": 1, "home_team": "DET"},
         ]
     )
+    from app.services.etl.nfl import schedule_source as ss
+
     seen = []
-    monkeypatch.setattr(pd, "read_parquet", lambda url: seen.append(url) or frame)
+    monkeypatch.setattr(ss, "_fetch_release_bytes", lambda t: seen.append(1) or b"x")
+    monkeypatch.setattr(pd, "read_parquet", lambda buf: frame)
     rows = usage.load_schedule_rows(2024)
-    assert seen == [usage.SCHEDULES_URL]
+    assert seen == [1]
     assert [r["home_team"] for r in rows] == ["KC"]
 
     # A working import is returned as-is (even empty): no network fallback.

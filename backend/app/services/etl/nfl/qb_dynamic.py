@@ -14,6 +14,7 @@ import pandas as pd
 from app.models.predictions_models import QBPredictions
 from app.services.etl._game_start import has_started
 from app.services.etl.nfl._db import db_session
+from app.services.etl.nfl.schedule_source import load_schedules_or_raise
 from app.services.etl.nfl.nfl_common import (
     EASTERN,
     _first_regular_season_thursday,
@@ -109,7 +110,7 @@ def get_team_full_name(abbreviation: str) -> str:
 
 
 def _week_reg_schedules(season: int, week: int) -> pd.DataFrame:
-    schedules = nfl.import_schedules([season])
+    schedules = load_schedules_or_raise([season])
     week_schedule = schedules[schedules["week"] == week]
     if "game_type" in week_schedule.columns:
         week_schedule = week_schedule[week_schedule["game_type"] == "REG"]
