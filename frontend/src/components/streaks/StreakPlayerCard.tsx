@@ -100,7 +100,7 @@ function Header({ pick, showGamble, isPast }: { pick: StreakPick; showGamble?: b
           {withdrawn ? `was ${pick.tier === 'qualified' ? 'Qualified' : 'Near miss'}` : pick.tier === 'qualified' ? 'Qualified' : pick.tier === 'none' ? 'Below the bar' : 'Near miss'}
         </span>
         {miss ? <span style={warn}><AlertTriangle size={13} aria-hidden />{miss}</span> : null}
-        {pick.warnings.map((w) => <span key={w} style={warn}><AlertTriangle size={13} aria-hidden />{warningText(w)}</span>)}
+        {pick.warnings.map((w) => <span key={w} style={warn}><AlertTriangle size={13} aria-hidden />{warningText(w, league.copy.startWord)}</span>)}
         {pick.result ? <span data-testid="streak-card-result" className={`badge ${pick.result === 'hit' ? 'badge-win' : pick.result === 'miss' ? 'badge-loss' : 'badge-pending'}`}>{resultText(pick)}</span> : isPast ? <span data-testid="streak-card-result" className="badge badge-pending">Pending</span> : null}
         {pick.matchup_player ? (
           <span>vs {pick.matchup_player.name}{pick.matchup_player.source === 'projected' ? <span style={{ color: 'var(--text-3)' }}> · projected</span> : null}</span>
@@ -129,7 +129,7 @@ function OpponentGamesTable({ detail }: { detail: StreakPickDetail }) {
       {rows.length ? (
         <div className="data-table-wrap">
           <table className="data-table sb-matchup sb-matchup-opp">
-            <thead><tr><th>Game</th><th className="text-right">{detail.pick.market_label}</th><th className="text-right">Snap %</th><th>Result</th></tr></thead>
+            <thead><tr><th>Game</th><th className="text-right" style={{ whiteSpace: 'nowrap' }}>{league.marketShort[detail.pick.market] ?? detail.pick.market_label}</th><th className="text-right">Snap %</th><th>Result</th></tr></thead>
             <tbody>
               {rows.map((g) => (
                 <tr key={`${g.date}-${g.opponent_abbr}`}>

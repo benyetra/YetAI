@@ -29,7 +29,7 @@ export default function StreakRow({
       ? pick
       : null;
   const missText = pick.tier === 'near_miss' ? nearMissText(pick, league.explainLowSample) : '';
-  const warnings = pick.warnings.map(warningText).join(' · ');
+  const warnings = pick.warnings.map((w) => warningText(w, league.copy.startWord)).join(' · ');
   const chips = pick.filters.map((f) => filterChip(f, pick.defense));
   const summaryId = `sb-sum-${pick.id}`;
   return (

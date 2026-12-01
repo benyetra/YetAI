@@ -47,7 +47,11 @@ export interface StreakLeague {
     positionHeader: string;
     /** Card section title for the head-to-head table. */
     matchupTitle: string;
+    /** "tip" | "kickoff": the start-of-game word in warnings. */
+    startWord: string;
   };
+  /** Season-log x-axis: skip this many labels between ticks (recharts `interval`); null keeps the chart default. */
+  logTickEvery: number | null;
 }
 
 export const NBA_STREAK_LEAGUE: StreakLeague = {
@@ -77,7 +81,9 @@ export const NBA_STREAK_LEAGUE: StreakLeague = {
     excludedSummary: 'under 10 min',
     positionHeader: 'Pos',
     matchupTitle: 'Matchup games',
+    startWord: 'tip',
   },
+  logTickEvery: null,
 };
 
 const NFL_MARKET_SHORT: Record<string, string> = { passing_yards: 'Pass Yds', receiving_yards: 'Rec Yds', anytime_td: 'Anytime TD' };
@@ -108,7 +114,9 @@ export const NFL_STREAK_LEAGUE: StreakLeague = {
     excludedSummary: 'under 25% snaps',
     positionHeader: 'Def',
     matchupTitle: 'Games vs opponent',
+    startWord: 'kickoff',
   },
+  logTickEvery: 1,
 };
 
 const StreakLeagueContext = createContext<StreakLeague>(NBA_STREAK_LEAGUE);

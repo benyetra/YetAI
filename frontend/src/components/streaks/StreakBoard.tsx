@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { PowerOff } from 'lucide-react';
+import { CalendarClock, PowerOff } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { PredictionsError, PredictionsPaywall } from '@/components/PredictionsTable';
 import { EmptyState } from '@/components/yetai/primitives';
@@ -79,6 +79,7 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
   }, [league.slateUnit, state.week, board, loading]);
 
   // Day leagues: a board dated before today. Week leagues: every game of the week has kicked off (see weekIsPast).
+  // Computed once per render of a fetched board: a page left open past the last kickoff keeps "Gamble It" until reload (accepted).
   const isPast = league.slateUnit === 'week' ? !!board && weekIsPast(board.games) : state.date < today;
   // Typing stays responsive on long boards: the input updates now, the row filter catches up.
   const deferredQ = useDeferredValue(state.q);
@@ -145,9 +146,10 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
             {Array.from({ length: 6 }, (_, i) => <li key={i} className="sb-skel" />)}
           </ul>
         ) : picks.length === 0 ? (
-          <div style={{ padding: 24 }}>
+          <div className={league.slateUnit === 'week' ? 'sb-wk-empty' : undefined} style={{ padding: league.slateUnit === 'week' ? 8 : 24 }}>
             {empty === 'board' && league.slateUnit === 'week' && !isPast && counts?.qualified === 0 && counts.near_miss === 0 && !board?.picks.length && board?.previous_week && (state.week == null || sameWeek(defaultWeek, { season: state.season ?? 0, week: state.week })) ? (
               <EmptyState
+                icon={<CalendarClock size={20} aria-hidden />}
                 title={`Lines for ${board.week_label ?? `Week ${board.week}`} aren't posted yet`}
                 body="Props appear here once sportsbooks post lines."
                 action={<button type="button" className="btn btn-sm" onClick={() => { const w = board.previous_week as WeekKey; update({ season: w.season, week: w.week, game: '', pick: null }); }}>See Week {board.previous_week.week}</button>}
@@ -168,7 +170,7 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
           </div>
         ) : (
           <>
-          <div className="sb-head" aria-hidden="true">
+          <div className={`sb-head${league.slateUnit === 'week' ? ' sb-head-wk' : ''}`} aria-hidden="true">
             <span>Player</span><span>Prop</span><span>Price</span>
             <span className="sb-head-chips"><span>L10</span><span>{league.copy.positionHeader}</span><span>Szn</span><span>Venue</span><span>Rest</span></span>
             <span className="r" title={EDGE_TITLE}>Edge</span><span />

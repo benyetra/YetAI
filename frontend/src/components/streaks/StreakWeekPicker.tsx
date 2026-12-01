@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { StreakBoard } from '@/lib/api/streaks';
-import { sameWeek, weekNav, type BoardState, type WeekKey } from '@/lib/streakBoardState';
+import { sameWeek, weekIsPast, weekNav, type BoardState, type WeekKey } from '@/lib/streakBoardState';
 
 /** NFL slate selector: previous / next week around the selected one, current week marked. */
 export default function StreakWeekPicker({
@@ -20,7 +20,8 @@ export default function StreakWeekPicker({
   const cur = state.season != null && state.week != null ? { season: state.season, week: state.week } : defaultWeek ?? boardWeek;
   const isCurrent = state.week == null || sameWeek(cur, defaultWeek);
   // Reserve the sub-line under the label for every week so the label never jumps.
-  const earlier = !!cur && !!defaultWeek && (cur.season < defaultWeek.season || (cur.season === defaultWeek.season && cur.week < defaultWeek.week));
+  // A direct link to an old week never learns the default week, so a fully kicked-off board counts as final too.
+  const earlier = (!!board && weekIsPast(board.games)) || !!cur && !!defaultWeek && (cur.season < defaultWeek.season || (cur.season === defaultWeek.season && cur.week < defaultWeek.week));
   const { prev, next } = weekNav(board?.weeks ?? [], cur, defaultWeek);
   const label = !cur ? '' : board?.weeks?.find((w) => sameWeek(w, cur))?.label ?? (sameWeek(cur, boardWeek) ? board?.week_label : undefined) ?? `Week ${cur.week}`;
   // The default week is written as no params at all, so the plain URL stays the current week.

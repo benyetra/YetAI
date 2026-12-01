@@ -72,7 +72,7 @@ export function defenseText(note: string | null, defense: StreakDefense | null |
   if (!defense) return note ?? '';
   // The API note repeats the rank in parentheses ("vs soft pass D (PHI 28th)"): keep only the tier phrase.
   const tier = (note ?? '').replace(/\s*\([^)]*\)\s*$/, '');
-  return [tier, `${defense.abbr} ${ordinal(defense.rank)} of ${defense.of}`, `${defense.value} ${defense.stat_label}`, defense.basis].filter(Boolean).join(' · ');
+  return [tier, defense.rank == null ? '' : `${defense.abbr} ${ordinal(defense.rank)} of ${defense.of}`, `${defense.value} ${defense.stat_label}`, defense.basis].filter(Boolean).join(' · ');
 }
 
 /** "Sun 1:00 PM ET" (kickoff day + time in Eastern); "—" when unknown. */
@@ -89,7 +89,7 @@ export function filterChip(f: StreakFilter, defense?: StreakDefense | null): Fil
   const rateText = off ? '—' : fmtRate(f.rate);
   const value = rateText;
   const base = f.games > 0 ? `${f.hits}/${f.games}` : '—';
-  const sample = off && f.key === 'venue' && /neutral/i.test(f.note ?? '') ? 'neutral' : base;
+  const sample = off && f.key === 'venue' && f.note === 'neutral site' ? 'neutral' : base;
   const label = tone === 'fallback' ? `${f.label}·team` : f.label;
   const sampleText = f.games > 0 ? `, ${f.hits} of ${f.games} games` : ', no games';
   const verdict = VERDICT[tone];
@@ -132,8 +132,8 @@ const WARNINGS: Record<string, string> = {
   minutes_restriction: 'Minutes restriction expected',
   early_season: 'Early season — small sample',
 };
-export function warningText(code: string): string {
-  return WARNINGS[code] ?? code.replace(/_/g, ' ');
+export function warningText(code: string, kickoffWord = 'tip'): string {
+  return (WARNINGS[code] ?? code.replace(/_/g, ' ')).replace(' before tip', ` before ${kickoffWord}`);
 }
 
 const WITHDRAWN: Record<string, string> = {

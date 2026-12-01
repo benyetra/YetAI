@@ -47,6 +47,9 @@ for (const s of [{ w: 1440, h: 900 }, { w: 390, h: 844 }]) {
       await page.getByLabel('Search any player').fill('kelce');
       await expect(rows(page)).toHaveCount(1);
       await shot(page, 'search');
+      await rows(page).first().getByRole('button', { name: /Open Travis Kelce/ }).click();
+      await expect(page.getByTestId('streak-card-tier')).toContainText('Below the bar');
+      await shot(page, 'search-below-bar-card');
     });
 
     test('cards', async ({ page }) => {

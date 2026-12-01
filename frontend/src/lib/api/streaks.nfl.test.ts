@@ -1,4 +1,5 @@
 import { normalizeStreakBoard, normalizeStreakPickDetail, streakBoardQuery } from './streaks';
+import { defenseText } from '../streakDisplay';
 import fx from '../../../tests/fixtures/nfl-streak-api.json';
 
 describe('NFL normalisers', () => {
@@ -20,6 +21,14 @@ describe('NFL normalisers', () => {
     const noDef = board.picks.find((p) => p.defense === null);
     expect(noDef).toBeDefined();
     expect(board.picks.find((p) => p.headshot_url === null)).toBeDefined();
+  });
+  it('defense: missing rank is null (never "0th"), unknown tier is null', () => {
+    const d = normalizeStreakBoard({ picks: [{ ...fx.board.picks[0], defense: { abbr: 'PHI', tier: 'weird', of: 32, stat_label: 'pass yds allowed/g', value: 251.3, basis: '2026 to date' } }] }).picks[0].defense!;
+    expect(d.rank).toBeNull();
+    expect(d.tier).toBeNull();
+    const text = defenseText('vs soft pass D (PHI 28th)', d);
+    expect(text).not.toMatch(/0th|28th|of 32/);
+    expect(text).toBe('vs soft pass D · 251.3 pass yds allowed/g · 2026 to date');
   });
   it('NBA payloads gain no NFL keys', () => {
     const nba = normalizeStreakBoard({ date: '2026-11-30', picks: [{ id: 1, player_id: 5, player_name: 'A', market: 'points', side: 'over', tier: 'qualified' }] });

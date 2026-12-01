@@ -151,3 +151,9 @@
 .sb-week-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--accent); }
 .sb-empty-week { display: grid; gap: 12px; justify-items: center; text-align: center; }
 .sb-week-now.is-sub { color: var(--text-3); }
+
+/* Week leagues: a wider Prop column so "Rec Yds Over 100.5" keeps a gutter before Price. NBA rows are untouched. */
+@media (min-width: 1281px) {
+  .sb-row-wk, .sb-head-wk { grid-template-columns: minmax(190px, 1.2fr) minmax(190px, 1fr) 130px 306px 96px 132px; }
+}
+.sb-wk-empty .empty-body { text-wrap: balance; }

@@ -32,8 +32,8 @@ export interface StreakMatchupPlayer {
 /** Opponent-defense context on an NFL pick (the Def chip's source). */
 export interface StreakDefense {
   abbr: string;
-  tier: 'soft' | 'average' | 'tough';
-  rank: number;
+  tier: 'soft' | 'average' | 'tough' | null;
+  rank: number | null;
   of: number;
   stat_label: string;
   value: number;
@@ -304,8 +304,8 @@ function playerId(v: unknown): number | string {
 function normalizeDefense(v: unknown): StreakDefense | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const d = rec(v);
-  const tier = d.tier === 'soft' || d.tier === 'tough' ? d.tier : 'average';
-  return { abbr: str(d.abbr), tier, rank: num(d.rank), of: num(d.of, 32), stat_label: str(d.stat_label), value: num(d.value), basis: str(d.basis) };
+  const tier = d.tier === 'soft' || d.tier === 'average' || d.tier === 'tough' ? d.tier : null;
+  return { abbr: str(d.abbr), tier, rank: numOrNull(d.rank), of: num(d.of, 32), stat_label: str(d.stat_label), value: num(d.value), basis: str(d.basis) };
 }
 
 /** Only keys the payload carries, so NBA picks stay byte-identical. */

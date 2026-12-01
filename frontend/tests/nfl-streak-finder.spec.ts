@@ -123,14 +123,16 @@ test.describe('NFL Streak Finder', () => {
 
   test('403 shows the NFL paywall', async ({ page }) => {
     await open(page, URL, { boardStatus: 403, boardBody: { detail: 'premium_required' } });
-    await expect(page.getByText(/NFL props/i)).toBeVisible();
+    await expect(page.getByText('Streak Finder is a PRO feature', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Rules-based NFL props/)).toBeVisible();
     await expect(rows(page)).toHaveCount(0);
   });
 
   test('404 streak_finder_disabled shows the switched-off state', async ({ page }) => {
     const { errors } = await open(page, URL, { boardStatus: 404, boardBody: { detail: 'streak_finder_disabled' } });
     await expect(page.getByText("Streak Finder isn't switched on yet")).toBeVisible();
-    expect(errors.filter((e) => !/404/.test(e))).toEqual([]);
+    // collectErrors already drops the browser's own "Failed to load resource ... 404" line; nothing else may be logged.
+    expect(errors).toEqual([]);
   });
 
   test('error shows Retry, which reloads the board', async ({ page }) => {

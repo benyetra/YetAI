@@ -225,7 +225,7 @@ export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[];
           <div style={{ flex: 1, minWidth: 0 }}>
             <ScrollRegion testId="streak-season-scroll" label="Season game log (scrolls sideways)" endKey={`${filter}-${rows.length}`} startFraction={firstHighlight}>
               {/* Fills the card when the bars fit; keeps BAR_PX per bar (and scrolls) when they don't. */}
-              <GameBars rows={rows} line={line} yAxis={false} width={`max(100%, ${Math.max(rows.length * BAR_PX, 200)}px)`} height={220} readoutSet={setSel} animate={!reduced} top={seasons.length > 1 ? 26 : 14} tickKey="date" tickEvery={seasons.length > 1 ? 5 : 3} />
+              <GameBars rows={rows} line={line} yAxis={false} width={`max(100%, ${Math.max(rows.length * BAR_PX, 200)}px)`} height={220} readoutSet={setSel} animate={!reduced} top={seasons.length > 1 ? 26 : 14} tickKey="date" tickEvery={league.logTickEvery ?? (seasons.length > 1 ? 5 : 3)} />
               {seasons.length > 1 ? <span className="sr-only">Season boundary {seasons.join(' | ')}</span> : null}
             </ScrollRegion>
           </div>
