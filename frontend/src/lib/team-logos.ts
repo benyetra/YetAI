@@ -40,6 +40,12 @@ const NFL_SLUG_BY_ABBR: Record<string, string> = {
   TB: 'tampa_bay_buccaneers',
   TEN: 'tennessee_titans',
   WAS: 'washington_commanders',
+  // nflverse / historical spellings
+  WSH: 'washington_commanders',
+  LA: 'los_angeles_rams',
+  STL: 'los_angeles_rams',
+  OAK: 'las_vegas_raiders',
+  SD: 'los_angeles_chargers',
 };
 
 const MLB_NAME_ALIASES: Record<string, string> = {
@@ -111,9 +117,13 @@ const NBA_TRICODE_TO_ESPN: Record<string, string> = {
   GSW: 'GS', NOP: 'NO', NYK: 'NY', SAS: 'SA', UTA: 'UTAH', WAS: 'WSH',
 };
 
+/** nflverse / historical abbreviations -> the colour registry's spelling. */
+const NFL_ABBR_TO_COLOR_KEY: Record<string, string> = { WAS: 'WSH', LA: 'LAR', STL: 'LAR', OAK: 'LV', SD: 'LAC' };
+
 /** Upper-cased abbreviation in the registry's (ESPN) spelling for this league. */
 export function registryAbbr(league: string | null, abbr: string): string {
   const upper = abbr.trim().toUpperCase();
+  if (league === 'nfl') return NFL_ABBR_TO_COLOR_KEY[upper] ?? upper;
   return league === 'nba' ? (NBA_TRICODE_TO_ESPN[upper] ?? upper) : upper;
 }
 

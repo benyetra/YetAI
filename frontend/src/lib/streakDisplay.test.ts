@@ -89,6 +89,8 @@ describe('labels', () => {
     expect(nearMissText({ near_miss_detail: 'Away 8/9 (89%)', near_miss_reason: 'rate_short' })).toBe('Away 8/9 (89%)');
     expect(nearMissText({ near_miss_detail: null, near_miss_reason: 'low_sample' })).toBe('Too few games');
     expect(warningText('questionable')).toMatch(/Questionable/);
+    expect(warningText('questionable')).toMatch(/before tip$/);
+    expect(warningText('questionable', 'kickoff')).toBe('Questionable — status may change before kickoff');
     expect(warningText('new_code')).toBe('new code');
     expect(withdrawnText('line_moved')).toBe('Line moved');
     expect(withdrawnText('stale_history')).toBe('Box score history is out of date');

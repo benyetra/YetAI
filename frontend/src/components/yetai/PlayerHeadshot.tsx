@@ -16,15 +16,18 @@ function initials(name: string): string {
   return `${first}${last}`.toUpperCase();
 }
 
-/** Circular NBA headshot with an initials fallback (on error and for synthetic ids). */
+/** Circular headshot (NBA CDN by id, or any `url`) with an initials fallback (on error and for synthetic ids). */
 export default function PlayerHeadshot({
   playerId,
   name,
   size = 40,
+  url,
 }: {
-  playerId: number;
+  playerId?: number | string;
   name: string;
   size?: number;
+  /** URL mode (NFL): the image to show; null = no photo (initials). Leave undefined for the NBA CDN by id. */
+  url?: string | null;
 }) {
   const [failed, setFailed] = useState(false);
   const base = {
@@ -35,7 +38,9 @@ export default function PlayerHeadshot({
     flexShrink: 0,
   } as const;
 
-  if (failed || !Number.isFinite(playerId) || playerId >= NO_PHOTO_ID) {
+  const id = Number(playerId);
+  const src = url !== undefined ? url : Number.isFinite(id) && id < NO_PHOTO_ID ? headshotUrl(id) : null;
+  if (failed || !src) {
     return (
       <span
         role="img"
@@ -58,7 +63,7 @@ export default function PlayerHeadshot({
   return (
     // eslint-disable-next-line @next/next/no-img-element -- remote NBA CDN, same approach as other team/player images
     <img
-      src={headshotUrl(playerId)}
+      src={src}
       alt={name}
       width={size}
       height={size}

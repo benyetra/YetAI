@@ -4,33 +4,41 @@ import { useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import type { StreakBoard, StreakSide } from '@/lib/api/streaks';
 import type { BoardState } from '@/lib/streakBoardState';
+import type { WeekKey } from '@/lib/streakBoardState';
 import { hasActiveFilters } from '@/lib/streakBoardState';
+import { useStreakLeague } from '@/lib/streakLeague';
+import StreakWeekPicker from './StreakWeekPicker';
 
-const MARKET_NAMES: Record<string, string> = {
-  points: 'Points', rebounds: 'Rebounds', assists: 'Assists', three_pt_made: '3-pointers', pra: 'PRA', steals: 'Steals', blocks: 'Blocks',
-};
 
 export default function StreakFilters({
   state,
   board,
   onChange,
+  defaultWeek = null,
 }: {
   state: BoardState;
   board: StreakBoard | null;
   onChange: (patch: Partial<BoardState>) => void;
+  /** Week leagues: the API's default (current) week once known. */
+  defaultWeek?: WeekKey | null;
 }) {
+  const league = useStreakLeague();
   const [open, setOpen] = useState(false);
   const active = [state.market, state.game, state.side, state.minPrice != null].filter(Boolean).length;
   return (
     <div className="card sb-toolbar" role="group" aria-label="Streak filters">
-      <input
-        type="date"
-        className="input"
-        aria-label="Date"
-        value={state.date}
-        onChange={(e) => e.target.value && onChange({ date: e.target.value, pick: null })}
-        style={{ width: 'auto' }}
-      />
+      {league.slateUnit === 'day' ? (
+        <input
+          type="date"
+          className="input"
+          aria-label="Date"
+          value={state.date}
+          onChange={(e) => e.target.value && onChange({ date: e.target.value, pick: null })}
+          style={{ width: 'auto' }}
+        />
+      ) : (
+        <StreakWeekPicker state={state} board={board} defaultWeek={defaultWeek} onChange={onChange} />
+      )}
       <input
         type="search"
         className="input sb-search"
@@ -55,13 +63,13 @@ export default function StreakFilters({
       <select className="select" aria-label="Market" value={state.market} onChange={(e) => onChange({ market: e.target.value })}>
         <option value="">All markets</option>
         {(board?.markets ?? []).map((m) => (
-          <option key={m} value={m}>{MARKET_NAMES[m] ?? m}</option>
+          <option key={m} value={m}>{league.marketNames[m] ?? m}</option>
         ))}
       </select>
       <select className="select" aria-label="Game" value={state.game} onChange={(e) => onChange({ game: e.target.value })}>
         <option value="">All games</option>
         {(board?.games ?? []).map((g) => (
-          <option key={g.event_id} value={g.event_id}>{g.matchup}</option>
+          <option key={g.event_id} value={g.event_id}>{league.slateUnit === 'week' && g.tip_time ? `${g.matchup} · ${league.fmtTip(g.tip_time)}` : g.matchup}</option>
         ))}
       </select>
       <select

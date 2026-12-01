@@ -36,6 +36,9 @@
 .sb-chev { color: var(--text-4); flex-shrink: 0; transition: transform 0.12s, color 0.12s; }
 .sb-row:hover .sb-chev, .sb-row:focus-within .sb-chev { color: var(--text-2); transform: translateX(2px); }
 .sb-name { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.sb-sub-wrap { flex-wrap: wrap; row-gap: 0; } /* week leagues: the kickoff drops to its own line rather than truncating */
+.sb-row-wk:last-child { padding-bottom: 16px; }
+@media (min-width: 1281px) { .sb-sub-wrap .sb-kick { flex-basis: 100%; } .sb-kick-dot { display: none; } } /* wide rows: kickoff on its own line, no dangling dot */
 .sb-sub { display: flex; gap: 6px; align-items: center; font-size: 11.5px; color: var(--text-3); margin-top: 2px; white-space: nowrap; }
 .sb-prop { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .sb-price { display: block; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 600; line-height: 1.15; }
@@ -118,6 +121,11 @@
   .sb-matchup th, .sb-matchup td { padding: 6px 4px; font-size: 11.5px; white-space: nowrap; }
   .sb-matchup th:nth-child(1), .sb-matchup td:nth-child(1) { width: 25%; }
   .sb-matchup th:nth-child(2), .sb-matchup td:nth-child(2) { width: 11%; }
+  .sb-matchup-opp th:nth-child(1), .sb-matchup-opp td:nth-child(1) { width: 42%; }
+  .sb-matchup-opp th:nth-child(2), .sb-matchup-opp td:nth-child(2) { width: auto; }
+  .sb-matchup-opp th { white-space: normal; line-height: 1.15; vertical-align: bottom; }
+  .sb-week { flex: 1 1 100%; justify-content: space-between; }
+  .sb-week-label { flex: 1; }
   .sb-filters-btn { display: inline-flex; }
   .sb-filter-controls { display: none; flex-basis: 100%; flex-wrap: wrap; gap: 10px 12px; }
   .sb-filter-controls.is-open { display: flex; }
@@ -131,3 +139,21 @@
 
 .sb-lad-book { display: none !important; }
 @media (min-width: 700px) { .sb-lad-book { display: block !important; } }
+
+/* Week selector (NFL). Fixed width so the toolbar does not shift between weeks or while loading. */
+.sb-week { display: inline-flex; align-items: center; gap: 6px; }
+.sb-week-btn { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.sb-week-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.sb-week-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sb-week-label { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 92px; height: 34px; line-height: 1.15; }
+.sb-week-name { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+.sb-week-now { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); min-height: 12px; }
+.sb-week-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--accent); }
+.sb-empty-week { display: grid; gap: 12px; justify-items: center; text-align: center; }
+.sb-week-now.is-sub { color: var(--text-3); }
+
+/* Week leagues: a wider Prop column so "Rec Yds Over 100.5" keeps a gutter before Price. NBA rows are untouched. */
+@media (min-width: 1281px) {
+  .sb-row-wk, .sb-head-wk { grid-template-columns: minmax(190px, 1.2fr) minmax(190px, 1fr) 130px 306px 96px 132px; }
+}
+.sb-wk-empty .empty-body { text-wrap: balance; }
