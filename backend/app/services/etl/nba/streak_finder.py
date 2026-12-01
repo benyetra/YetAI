@@ -178,6 +178,10 @@ def matchup_game_ids(
     return frozenset(g.game_id for g in theirs)
 
 
+# ponytail: fixed recency window; make it config if starters look stale in review.
+RECENT_GAMES = 3
+
+
 def trailing_stats(games, before: date, window: int = 5):
     """(avg minutes, started rate, last ``window`` rows) from rows strictly before ``before``."""
     rows = sorted(
@@ -202,12 +206,21 @@ def projected_five_from_history(
     position text} (current, not historical: a known caveat); falls back to the newest row's
     position. Returns the dicts ``_positions.assign_lineup_slots`` takes (minutes / assists /
     rebounds are window totals)."""
-    ranked = []
+    stats = {}
+    team_dates = set()
     for pid, games in games_by_player.items():
         avg, rate, rows = trailing_stats(games, before, window)
-        if not rows or rows[-1].team_id != team_id:
-            continue
-        ranked.append((-avg, -rate, pid, rows))
+        if rows and rows[-1].team_id == team_id:
+            stats[pid] = (avg, rate, rows)
+            team_dates.update(g.game_date for g in rows if g.team_id == team_id)
+    # Point-in-time injury proxy: a player who missed the team's last RECENT_GAMES games (hurt,
+    # traded, out of the rotation) is not projected to start.
+    recent = sorted(team_dates)[-RECENT_GAMES:]
+    ranked = [
+        (-avg, -rate, pid, rows)
+        for pid, (avg, rate, rows) in stats.items()
+        if recent and rows[-1].game_date >= recent[0]
+    ]
     ranked.sort(key=lambda t: t[:3])
     return [
         {

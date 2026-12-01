@@ -917,3 +917,16 @@ def test_run_fallback_ranks_missing_expected_minutes_by_trailing_minutes(monkeyp
     w.db.commit()
     w.run(grade=False)
     assert w.pick(1).matchup_player_id == 21
+
+
+def test_projected_five_skips_a_player_who_missed_the_teams_last_three_games():
+    gs, day = _five_inputs()
+    # team 10 plays days 4, 6, 8 without player 1 (hurt): he drops out of the projected five
+    for i, pid in enumerate((2, 3, 4)):
+        for k, d in enumerate((4, 6, 8)):
+            gs[pid].append(_pg(200 + 10 * i + k, pid, day(d), 10, 30.0))
+    five = [p["player_id"] for p in sf.projected_five_from_history(gs, 10, day(9), {})]
+    assert 1 not in five
+    # two games missed is still within the window
+    five = [p["player_id"] for p in sf.projected_five_from_history(gs, 10, day(7), {})]
+    assert 1 in five
