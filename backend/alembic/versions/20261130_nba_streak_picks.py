@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS pred_nba_streak_picks (
     result TEXT,
     graded_at TIMESTAMPTZ,
     config_version TEXT,
-    CONSTRAINT uq_nba_streak_pick_run UNIQUE (game_date, player_id, market, run_at)
+    CONSTRAINT uq_nba_streak_pick_run UNIQUE (game_date, player_id, market, run_at, side, tier)
 )
 """
 
@@ -117,7 +117,13 @@ def upgrade() -> None:
         sa.Column("graded_at", sa.DateTime(timezone=True)),
         sa.Column("config_version", sa.Text()),
         sa.UniqueConstraint(
-            "game_date", "player_id", "market", "run_at", name="uq_nba_streak_pick_run"
+            "game_date",
+            "player_id",
+            "market",
+            "run_at",
+            "side",
+            "tier",
+            name="uq_nba_streak_pick_run",
         ),
     )
     for name, cols in INDEXES:

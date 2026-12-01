@@ -30,6 +30,8 @@ def db(monkeypatch):
 def _pick(
     db, pid, side="over", line=20.5, d=D, market="points", price=-110, name=None, **kw
 ):
+    kw.setdefault("team_id", 1)
+    kw.setdefault("opponent_team_id", 2)  # the box rows below are all against team 2
     db.add(
         StreakPick(
             game_date=d, run_at=RUN_AT, player_id=pid, market=market, side=side, line=line,
@@ -175,3 +177,76 @@ def test_a_zero_minute_box_row_is_void_not_a_miss(db, minutes):
     r = sf.grade(db, TODAY)
     p = _by(db, 1)
     assert (p.result, p.actual_value, r["void"]) == ("void", None, 1)
+
+
+def test_partial_day_box_does_not_void_other_games(db):
+    # S1 (reviewer): player 2's game has no box rows yet although another game's do.
+    _pick(db, 1)
+    _box(db, 1, 25)
+    _pick(db, 2, opponent_team_id=9, team_id=8)
+    r = sf.grade(db, TODAY)
+    assert _by(db, 2).result is None and r["pending"] == 1
+    # his game's rows arrive (a teammate's), he has none -> now it is a DNP void
+    db.add(
+        RecentGames(
+            player_id=3,
+            game_date=D,
+            opponent_team_id=9,
+            team_id=8,
+            minutes=20.0,
+            points=5,
+        )
+    )
+    db.commit()
+    sf.grade(db, TODAY)
+    assert _by(db, 2).result == "void"
+
+
+def test_a_void_is_regraded_when_the_box_row_arrives_inside_the_window(db):
+    _pick(db, 1)
+    _box(db, 2, 30)  # the game has rows, he has none
+    sf.grade(db, TODAY)
+    assert _by(db, 1).result == "void"
+    _box(db, 1, 25)  # his row lands late
+    r = sf.grade(db, TODAY)
+    p = _by(db, 1)
+    assert (p.result, p.actual_value, r["graded"], r["void"]) == ("hit", 25, 1, 0)
+
+
+def test_a_standing_void_is_left_alone(db):
+    _pick(db, 1)
+    _box(db, 2, 30)
+    sf.grade(db, TODAY)
+    stamp = _by(db, 1).graded_at
+    r = sf.grade(db, TODAY)
+    assert (r["graded"], r["void"], _by(db, 1).graded_at) == (0, 0, stamp)
+
+
+def test_missing_game_rows_void_only_on_the_last_day_of_the_window(db):
+    last = TODAY - timedelta(days=3)  # first (oldest) date of the 3-day window
+    _pick(db, 1, d=last, opponent_team_id=9, team_id=8)
+    _box(db, 5, 30, d=last)  # the day has rows, but none for this game
+    _pick(db, 2, opponent_team_id=9, team_id=8)  # yesterday, same shape
+    _box(db, 5, 30)
+    sf.grade(db, TODAY)
+    assert (_by(db, 1).result, _by(db, 2).result) == ("void", None)
+
+
+def test_grading_never_loads_the_json_of_unshown_rows(db):
+    _pick(db, 1)
+    _box(db, 1, 25)
+    db.query(StreakPick).update({"tier": "none", "filters": [{"key": "x"}]})
+    db.commit()
+    db.expire_all()
+    seen = []
+    from sqlalchemy import event
+
+    event.listen(
+        db.get_bind(), "before_cursor_execute", lambda c, cur, st, *a: seen.append(st)
+    )
+    sf.grade(db, TODAY)
+    assert _by(db, 1).result == "hit"
+    grade_sql = [
+        q for q in seen if "FROM pred_nba_streak_picks" in q and "SELECT" in q
+    ][0]
+    assert "filters" not in grade_sql and "warnings" not in grade_sql

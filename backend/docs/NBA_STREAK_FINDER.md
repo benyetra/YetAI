@@ -21,16 +21,17 @@ Five filters, each hits/games over its own pool:
 | `venue` | this season, same home/away | 5 |
 | `rest` | this season, same rest state (`days_rest == 1` is back-to-back; else rested) | b2b 3, rested 5 |
 
-Informational sixth result `position_all` (every opposing starter at that slot this season) never affects tier or rank.
+Informational sixth result `position_all` never affects tier or rank. It counts this season's games whose opposing five (every `started` box row of the opposing team that date, from one bounded query over the season's starters, not just today's players) had a starter at the player's slot; run and backtest use the same rule. Needs `started`/`position` filled by streak-data; opponents with fewer or more than five known starters do not count.
 
 Rules worth knowing:
-- **Matchup history** = games against tonight's projected opposing starter, this season plus the last `history_seasons - 1`. It is restricted to the player's current slot only on positive evidence: slot data in this season AND an earlier season, with different modal slots. With no slot data, or data in only one season, he is assumed unchanged and all seasons count (note is just "vs F. Last").
+- **Matchup history** = games against tonight's projected opposing starter, this season plus the last `history_seasons - 1`. It is restricted to the player's current slot only on positive evidence: slot data in this season AND an earlier season, whose most common compatible-slot sets share no slot (`G` vs `F`; `G` vs `SG` is the same role, so it is not a change). Games then count when `own_slot in position_slots(game.position)`. With no slot data, or data in only one season, he is assumed unchanged and all seasons count (note is just "vs F. Last").
 - **Projected five** = expected minutes when `pred_player_expected_minutes` has the player; otherwise trailing 5-game average minutes (then started rate, then player id). The backtest derives it the same way from box rows before each date. Roster positions are today's, not historical.
 - **L10** takes the last 10 decided (non-push) games, extending past pushes.
 - A filter with 0 games in scope (e.g. first back-to-back of the season tonight) makes the prop tier `none`.
-- Withdrawn reasons emitted: `line_moved`, `ruled_out`, `no_line`, `no_longer_qualifies`. `postponed` is not emitted (no reliable signal in append-only snapshots); grading voids picks for postponed games (no box row).
+- Withdrawn reasons emitted: `ruled_out`, `no_line`, `stale_history` (the stale guard now skips the player), `line_moved`, `no_longer_qualifies` (also when the published side flipped: the old side is withdrawn, the new side published). A carried withdrawn row is stored beside that run's own scored row of the prop (unique key: date, player, market, run, side, tier); the carried row is inserted first so the live row has the higher id.
+- `no_line` = no quote of the prop was seen in the newest capture of its event+market (`odds_snapshots.record_rows` touches `last_seen_at` on every quote a capture still shows, so a quote not touched is gone). Best-effort: a capture that carries only some books hides props only the other books offer. `postponed` is not emitted (no reliable signal in append-only snapshots); grading voids picks for postponed games (no box row).
 
-- **Stale-history guard.** Before scoring, a player is skipped when his team has played `max_missed_team_games` (5) or more games after his newest box row. Team game dates come from other players' box rows that carry his `team_id`, strictly before today. Run and backtest share `streak_finder.stale_history`. A player with no rows is handled separately (no history = no pick).
+- **Stale-history guard.** Before scoring, a player is skipped when his team has played `max_missed_team_games` (5) or more games after his newest box row. Team game dates come from other players' box rows that carry his `team_id`, strictly before today and only from the current season (last season's games never count). Run and backtest share `streak_finder.stale_history`. A player with no rows is handled separately (no history = no pick).
   - The run counts these as `stale_history` and logs their names at WARNING. **A nonzero `stale_history` signals an ETL gap**: the box ETL silently stopped storing that player (name resolution, team mapping), so his history is frozen and his picks would later void. Check the box ETL for those names before trusting the board.
   - Known, deliberate cost: a player returning from a real absence of 5+ team games is skipped until his first game back is stored.
 
@@ -80,6 +81,8 @@ One function, `streak_flag()` in `streak_config.py`, serves the task and the API
 
 - Last phase (`streak_finder`, non-critical) of `NBA_PHASES` and `NBA_PREGAME_PHASES` in `app/tasks/etl_pipeline.py`: re-scores after each refresh, withdraws, grades.
 - Beat `nba-streak-finder` at 10:30 ET (board ready by 11:00); listed in `PIPELINE_ENQUEUE_CATALOG` so admins can move, disable or fire it. No Odds API credits.
+- **One admin switch.** If the `pipeline_schedules` row for beat key `nba-streak-finder` has `enabled = false`, `run()` builds no board from any caller (beat, `NBA_PHASES`, `NBA_PREGAME_PHASES`, manual) and returns `{"status": "disabled", "graded": n, "reason": "admin"}`. It still grades already-published picks, so they are never left ungraded. `NBA_STREAK_FINDER_ENABLED=off` returns `{"status": "disabled"}` and does nothing.
+- A second run in the same minute returns `{"status": "skipped"}` and writes nothing.
 - Task: `app.tasks.etl_pipeline.nba.streak_finder`; `streak_finder.run(now=None, *, grade=True)`. Idempotent; never raises into the pipeline.
 
 ## Endpoints (`/api/v1/nba/streaks`, `app/api/v1/nba_streaks.py`)
@@ -94,8 +97,10 @@ Full shapes: `docs/api/openapi*.json`.
 
 ## Grading and the record
 
-- `pred_nba_streak_picks` holds one row per (game_date, player, market, run_at). Withdrawals carry the published line/price/tier plus a `withdrawn_reason`.
-- Grading (in `run`, or alone) fills `actual_value` and `result` hit/miss/push at the row's own line and side. **Void** = no box row (or 0 minutes) once the date is a day past: did not play or postponed. Stays ungraded while the game could be pending. Re-grading is idempotent.
+- `pred_nba_streak_picks` holds one row per (game_date, player, market, run_at, side, tier). Withdrawals carry the published line/price/tier plus a `withdrawn_reason`.
+- **Storage.** Rows that were ever shown (qualified / near miss / withdrawn) keep every run and their full `game_ids`. Unshown `none` rows keep filter summaries without `game_ids`, and only the date's newest run keeps them (a new run deletes that date's earlier `none` rows in the same transaction). Estimate (not measured in production): ~1,000-1,700 scored props per run, ~3 runs/day -> ~1.3k `none` rows (~0.5-1 KB) plus ~300-750 shown/withdrawn rows (~1-3 KB) = **~1.7-2.2k rows and ~2-3 MB/day** (~0.4-0.5 GB per 180-day season), against ~5-9k rows/day when every run kept every row. Grading loads only the columns it needs (`load_only`), never the JSON.
+- `api_game_id` is not written on picks (nothing upstream knows tonight's id when the run scores); grading matches the box row by (player, date).
+- Grading (in `run`, or alone) fills `actual_value` and `result` hit/miss/push at the row's own line and side. **Void** is decided per game: the pick's own game has box rows (a row for either of its two teams that date) and the player has none, or he has a 0-minute row (a DNP). While the game has no box rows the pick stays pending (late ETL); on the last day of the 3-day grading window it is voided if the date has any box rows. A void inside the window is re-checked each run and becomes hit/miss/push if his row arrives late. Re-grading is idempotent.
 - CLV: `closing_line`, `closing_price`, `line_clv`, `prob_clv` via `closing_quotes` + `prop_clv.clv_vs_close`.
 - **Record counting (first-published rule):** one entry per (game_date, player, market), the first run that published it as qualified or near miss, at that run's line, price and tier. A pick later withdrawn still counts at its first line. Voids are excluded. `hit_rate = hits / (hits + misses)`; units at 1u via `odds_math.units_for_result`; `roi = units / (hits + misses + pushes)`.
 
