@@ -1637,7 +1637,8 @@
                 {
                   "enum": [
                     "qualified",
-                    "near_miss"
+                    "near_miss",
+                    "all"
                   ],
                   "type": "string"
                 },
