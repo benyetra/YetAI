@@ -156,3 +156,18 @@ def streak_flag() -> str:
         return "all"
     logger.warning("NBA_STREAK_FINDER_ENABLED=%r not recognised; treating as off", v)
     return "off"
+
+
+# Picks, config and the API use internal market names ("points"); odds_line_snapshots stores the
+# Odds API keys ("player_points"). Every crossing of that boundary goes through these two.
+_INTERNAL_BY_ODDS = {v: k for k, v in PROP_MARKETS.items()}
+
+
+def odds_market(market: str) -> str:
+    """Odds API snapshot key for an internal market name ("points" -> "player_points")."""
+    return PROP_MARKETS[market]
+
+
+def internal_market(odds_key: str) -> Optional[str]:
+    """Internal market name for an Odds API snapshot key, None when not a streak market."""
+    return _INTERNAL_BY_ODDS.get(odds_key)

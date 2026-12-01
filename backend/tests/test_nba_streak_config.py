@@ -79,3 +79,19 @@ def test_flag(monkeypatch, val, want):
     else:
         monkeypatch.setenv("NBA_STREAK_FINDER_ENABLED", val)
     assert sc.streak_flag() == want
+
+
+def test_market_names_round_trip_to_snapshot_keys():
+    from app.services.etl.nba.streak_config import (
+        internal_market,
+        load_config,
+        odds_market,
+    )
+
+    for m in load_config().markets:
+        assert (
+            odds_market(m).startswith("player_")
+            and internal_market(odds_market(m)) == m
+        )
+    assert odds_market("pra") == "player_points_rebounds_assists"
+    assert internal_market("points") is None

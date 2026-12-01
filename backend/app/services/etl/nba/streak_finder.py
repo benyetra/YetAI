@@ -7,7 +7,6 @@ Never raises into the pipeline (``{"status": "error"}``); off unless NBA_STREAK_
 
 from __future__ import annotations
 
-import importlib
 import logging
 import statistics
 import time
@@ -15,6 +14,9 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo
+
+from sqlalchemy import or_
+from sqlalchemy.orm import load_only
 
 from app.models.predictions_models import (
     OddsLineSnapshot as S,
@@ -28,10 +30,15 @@ from app.models.predictions_models import (
 from app.services import odds_math
 from app.services import odds_snapshots as snaps
 from app.services.etl.grading_window import grading_dates
+from app.services.etl.nba import _game_context, _positions
 from app.services.etl.nba import streak_scoring as sc
-from app.services.etl.nba._fanduel_lines import NBA_SPORT, PROP_MARKETS
+from app.services.etl.nba._fanduel_lines import NBA_SPORT
 from app.services.etl.nba._season import regular_season_start, season_start_year
-from app.services.etl.nba.streak_config import load_config, streak_flag
+from app.services.etl.nba.streak_config import (
+    load_config,
+    odds_market,
+    streak_flag,
+)
 from app.services.prop_clv import clv_vs_close
 
 logger = logging.getLogger(__name__)
@@ -77,13 +84,6 @@ def _load_player_keys(db) -> dict[str, int]:
     return load_player_keys(db)[0]
 
 
-def _import(name: str):
-    try:
-        return importlib.import_module(f"app.services.etl.nba.{name}")
-    except ImportError:
-        return None
-
-
 def _game(row) -> sc.Game:
     d = dict(zip(_GAME_COLS, row))
     return sc.Game(
@@ -127,17 +127,18 @@ def _short_name(name: Optional[str]) -> str:
     return f"{parts[0][0]}. {' '.join(parts[1:])}" if len(parts) > 1 else name or "?"
 
 
-def _slot_of(game: sc.Game, position_slots) -> Optional[str]:
+def _slots(game: sc.Game, position_slots) -> frozenset:
+    """Slots the game's (coarse or exact) position text is compatible with; empty = unknown."""
     if not game.position or position_slots is None:
-        return None
-    slots = position_slots(game.position)
-    return slots[0] if slots else None
+        return frozenset()
+    return frozenset(position_slots(game.position))
 
 
-def _modal(slots: list[str]) -> Optional[str]:
-    if not slots:
+def _modal(sets: list[frozenset]) -> Optional[frozenset]:
+    """The most common compatible-slot set (ties: the alphabetically first)."""
+    if not sets:
         return None
-    return sorted(Counter(slots).items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+    return sorted(Counter(sets).items(), key=lambda kv: (-kv[1], sorted(kv[0])))[0][0]
 
 
 def matchup_game_ids(
@@ -152,8 +153,9 @@ def matchup_game_ids(
     """Ids of ``games`` (the player's rows before tonight) played against the matchup player
     (``opp_by_date``: his rows by date), this season + the last ``history_seasons - 1``.
     Shared by the run and the backtest. The changed-position restriction applies only on
-    positive evidence: slot data in this season AND an earlier season whose modal slots differ ->
-    keep only games in ``own_slot`` (earlier games with unknown slot drop; this season's unknown
+    positive evidence: slot data in this season AND an earlier season whose modal compatible-slot
+    sets share no slot (G vs F; G vs SG is the same role) -> keep only games whose position is
+    compatible with ``own_slot`` (earlier games with unknown slot drop; this season's unknown
     stay). No slot data, or data in one season only: assume unchanged, keep everything.
     """
     window = [g for g in games if g.season > season - history_seasons]
@@ -162,18 +164,18 @@ def matchup_game_ids(
         for g in window
         if any(same_game_other_side(g, m) for m in opp_by_date.get(g.game_date, []))
     ]
-    this_slots = [
-        s for g in window if g.season == season if (s := _slot_of(g, position_slots))
+    this_sets = [
+        s for g in window if g.season == season if (s := _slots(g, position_slots))
     ]
-    early_slots = [
-        s for g in window if g.season < season if (s := _slot_of(g, position_slots))
+    early_sets = [
+        s for g in window if g.season < season if (s := _slots(g, position_slots))
     ]
-    if this_slots and early_slots and _modal(this_slots) != _modal(early_slots):
+    if this_sets and early_sets and not _modal(this_sets) & _modal(early_sets):
         theirs = [
             g
             for g in theirs
-            if _slot_of(g, position_slots) == own_slot
-            or (g.season == season and _slot_of(g, position_slots) is None)
+            if own_slot in _slots(g, position_slots)
+            or (g.season == season and not _slots(g, position_slots))
         ]
     return frozenset(g.game_id for g in theirs)
 
@@ -295,6 +297,15 @@ def _price_for(row, side: str) -> Optional[int]:
     return row.over_price if side == "over" else row.under_price
 
 
+def _current_price(c: _Cand, book: Optional[str], side: str) -> Optional[int]:
+    """Newest price on the published side at the published book (its current line)."""
+    rows = [r for r in c.obs if r.book == book and r.line is not None]
+    if not rows:
+        return None
+    r = min(rows, key=lambda r: (r.line != c.line, _gap(r), r.line))
+    return _price_for(r, side) or None
+
+
 def _book_of_record(c: _Cand, side: str):
     """-> (book, price) of record for the kept side."""
     if c.fd_row is not None:
@@ -313,8 +324,9 @@ def _book_of_record(c: _Cand, side: str):
 
 
 def _candidates(db, today: date, now_naive: datetime, cfg) -> list[_Cand]:
-    omarkets = {PROP_MARKETS[m]: m for m in cfg.markets}
+    omarkets = {odds_market(m): m for m in cfg.markets}
     groups = defaultdict(list)
+    latest_capture: dict[tuple, datetime] = {}
     for r in db.query(S).filter(
         S.sport == NBA_SPORT,
         S.game_date == today,
@@ -322,8 +334,22 @@ def _candidates(db, today: date, now_naive: datetime, cfg) -> list[_Cand]:
         S.commence_time > now_naive,
     ):
         groups[(r.player_key, omarkets[r.market])].append(r)
+        if r.first_seen_at <= now_naive:
+            k = (r.event_id, r.market)
+            latest_capture[k] = max(
+                latest_capture.get(k, r.last_seen_at), r.last_seen_at
+            )
     out = []
     for (key, market), rows in groups.items():
+        # record_rows touches last_seen_at on every quote a capture still shows. A prop none of
+        # whose quotes was in the newest capture of its event+market is gone (no_line).
+        # ponytail: a partial-book capture (one book only) hides props only other books offer.
+        k = (rows[0].event_id, rows[0].market)
+        if (
+            k in latest_capture
+            and max(r.last_seen_at for r in rows) < latest_capture[k]
+        ):
+            continue
         obs = snaps.rows_at(rows, now_naive)
         line, fd_row = line_of_record(obs, cfg.default_book) if obs else (None, None)
         if line is not None:
@@ -334,8 +360,29 @@ def _candidates(db, today: date, now_naive: datetime, cfg) -> list[_Cand]:
 # ----------------------------------------------------------------------------- run
 
 
+BEAT_KEY = "nba-streak-finder"
+
+
+def _admin_disabled(db) -> bool:
+    """True when the admin 'disable' override row for the beat entry exists and is off. The task
+    also runs inside NBA_PHASES / NBA_PREGAME_PHASES, so the switch is checked here, not in beat.
+    """
+    from app.models.database_models import PipelineSchedule
+
+    try:
+        row = db.query(PipelineSchedule).filter_by(beat_key=BEAT_KEY).one_or_none()
+    except Exception:  # no table (fresh/test db): no override
+        db.rollback()
+        return False
+    return row is not None and not row.enabled
+
+
 def run(now: Optional[datetime] = None, *, grade: bool = True, db=None) -> dict:
-    """Build today's board. ``now`` defaults to the current time; ``db`` injects a session."""
+    """Build today's board. ``now`` defaults to the current time; ``db`` injects a session.
+
+    Disabled by NBA_STREAK_FINDER_ENABLED=off (does nothing) or by the admin schedule override
+    (builds no board but still grades published picks). A second run in the same minute is
+    ``{"status": "skipped"}`` and writes nothing."""
     if streak_flag() == "off":
         return {"status": "disabled"}
     t0 = time.monotonic()
@@ -361,6 +408,14 @@ def run(now: Optional[datetime] = None, *, grade: bool = True, db=None) -> dict:
             "graded": 0,
             "lines_as_of": None,
         }
+        run_at = now_utc.replace(second=0, microsecond=0)
+        disabled = _admin_disabled(db)
+        if not disabled and (
+            db.query(StreakPick.id)
+            .filter(StreakPick.game_date == today, StreakPick.run_at == run_at)
+            .first()
+        ):
+            return {"status": "skipped"}
         if grade:
             try:
                 out["graded"] = _grade(db, today)["graded"]
@@ -368,6 +423,8 @@ def run(now: Optional[datetime] = None, *, grade: bool = True, db=None) -> dict:
                 db.rollback()
                 logger.exception("streak grading failed")
                 out["grade_error"] = f"{type(e).__name__}: {e}"
+        if disabled:
+            return {"status": "disabled", "graded": out["graded"], "reason": "admin"}
         _build(db, now_utc, today, load_config(), out)
         out["runtime_s"] = round(time.monotonic() - t0, 2)
         return out
@@ -388,19 +445,12 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
     now_naive = now_utc.replace(tzinfo=None)
     season = season_start_year(today)
     hist_start = regular_season_start(season - (cfg.history_seasons - 1))
-    positions = _import("_positions")
-    if positions is None:
-        logger.warning("streak finder: _positions missing, matchups unavailable")
-
-    ctx = _import("_game_context")
-    if ctx is None:
-        logger.warning("streak finder: _game_context missing, skipping fill")
-    else:
-        try:
-            ctx.fill_game_context(db, since=hist_start)
-        except Exception:
-            db.rollback()
-            logger.exception("streak finder: fill_game_context failed; continuing")
+    positions = _positions
+    try:
+        _game_context.fill_game_context(db, since=hist_start)
+    except Exception:
+        db.rollback()
+        logger.exception("streak finder: fill_game_context failed; continuing")
 
     cands = _candidates(db, today, now_naive, cfg)
     out["candidates"] = len(cands)
@@ -444,11 +494,11 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
             live.append(c)
     out["dropped_inactive"] = len(dropped)
 
-    # ---- history: one query, then memory
+    # ---- history: one query for the candidates, one for this season's starters, then memory
     ids = sorted({pid_of[c.key] for c in live} | set(actives))
     hist: dict[int, list[sc.Game]] = defaultdict(list)
-    starters_idx: dict[tuple, list] = defaultdict(list)
-    team_dates: dict[int, set] = defaultdict(set)
+    team_dates: dict[int, set] = defaultdict(set)  # current season only (stale guard)
+    season_start = regular_season_start(season)
     for row in (
         db.query(*_columns())
         .filter(R.player_id.in_(ids), R.game_date >= hist_start, R.game_date < today)
@@ -456,13 +506,30 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
     ):
         g = _game(row)
         hist[row[1]].append(g)
-        if g.team_id is not None:
+        if g.team_id is not None and g.game_date >= season_start:
             team_dates[g.team_id].add(g.game_date)
-        if g.started and g.team_id is not None:
-            starters_idx[(g.game_date, g.team_id)].append((row[1], g))
+    # Opposing fives come from every starter row of the season, not only today's players, so
+    # position_all counts every past opponent whose five is known.
+    starters_idx: dict[tuple, list] = defaultdict(list)
+    for pid, d, tid, pos, mins, ast, reb in db.query(
+        R.player_id,
+        R.game_date,
+        R.team_id,
+        R.position,
+        R.minutes,
+        R.assists,
+        R.rebounds,
+    ).filter(
+        R.started.is_(True),
+        R.team_id.isnot(None),
+        R.game_date >= season_start,
+        R.game_date < today,
+    ):
+        starters_idx[(d, tid)].append((pid, pos, mins, ast, reb))
 
     pos_text = {pid: a.position for pid, a in actives.items()}
-    for r in db.query(TeamRoster).filter(TeamRoster.player_id.in_(ids)):
+    roster_ids = set(ids) | {x[0] for st in starters_idx.values() for x in st}
+    for r in db.query(TeamRoster).filter(TeamRoster.player_id.in_(roster_ids)):
         if not pos_text.get(r.player_id) and r.position:
             pos_text[r.player_id] = r.position
     expected = {e.player_id: e for e in db.query(PlayerExpectedMinutes)}
@@ -505,7 +572,7 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
 
             five = [a.player_id for a in sorted(avail, key=rank)[:5]]
             slots = {}
-            if positions is not None and five:
+            if five:
                 slots = positions.assign_lineup_slots(
                     [
                         {"player_id": p, "position": pos_text.get(p), **totals(p)}
@@ -527,16 +594,16 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
                     [
                         {
                             "player_id": pid,
-                            "position": g.position or pos_text.get(pid),
-                            "minutes": g.minutes,
-                            "assists": g.stats.get("assists"),
-                            "rebounds": g.stats.get("rebounds"),
+                            "position": pos or pos_text.get(pid),
+                            "minutes": mins,
+                            "assists": ast,
+                            "rebounds": reb,
                         }
-                        for pid, g in st
+                        for pid, pos, mins, ast, reb in st
                     ],
                     overrides,
                 )
-                if positions is not None and len(st) == 5
+                if len(st) == 5
                 else None
             )
         return opp_cache[key]
@@ -570,7 +637,7 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
         own_five, own_slots = team_five(a.team_id)
         pos = pos_text.get(pid)
         own_slot = own_slots.get(pid) if pid in own_five else None
-        if own_slot is None and positions is not None:
+        if own_slot is None:
             ps = positions.position_slots(pos)
             own_slot = ps[0] if ps else None
 
@@ -585,7 +652,7 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
                 season=season,
                 history_seasons=cfg.history_seasons,
                 own_slot=own_slot,
-                position_slots=positions.position_slots if positions else None,
+                position_slots=positions.position_slots,
             )
             note = f"vs {_short_name(actives[matchup_pid].player_name)}"
 
@@ -653,6 +720,12 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
             ],
             "o" if side == "over" else "u",
         )
+        tier, reason, flt = res["tier"], res["near_miss_reason"], res["filters"]
+        if not price and tier in SHOWN:
+            # A5: nothing to bet or rank on edge at the book of record -> scored, never published
+            tier, reason = "none", None
+        if tier == "none":
+            flt = _slim(flt)
         i = inj.get(pid)
         extra = []
         if i is not None and i.status in ("questionable", "doubtful"):
@@ -679,9 +752,10 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
                 best_price=best.price if best else None,
                 best_book=best.book if best else None,
                 current_line=c.line,
-                tier=res["tier"],
-                near_miss_reason=res["near_miss_reason"],
-                filters=res["filters"],
+                current_price=price,
+                tier=tier,
+                near_miss_reason=reason,
+                filters=flt,
                 warnings=extra + res["warnings"],
                 matchup_player_id=matchup_pid,
                 matchup_source="projected" if matchup_pid is not None else None,
@@ -702,11 +776,12 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
             sorted(stale.values()),
         )
     out["scored"] = len(rows)
-    out["qualified"] = sum(r["tier"] == "qualified" for r in rows)
-    out["near_miss"] = sum(r["tier"] == "near_miss" for r in rows)
 
-    # ---- withdrawals
+    # ---- published line is sticky: a prop first shown today keeps its side/line/price/tier all day.
+    # Each run re-scores at the current line; it stays live (a copy of the published row) while
+    # that still shows on the same side, else a withdrawn copy is carried with the reason.
     now_rows = {(r["player_id"], r["market"]): r for r in rows}
+    cand_by = {(pid_of[c.key], c.market): c for c in cands}
     earlier = {}
     for p in (
         db.query(StreakPick)
@@ -717,7 +792,10 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
         )
         .order_by(StreakPick.run_at, StreakPick.id)
     ):
-        earlier[(p.player_id, p.market)] = p
+        if p.withdrawn_reason is None:
+            earlier.setdefault(
+                (p.player_id, p.market), p
+            )  # the first live row = as published
     cols = [c.name for c in StreakPick.__table__.columns if c.name != "id"]
     reset = (
         "closing_line",
@@ -728,35 +806,78 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
         "result",
         "graded_at",
     )
-    carried = []
+    carried, sticky, replaced = [], [], set()
     for key, p in earlier.items():
-        cur = now_rows.get(key)
-        if cur is not None and cur["tier"] in SHOWN:
-            continue  # still shown (a moved line is simply re-published)
         if p.commence_time is not None and p.commence_time <= now_naive:
             continue  # game started
+        cur = now_rows.get(key)
+        c = cand_by.get(key)
         line_now = lines_now.get(key)
-        if inactive(p.player_id):
-            reason = "ruled_out"
-        elif line_now is None:
-            reason = "no_line"
-        elif p.line is None or abs(line_now - p.line) > 1e-9:
-            reason = "line_moved"
+        gone = inactive(p.player_id)
+        shown = cur is not None and cur["tier"] in SHOWN
+        flipped = shown and cur["side"] != p.side
+        row = {c_: getattr(p, c_) for c_ in cols}
+        row.update({c_: None for c_ in reset})
+        row.update(
+            run_at=run_at,
+            current_line=line_now,
+            current_price=(
+                None if c is None or gone else _current_price(c, p.book, p.side)
+            ),
+        )
+        if cur is not None:
+            row["warnings"] = cur[
+                "warnings"
+            ]  # warnings track today's injury report, nothing else
+        if shown and not flipped:
+            row["withdrawn_reason"] = None
+            sticky.append(row)
+            if cur["line"] == p.line:
+                replaced.add(key)  # identical to the published row: no second copy
         else:
-            reason = "no_longer_qualifies"
-        row = {c: getattr(p, c) for c in cols}
-        row.update({c: None for c in reset})
-        row.update(run_at=run_at, withdrawn_reason=reason, current_line=line_now)
-        carried.append((key, row))
-    for key, row in carried:
-        now_rows[key] = row
+            if gone:
+                reason = "ruled_out"
+            elif line_now is None:
+                reason = "no_line"
+            elif p.player_id in stale:
+                reason = "stale_history"
+            elif flipped:
+                reason = "no_longer_qualifies"  # the published side is gone
+            elif p.line is None or abs(line_now - p.line) > 1e-9:
+                reason = "line_moved"
+            else:
+                reason = "no_longer_qualifies"
+            row["withdrawn_reason"] = reason
+            carried.append(row)
+        if cur is not None and key not in replaced and cur["tier"] in SHOWN:
+            # the run's own re-score stays for backtesting, but only the published row is shown
+            cur.update(
+                tier="none", near_miss_reason=None, filters=_slim(cur["filters"])
+            )
     out["withdrawn"] = len(carried)
 
+    # Carried/sticky rows go in with this run's own scored rows (tier none when a published row
+    # exists, so the API and record only ever see the published one); the key includes tier.
+    final = carried + sticky + [r for k, r in now_rows.items() if k not in replaced]
+    out["qualified"] = sum(
+        r["tier"] == "qualified" and r["withdrawn_reason"] is None for r in final
+    )
+    out["near_miss"] = sum(
+        r["tier"] == "near_miss" and r["withdrawn_reason"] is None for r in final
+    )
+    db.bulk_insert_mappings(StreakPick, final)
+    # Only the newest run of a date keeps its unshown 'none' rows (earlier ones are dead weight).
     db.query(StreakPick).filter(
-        StreakPick.game_date == today, StreakPick.run_at == run_at
+        StreakPick.game_date == today,
+        StreakPick.run_at < run_at,
+        StreakPick.tier == "none",
     ).delete(synchronize_session=False)
-    db.bulk_insert_mappings(StreakPick, list(now_rows.values()))
     db.commit()
+
+
+def _slim(filters: list[dict]) -> list[dict]:
+    """Filter summaries without the per-game ids (what an unshown ``none`` row stores)."""
+    return [{k: v for k, v in f.items() if k != "game_ids"} for f in filters]
 
 
 def _out(inj: dict, pid: int) -> bool:
@@ -767,35 +888,77 @@ def _out(inj: dict, pid: int) -> bool:
 # ----------------------------------------------------------------------------- grading
 
 
+_GRADE_COLS = (
+    "id", "game_date", "player_id", "player_name", "team_id", "api_game_id", "opponent_team_id",
+    "market",
+    "side", "line", "price", "book", "result", "actual_value", "graded_at", "closing_line",
+    "closing_price", "line_clv", "prob_clv",
+)  # fmt: skip
+
+
+def _pick_row(p, rows: list):
+    """The player-date box row for the pick's game: api_game_id when both sides know it, else the
+    row with the most minutes (a 0-minute stub beside the real row must not void the pick).
+    """
+    if p.api_game_id is not None:
+        same = [r for r in rows if r[_GAME_COLS.index("api_game_id")] == p.api_game_id]
+        rows = same or rows
+    return max(rows, key=lambda r: r[_GAME_COLS.index("minutes")] or 0, default=None)
+
+
 def _grade(db, today: date) -> dict:
+    """Grade ungraded picks in the window, and re-check voids inside it (a late box row wins).
+
+    A pick is void only when its own game has box rows (a row for either team) and the player has
+    none, or he has a row with no minutes (the book voids a DNP). With no rows for the game yet it
+    stays pending; on the last day of the window it is voided if the day has any box rows.
+    """
     dates = grading_dates("nba", today=today)
     picks = (
-        db.query(StreakPick)
-        .filter(StreakPick.result.is_(None), StreakPick.game_date.in_(dates))
+        db.query(
+            StreakPick
+        )  # load_only: never the filters/warnings JSON of unshown rows
+        .options(load_only(*(getattr(StreakPick, c) for c in _GRADE_COLS)))
+        .filter(
+            or_(StreakPick.result.is_(None), StreakPick.result == "void"),
+            StreakPick.game_date.in_(dates),
+        )
         .all()
     )
     res = {"graded": 0, "void": 0, "pending": 0}
     if not picks:
         return res
     box: dict[tuple, list] = defaultdict(list)
+    teams_on: dict[date, set] = defaultdict(
+        set
+    )  # teams that appear in a day's box rows
     for row in db.query(*_columns()).filter(R.game_date.in_(dates)).order_by(R.id):
         box[(row[1], row[2])].append(row)
-    days_with_box = {d for (_, d) in box}
+        teams_on[row[2]].update(t for t in (row[5], row[4]) if t is not None)
     closes: dict[tuple, dict] = {}
     now = datetime.now(timezone.utc)
     for p in picks:
         mine = box.get((p.player_id, p.game_date), [])
-        row = next((r for r in mine if p.api_game_id and r[3] == p.api_game_id), None)
-        row = row or (mine[0] if mine else None)
+        row = _pick_row(p, mine)
         if row is not None and not row[_GAME_COLS.index("minutes")]:
             row = None  # a 0-minute row is a did-not-play: the book voids the prop
+            dnp = True
+        else:
+            dnp = False
         if row is None:
-            if p.game_date in days_with_box:
+            if p.result == "void":
+                continue  # already void; nothing new arrived
+            game_teams = {p.team_id, p.opponent_team_id} - {None}
+            game_has_box = bool(game_teams & teams_on.get(p.game_date, set()))
+            last_day = p.game_date == dates[0]
+            if dnp or game_has_box or (last_day and p.game_date in teams_on):
                 p.result, p.graded_at = "void", now
                 res["void"] += 1
                 res["graded"] += 1
             else:
-                res["pending"] += 1  # the box ETL may have failed: do not void the day
+                res[
+                    "pending"
+                ] += 1  # the box ETL may be late: wait for the window to close
             continue
         value = sc.stat_value(_game(row), p.market)
         if value is None or p.line is None:
@@ -815,7 +978,7 @@ def _grade(db, today: date) -> dict:
 def _closing(db, p: StreakPick, closes: dict) -> None:
     if not p.player_name:
         return
-    om = PROP_MARKETS[p.market]
+    om = odds_market(p.market)
     if (p.game_date, om) not in closes:
         by_key = defaultdict(list)
         for (_d, _m, key, _e), rows in snaps.closing_index(

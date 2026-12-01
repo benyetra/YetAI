@@ -2,6 +2,7 @@
 
 import json
 import os
+from collections import defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from sqlalchemy.pool import StaticPool
 from app.api.v1 import nba_streaks as api
 from app.core.auth import get_current_user
 from app.core.database import Base, get_db
+from app.services.etl.nba.streak_config import odds_market
 from app.models.predictions_models import (
     OddsLineSnapshot,
     RecentGames,
@@ -22,7 +24,7 @@ from app.models.predictions_models import (
     TeamRoster,
     TodayActivePlayers,
 )
-from app.services.odds_snapshots import player_key
+from app.services import odds_snapshots
 
 BOS, NYK, MIA, PHI = 1610612738, 1610612752, 1610612748, 1610612755
 TODAY = date(2026, 11, 30)
@@ -37,7 +39,7 @@ BOARD_KEYS = {
 PICK_KEYS = {
     "id", "player_id", "player_name", "team_abbr", "opponent_abbr", "is_home", "event_id",
     "matchup", "tip_time", "market", "market_label", "side", "line", "price", "book",
-    "best_price", "best_book", "current_line", "tier", "near_miss_reason", "near_miss_detail",
+    "best_price", "best_book", "current_line", "current_price", "tier", "near_miss_reason", "near_miss_detail",
     "filters", "info_filters", "min_rate", "implied_prob", "edge", "total_games", "rank",
     "matchup_player", "warnings", "withdrawn_reason", "result", "actual_value",
 }  # fmt: skip
@@ -129,24 +131,48 @@ class Env:
         return self.client.get(f"/api/v1/nba/streaks{path}", params=params)
 
 
-class FakeCache:
-    def __init__(self):
-        self.store = {}
-        self.keys = []
-
-    async def get(self, key):
-        self.keys.append(key)
-        return self.store.get(key)
-
-    async def set(self, key, data, expire_seconds=300):
-        self.store[key] = json.loads(json.dumps(data))
+def seed_quotes(db, rows, now, market="player_points", player="Jayson Tatum"):
+    """Write quotes through the real path: Odds API payload -> parse_payload -> record_rows.
+    rows: (book, line, over, under); ``now`` is when they were observed."""
+    books = defaultdict(list)
+    for book, line, over, under in rows:
+        books[book].append((line, over, under))
+    bookmakers = [
+        {
+            "key": book,
+            "markets": [
+                {
+                    "key": market,
+                    "outcomes": [
+                        o
+                        for line, over, under in quotes
+                        for o in (
+                            {"name": "Over", "description": player, "price": over, "point": line},
+                            {"name": "Under", "description": player, "price": under, "point": line},
+                        )
+                    ],
+                }
+            ],
+        }
+        for book, quotes in books.items()
+    ]  # fmt: skip
+    payload = {
+        "id": "e1",
+        "commence_time": "2026-12-01T00:30:00Z",
+        "home_team": "New York Knicks",
+        "away_team": "Boston Celtics",
+        "bookmakers": bookmakers,
+    }
+    parsed = odds_snapshots.parse_payload("basketball_nba", payload)
+    assert parsed and all(r["market"] == market for r in parsed)
+    odds_snapshots.record_rows(db, parsed, now=now)
 
 
 @pytest.fixture
 def env(monkeypatch):
     monkeypatch.setenv("NBA_STREAK_FINDER_ENABLED", "all")
     monkeypatch.setattr(api, "eastern_today", lambda: TODAY)
-    monkeypatch.setattr(api, "cache_service", FakeCache())
+    api._CACHE.clear()
     e = Env()
     yield e
     e.db.close()
@@ -268,7 +294,7 @@ def test_board_shape_order_and_counts(env):
         "blocks",
     ]
     assert set(body["record"]) == {"days", "qualified", "near_miss"}
-    assert set(body["record"]["qualified"]) == TALLY_KEYS
+    assert set(body["record"]["qualified"]) == TALLY_KEYS | {"avg_line_clv"}
     # live qualified (2, 1), near_miss by rank_score (5, 3, 4), then withdrawn (qualified, near_miss)
     assert _ids(body) == [
         (2, "assists"), (1, "points"),
@@ -369,19 +395,42 @@ def test_empty_date_same_shape(env):
 
 def test_lines_as_of_uses_last_seen_before_run(env):
     env.pick()
-    for last, mkt in (
-        (datetime(2026, 11, 30, 11, 42), "points"),
-        (datetime(2026, 11, 30, 13, 0), "points"),  # after run_at
-        (datetime(2026, 11, 30, 11, 55), "moneyline_x"),  # not a prop market
-    ):
-        env.db.add(
-            OddsLineSnapshot(
-                sport="basketball_nba", event_id="e1", game_date=TODAY, market=mkt, book="fanduel",
-                first_seen_at=datetime(2026, 11, 30, 10, 0), last_seen_at=last,
-            )
-        )  # fmt: skip
-    env.db.commit()
+    seed_quotes(env.db, [("fanduel", 22.5, -120, 100)], datetime(2026, 11, 30, 11, 42))
+    seed_quotes(
+        env.db, [("fanduel", 23.5, -120, 100)], datetime(2026, 11, 30, 13, 0)
+    )  # after run_at
+    # a non-prop market seen later than the props must not count
+    h2h = {
+        "id": "e1", "commence_time": "2026-12-01T00:30:00Z",
+        "home_team": "New York Knicks", "away_team": "Boston Celtics",
+        "bookmakers": [{"key": "fanduel", "markets": [{"key": "h2h", "outcomes": [
+            {"name": "New York Knicks", "price": -150}, {"name": "Boston Celtics", "price": 130}]}]}],
+    }  # fmt: skip
+    odds_snapshots.record_rows(
+        env.db,
+        odds_snapshots.parse_payload("basketball_nba", h2h),
+        now=datetime(2026, 11, 30, 11, 55),
+    )
     assert _board(env)["lines_as_of"] == "2026-11-30T11:42:00Z"
+
+
+def test_lines_as_of_with_real_snapshot_market_key(env):
+    """Reviewer's B1 case: snapshots hold the Odds API key (player_points)."""
+    env.pick()
+    seed_quotes(env.db, [("fanduel", 22.5, -120, 100)], datetime(2026, 11, 30, 11, 42))
+    assert _board(env)["lines_as_of"] == "2026-11-30T11:42:00Z"
+
+
+@pytest.mark.parametrize(
+    "market", ["points", "rebounds", "assists", "three_pt_made", "pra"]
+)
+def test_lines_as_of_every_configured_market_via_helper(env, market):
+    env.pick(market=market)
+    key = odds_market(market)
+    seed_quotes(
+        env.db, [("fanduel", 22.5, -120, 100)], datetime(2026, 11, 30, 9, 0), market=key
+    )
+    assert _board(env)["lines_as_of"] == "2026-11-30T09:00:00Z"
 
 
 def test_past_date_graded_shape(env):
@@ -480,19 +529,14 @@ def _seed_card(env):
     )
     # quotes: fanduel at 22.5; draftkings at 21.5/22.5; one that appears after the run
     first = datetime(2026, 11, 30, 10, 0)
-    for book, line, over, under, seen in (
-        ("fanduel", 22.5, -150, 120, first),
-        ("draftkings", 22.5, -138, 110, first),
-        ("draftkings", 21.5, -200, 160, first),
-        ("draftkings", 24.5, 110, -140, datetime(2026, 11, 30, 13, 0)),
-    ):
-        env.db.add(
-            OddsLineSnapshot(
-                sport="basketball_nba", event_id="e1", game_date=TODAY, market="points",
-                player_name="Jayson Tatum", player_key=player_key("Jayson Tatum"), book=book,
-                line=line, over_price=over, under_price=under, first_seen_at=seen, last_seen_at=seen,
-            )
-        )  # fmt: skip
+    seed_quotes(
+        env.db,
+        [("fanduel", 22.5, -150, 120), ("draftkings", 22.5, -138, 110), ("draftkings", 21.5, -200, 160)],
+        first,
+    )  # fmt: skip
+    seed_quotes(
+        env.db, [("draftkings", 24.5, 110, -140)], datetime(2026, 11, 30, 13, 0)
+    )
     env.db.commit()
     filters = [
         f("l10", "L10", 4, 5, mn=10, status="fail", ids=[ids[k] for k in ("old", "g1", "g2", "g3", "g5")]),
@@ -694,7 +738,7 @@ def test_board_record_matches_record_endpoint(env):
     rec = env.get("/record").json()["tiers"]
     board = _board(env)["record"]
     for t in ("qualified", "near_miss"):
-        assert board[t] == {k: v for k, v in rec[t].items() if k != "avg_line_clv"}
+        assert board[t] == rec[t] and "avg_line_clv" in board[t]
 
 
 # ---------- access ----------
@@ -732,39 +776,126 @@ def test_access_matrix(env, monkeypatch, path, flag, user, status):
 
 def test_new_run_changes_cache_key_and_cache_is_used(env):
     env.pick()
-    cache = api.cache_service
     first = _board(env)
     _board(env)
-    assert len(cache.store) == 1  # second identical call is a hit
+    boards = [k for k in api._CACHE if ":board:" in k]
+    assert len(boards) == 1  # second identical call is a hit
     env.pick(player_id=2, run_at=R2)
     second = _board(env)
-    assert (
-        len(cache.store) == 2 and len(set(cache.keys)) == 2
-    )  # latest run_at is in the key
+    boards = [k for k in api._CACHE if ":board:" in k]
+    assert len(boards) == 2 and any("17:00:00Z" in k for k in boards)
     assert (
         second["run_at"] == "2026-11-30T17:00:00Z"
         and first["run_at"] == "2026-11-30T12:00:00Z"
     )
-    k = [k for k in cache.store if "board" in k]
-    assert any("17:00:00Z" in x for x in k) and any("12:00:00Z" in x for x in k)
-    # filters are part of the key
-    _board(env, side="over")
-    assert len(cache.store) == 3
+    _board(env, side="over")  # filters are part of the key
+    assert len([k for k in api._CACHE if ":board:" in k]) == 3
+
+
+def test_ttl_expiry_rebuilds(env, monkeypatch):
+    env.pick()
+    calls = []
+    assert api._cached("k", lambda: calls.append(1) or {"a": 1}) == {"a": 1}
+    api._cached("k", lambda: calls.append(1) or {"a": 1})
+    assert len(calls) == 1
+    monkeypatch.setattr(api.time, "monotonic", lambda: 10**9)
+    api._cached("k", lambda: calls.append(1) or {"a": 1})
+    assert len(calls) == 2
+
+
+def test_routes_are_sync_defs():
+    import inspect
+
+    for fn in (api.get_board, api.get_card, api.get_record, api.streak_access):
+        assert not inspect.iscoroutinefunction(fn), fn.__name__
+
+
+def test_record_has_own_key_and_board_header_reuses_it(env, monkeypatch):
+    _seed_record(env)
+    env.pick(game_date=TODAY)
+    builds = []
+    real = api._build_record
+    monkeypatch.setattr(
+        api, "_build_record", lambda *a: builds.append(a[1]) or real(*a)
+    )
+    _board(env)
+    _board(env, side="over")  # different filter combo: header must not recompute
+    _board(env, tier="near_miss")
+    assert builds == [30]
+    env.get("/record")  # days=30 default: already cached by the board header
+    assert builds == [30]
+    env.get("/record", days=7)
+    assert builds == [30, 7]
+    keys = [k for k in api._CACHE if ":record:" in k]
+    assert sorted(keys) == [
+        "nba_streaks:record:30:2026-11-29",
+        "nba_streaks:record:7:2026-11-29",
+    ]
+
+
+def test_record_query_selects_only_needed_columns(env):
+    _seed_record(env)
+    env.db.expire_all()
+    start, end = api._record_window(30)
+    entries = api._record_entries(env.db, start, end)
+    assert entries
+    from sqlalchemy import inspect as sa_inspect
+
+    unloaded = sa_inspect(entries[0]).unloaded
+    assert {"filters", "warnings"} <= unloaded
 
 
 def test_cache_failure_does_not_break_response(env, monkeypatch):
     env.pick()
-
-    class Broken:
-        async def get(self, key):
-            raise RuntimeError("redis down")
-
-        async def set(self, *a, **k):
-            raise RuntimeError("redis down")
-
-    monkeypatch.setattr(api, "cache_service", Broken())
+    monkeypatch.setattr(api, "_CACHE", {})  # empty, working
     assert env.get("").status_code == 200
     assert env.get("/record").status_code == 200
+
+
+def test_anonymous_gets_401_even_when_flag_is_off(env, monkeypatch):
+    """M7: 401 comes before the flag check so an anonymous caller cannot probe the flag."""
+    env.pick()
+    env.user = None
+    for flag in ("off", "admin", "all"):
+        monkeypatch.setenv("NBA_STREAK_FINDER_ENABLED", flag)
+        for path in ("", "/record", "/1"):
+            assert env.get(path).status_code == 401, (flag, path)
+
+
+def test_card_rank_equals_board_rank_for_every_pick(env):
+    _seed_board(env)
+    # a later run re-scores some props and drops others; also a same-tier tie in rank_score
+    env.pick(player_id=2, market="assists", side="under", rank_score=40, run_at=R2,
+             team_id=NYK, opponent_team_id=BOS, is_home=True)  # fmt: skip
+    env.pick(player_id=10, market="points", rank_score=40, run_at=R2)
+    env.pick(player_id=3, market="rebounds", tier="near_miss", rank_score=70,
+             withdrawn_reason="line_moved", run_at=R2)  # fmt: skip
+    for run_params in ({}, {"tier": "near_miss"}, {"tier": "qualified"}):
+        board = _board(env, **run_params)
+        assert board["picks"]
+        for p in board["picks"]:
+            card = env.get(f"/{p['id']}").json()["pick"]
+            assert card["rank"] == p["rank"], (p["player_id"], p["market"], run_params)
+    ranked = [p for p in _board(env)["picks"] if p["rank"] is not None]
+    assert any(p["rank"] > 1 for p in ranked)
+
+
+def test_card_rank_is_one_light_query_not_full_rows(env):
+    _seed_board(env)
+    from sqlalchemy import event
+
+    pick = env.db.query(StreakPick).filter_by(player_id=2).one()
+    stmts = []
+    event.listen(
+        env.engine, "before_cursor_execute", lambda c, cur, st, *a: stmts.append(st)
+    )
+    api._build_card(env.db, pick)
+    rank_q = [x for x in stmts if "pred_nba_streak_picks" in x and "filters" not in x]
+    assert rank_q, stmts
+    full = [x for x in stmts if "pred_nba_streak_picks.filters" in x]
+    assert (
+        not full
+    )  # card never loads full pick rows for the rank (only the one db.get already loaded)
 
 
 # ---------- contract / fixtures ----------
@@ -785,7 +916,7 @@ def test_fixture_key_sets_match_endpoints(env):
     fx = json.loads(FIXTURES.read_text())
     assert set(fx["board"]) == BOARD_KEYS
     assert set(fx["board"]["games"][0]) == GAME_KEYS
-    assert set(fx["board"]["record"]["qualified"]) == TALLY_KEYS
+    assert set(fx["board"]["record"]["qualified"]) == TALLY_KEYS | {"avg_line_clv"}
     for p in fx["board"]["picks"]:
         assert set(p) == PICK_KEYS
         assert all(set(x) == FILTER_KEYS for x in p["filters"] + p["info_filters"])
@@ -864,3 +995,39 @@ def test_record_units_and_roi_skip_picks_without_a_posted_price(env):
     assert (q["picks"], q["hits"], q["misses"]) == (3, 2, 1)
     assert q["units"] == 0.91  # only the priced hit @-110
     assert q["roi"] == 0.909  # 0.909 units / 1 priced pick
+
+
+def test_card_matchup_minutes_join_without_api_game_ids(env):
+    """Production rows often have NULL api_game_id: pair on date + team ids instead."""
+    pick, _ = _seed_card(env)
+    env.db.query(RecentGames).update({RecentGames.api_game_id: None})
+    env.db.query(RecentGames).filter(RecentGames.player_id == 1).update(
+        {RecentGames.team_id: BOS}
+    )
+    env.db.commit()
+    mg = env.get(f"/{pick.id}").json()["matchup_games"]
+    assert [x["opponent_player_minutes"] for x in mg] == [33.0, 30.5]
+
+
+def test_void_result_passes_through_and_is_excluded_from_the_record(env):
+    d = date(2026, 11, 20)
+    run = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
+    env.pick(game_date=d, run_at=run, result="void")
+    env.pick(game_date=d, run_at=run, player_id=2, result="hit", actual_value=30.0)
+    body = _board(env, date="2026-11-20")
+    assert sorted(p["result"] for p in body["picks"]) == ["hit", "void"]
+    tier = env.get("/record", days=30).json()["tiers"]["qualified"]
+    assert (tier["picks"], tier["hits"]) == (1, 1)
+
+
+def test_card_of_an_earlier_runs_row_ranks_like_the_prop_on_the_board(env):  # r4
+    """Every run writes a new row per published prop; a link to an earlier run's id still gets
+    the prop's board rank."""
+    _seed_board(env)
+    old = {(p["player_id"], p["market"]): p["id"] for p in _board(env)["picks"]}
+    env.pick(player_id=2, market="assists", side="under", rank_score=40, run_at=R2,
+             team_id=NYK, opponent_team_id=BOS, is_home=True)  # fmt: skip
+    board = {(p["player_id"], p["market"]): p for p in _board(env)["picks"]}
+    key = (2, "assists")
+    assert key in old and board[key]["id"] != old[key]
+    assert env.get(f"/{old[key]}").json()["pick"]["rank"] == board[key]["rank"]

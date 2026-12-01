@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS pred_nba_streak_picks (
     best_price INTEGER,
     best_book TEXT,
     current_line NUMERIC,
+    current_price INTEGER,
     tier TEXT NOT NULL,
     near_miss_reason TEXT,
     filters JSONB,
@@ -58,7 +59,7 @@ CREATE TABLE IF NOT EXISTS pred_nba_streak_picks (
     result TEXT,
     graded_at TIMESTAMPTZ,
     config_version TEXT,
-    CONSTRAINT uq_nba_streak_pick_run UNIQUE (game_date, player_id, market, run_at)
+    CONSTRAINT uq_nba_streak_pick_run UNIQUE (game_date, player_id, market, run_at, side, tier)
 )
 """
 
@@ -96,6 +97,7 @@ def upgrade() -> None:
         sa.Column("best_price", sa.Integer()),
         sa.Column("best_book", sa.Text()),
         sa.Column("current_line", num),
+        sa.Column("current_price", sa.Integer()),
         sa.Column("tier", sa.Text(), nullable=False),
         sa.Column("near_miss_reason", sa.Text()),
         sa.Column("filters", json_t),
@@ -117,7 +119,13 @@ def upgrade() -> None:
         sa.Column("graded_at", sa.DateTime(timezone=True)),
         sa.Column("config_version", sa.Text()),
         sa.UniqueConstraint(
-            "game_date", "player_id", "market", "run_at", name="uq_nba_streak_pick_run"
+            "game_date",
+            "player_id",
+            "market",
+            "run_at",
+            "side",
+            "tier",
+            name="uq_nba_streak_pick_run",
         ),
     )
     for name, cols in INDEXES:

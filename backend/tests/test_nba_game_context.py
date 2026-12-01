@@ -308,12 +308,64 @@ def test_started_splits_a_side_holding_a_shifted_second_game(db):
     assert [r.started for r in b] == [True] * 5 + [False]
 
 
-def test_derived_team_is_recomputed_but_payload_team_is_kept(db):
+def test_stored_values_stay_unless_recompute(db):
     home, away = game(db, D0, A, B)  # single game that date: sides pair
-    home[0].team_id = D  # a wrong team stored by an earlier derivation (no api_game_id)
-    db.commit()
     fill_game_context(db)
-    assert refresh(db, home[0])[0].team_id == A
+    home[0].team_id = D  # a wrong team stored by an earlier derivation (no api_game_id)
+    home[0].started = False  # and a stale started (he is the top minutes player)
+    db.commit()
+    res = fill_game_context(db)
+    r = refresh(db, home[0])[0]
+    assert (r.team_id, r.started) == (D, False) and res["team_id"] == 0
+    res = fill_game_context(db, recompute=True)
+    r = refresh(db, home[0])[0]
+    assert (r.team_id, r.started) == (A, True) and res["recompute"]
+    assert fill_game_context(db, recompute=True)["started"] == 0
+
+
+def test_payload_team_kept_even_on_recompute(db):
+    home, _ = game(db, D0, A, B, team_id=D)
+    fill_game_context(db, recompute=True)
+    assert {r.team_id for r in refresh(db, *home)} == {D}
+
+
+def _snapshot(db):
+    db.expire_all()
+    return [
+        (r.id, r.team_id, r.started, r.days_rest)
+        for r in db.query(RecentGames).order_by(RecentGames.id)
+    ]
+
+
+def test_alternating_windows_do_not_flip_rows(db):
+    # Last season's rows only exist in the wide window; rows without an api_game_id carry
+    # a stored team that the narrow window could not re-derive (the S8 oscillation).
+    old = date(2026, 4, 1)
+    game(db, old, A, B, first=1)
+    home, away = game(db, D0, A, B, first=1)
+    game(db, D0 + timedelta(days=9), A, C, first=1)
+    for r in home + away:
+        r.team_id = None
+    db.commit()
+    wide, narrow = date(2026, 4, 1), D0 + timedelta(days=5)
+    fill_game_context(db, since=wide)
+    first = _snapshot(db)
+    for since in (narrow, wide, narrow, wide):
+        res = fill_game_context(db, since=since)
+        assert (res["team_id"], res["started"], res["days_rest"]) == (0, 0, 0)
+        assert _snapshot(db) == first
+
+
+def test_dates_scope_loads_and_writes_only_touched_range(db):
+    old, _ = game(db, D0 - timedelta(days=30), A, B, first=1)
+    day1, _ = game(db, D0, A, B, first=1)
+    later, _ = game(db, D0 + timedelta(days=20), A, B, first=500)
+    res = fill_game_context(db, dates=[D0])
+    assert res["rows"] == 12 + 12  # touched date plus each player's previous row
+    assert all(r.team_id is None for r in refresh(db, *old, *later))
+    assert all(r.team_id == A for r in refresh(db, *day1))
+    assert refresh(db, *day1)[0].days_rest == 30  # previous row fetched, bounded
+    assert fill_game_context(db, dates=[])["rows"] == 0
 
 
 def test_unmapped_opponent_zero_is_not_a_team(db):

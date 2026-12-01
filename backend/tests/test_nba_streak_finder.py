@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from app.models.database_models import PipelineSchedule
 from app.models.predictions_models import (
     OddsLineSnapshot,
     PlayerExpectedMinutes,
@@ -25,6 +26,7 @@ from app.models.predictions_models import (
 from app.services import odds_snapshots as snaps
 from app.services.etl.nba import streak_finder as sf
 from app.services.etl.nba import streak_scoring as sc
+from app.services.etl.nba._fanduel_lines import PROP_MARKETS
 from app.services.etl.nba.streak_config import load_config
 
 NOW = datetime(2026, 11, 30, 17, 0, tzinfo=timezone.utc)  # 12:00 ET, game date 11-30
@@ -32,6 +34,7 @@ TODAY = date(2026, 11, 30)
 TIP = datetime(2026, 12, 1, 0, 30)  # naive UTC
 SEEN = datetime(2026, 11, 30, 15, 0)
 TABLES = (
+    PipelineSchedule,
     StreakPick,
     OddsLineSnapshot,
     RecentGames,
@@ -182,26 +185,23 @@ class World:
         tip=TIP,
         event="e1",
     ):
-        self.db.add(
-            OddsLineSnapshot(
-                sport="basketball_nba",
-                event_id=event,
-                commence_time=tip,
-                game_date=TODAY,
-                home_team="T10",
-                away_team="T20",
-                market=market,
-                player_name=name,
-                player_key=snaps.player_key(name),
-                book=book,
-                line=line,
-                over_price=over,
-                under_price=under,
-                first_seen_at=seen,
-                last_seen_at=seen,
-            )
+        """One quote, written the way production writes it: Odds API payload -> record_rows."""
+        outcomes = [
+            {"name": "Over", "description": name, "price": over, "point": line},
+            {"name": "Under", "description": name, "price": under, "point": line},
+        ]
+        payload = {
+            "id": event,
+            "commence_time": tip.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "home_team": "T10",
+            "away_team": "T20",
+            "bookmakers": [
+                {"key": book, "markets": [{"key": market, "outcomes": outcomes}]}
+            ],
+        }
+        snaps.record_rows(
+            self.db, snaps.parse_payload("basketball_nba", payload), now=seen
         )
-        self.db.commit()
 
     def injury(self, pid, status, kind=None):
         self.db.add(
@@ -423,7 +423,7 @@ def test_latest_observation_per_book_and_started_games_excluded(w):
     assert w.pick().line == 20.5
     w.line("Dan Delta", tip=datetime(2026, 11, 30, 16, 0))  # already tipped
     w.keys["dan delta"] = 4
-    assert w.run(grade=False)["candidates"] == 1
+    assert w.run(NOW + timedelta(minutes=1), grade=False)["candidates"] == 1
 
 
 # ----------------------------------------------------------------------------- drops
@@ -477,7 +477,7 @@ def test_same_minute_rerun_leaves_one_set(w):
     w.line("Bob Beta")
     w.run(grade=False)
     first = sorted((p.player_id, p.run_at) for p in w.picks())
-    w.run(NOW + timedelta(seconds=40), grade=False)
+    assert w.run(NOW + timedelta(seconds=40), grade=False) == {"status": "skipped"}
     assert sorted((p.player_id, p.run_at) for p in w.picks()) == first
     w.run(NOW + timedelta(minutes=5), grade=False)
     assert len(w.picks()) == 4  # a new minute is a new run
@@ -490,7 +490,18 @@ LATER = NOW + timedelta(minutes=30)
 
 def _withdrawn(w, now=LATER):
     w.run(now, grade=False)
-    return w.pick(1, run_at=now.replace(second=0, microsecond=0))
+    return _carried(w, now)
+
+
+def _carried(w, now):
+    """The withdrawn row of player 1 at that run (the run's own scored row sits beside it)."""
+    at = now.replace(second=0, microsecond=0)
+    (row,) = [
+        p
+        for p in w.picks(at)
+        if p.player_id == 1 and p.market == "points" and p.withdrawn_reason
+    ]
+    return row
 
 
 def test_withdrawn_ruled_out_when_injured_or_missing(w):
@@ -536,30 +547,97 @@ def test_withdrawn_line_moved_when_it_no_longer_qualifies_at_the_new_line(w):
         "Ann Alpha", line=30.0, over=-110, under=-110, seen=SEEN + timedelta(minutes=10)
     )
     p = _withdrawn(w)
-    assert (p.withdrawn_reason, p.line, p.current_line, p.tier) == (
+    assert (p.withdrawn_reason, p.line, p.current_line, p.tier, p.price) == (
         "line_moved",
         20.5,
         30.0,
         "qualified",
+        -120,
     )
+    assert p.current_price == -110
 
 
-def test_line_moved_but_still_qualifies_is_republished_not_withdrawn(w):
+def _shown(w, at):
+    """The one shown row (qualified/near_miss, live or withdrawn) of player 1 at that run."""
+    (row,) = [
+        p
+        for p in w.picks(at.replace(second=0))
+        if p.player_id == 1 and p.market == "points" and p.tier != "none"
+    ]
+    return row
+
+
+def test_line_moved_but_still_qualifies_stays_live_at_the_published_line(w):  # A1
     _basic(w)
     w.run(grade=False)
     w.line(
         "Ann Alpha", line=21.5, over=-130, under=110, seen=SEEN + timedelta(minutes=10)
     )
     r = w.run(LATER, grade=False)
-    p = w.pick(1, run_at=LATER.replace(second=0))
-    assert (p.withdrawn_reason, p.line, p.price, p.current_line, p.tier) == (
+    at = LATER.replace(second=0)
+    p = _shown(w, LATER)
+    assert (p.withdrawn_reason, p.line, p.price, p.tier) == (
         None,
-        21.5,
-        -130,
-        21.5,
+        20.5,
+        -120,
         "qualified",
     )
+    assert (p.current_line, p.current_price) == (21.5, -130)
     assert r["withdrawn"] == 0 and r["qualified"] == 1
+    # the run's own re-score at 21.5 is kept for backtesting as tier none, never shown
+    assert sorted((x.line, x.tier) for x in w.picks(at)) == [
+        (20.5, "qualified"),
+        (21.5, "none"),
+    ]
+
+
+def test_unchanged_line_stays_as_published_and_only_the_quote_updates(w):
+    _basic(w)
+    w.run(grade=False)
+    w.line(
+        "Ann Alpha", line=20.5, over=-140, under=120, seen=SEEN + timedelta(minutes=10)
+    )
+    w.run(LATER, grade=False)
+    rows = w.picks(LATER.replace(second=0))
+    (p,) = rows
+    assert (p.line, p.price, p.current_line, p.current_price, p.tier) == (
+        20.5,
+        -120,
+        20.5,
+        -140,
+        "qualified",
+    )
+
+
+def test_a_withdrawn_prop_that_qualifies_again_is_live_at_the_published_line(w):
+    _basic(w)
+    w.run(grade=False)
+    w.db.query(OddsLineSnapshot).delete()
+    w.db.commit()
+    w.line(
+        "Ann Alpha", line=30.0, over=-110, under=-110, seen=SEEN + timedelta(minutes=10)
+    )
+    w.run(LATER, grade=False)
+    assert _shown(w, LATER).withdrawn_reason == "line_moved"
+    w.line(
+        "Ann Alpha", line=22.5, over=-125, under=105, seen=SEEN + timedelta(minutes=20)
+    )
+    w.run(LATER + timedelta(minutes=10), grade=False)
+    p = _shown(w, LATER + timedelta(minutes=10))
+    assert (p.withdrawn_reason, p.line, p.current_line, p.current_price) == (
+        None,
+        20.5,
+        22.5,
+        -125,
+    )
+
+
+def test_unpriced_pick_is_scored_but_never_published(w):  # A5
+    _basic(w, over=0)  # nothing to bet on the Over at the book of record
+    r = w.run(grade=False)
+    p = w.pick(1)
+    assert (p.tier, p.price, p.near_miss_reason) == ("none", None, None)
+    assert r["scored"] == 1 and r["qualified"] == 0 and r["near_miss"] == 0
 
 
 def test_withdrawn_no_longer_qualifies_at_an_unchanged_line(w):
@@ -576,8 +654,9 @@ def test_withdrawn_no_longer_qualifies_at_an_unchanged_line(w):
     assert (
         w.run(LATER + timedelta(minutes=5), grade=False)["withdrawn"] == 1
     )  # carried again
-    again = w.pick(1, run_at=(LATER + timedelta(minutes=5)).replace(second=0))
-    assert again.withdrawn_reason == "no_longer_qualifies"
+    assert _carried(w, LATER + timedelta(minutes=5)).withdrawn_reason == (
+        "no_longer_qualifies"
+    )
 
 
 def test_withdrawal_is_not_carried_once_the_game_started(w):
@@ -800,7 +879,7 @@ def test_rest_and_venue_context(monkeypatch):
 
 def test_250_player_slate_runs_well_under_the_bound(monkeypatch):
     w = World(monkeypatch, position_filter=True)
-    rows = []
+    rows, quotes = [], []
     for i in range(250):
         pid, team = 1000 + i, 1 + i // 8
         opp = team + 1 if team % 2 else team - 1
@@ -836,15 +915,17 @@ def test_250_player_slate_runs_well_under_the_bound(monkeypatch):
                         **{c: v for c in sf.STAT_COLS},
                     )
                 )  # fmt: skip
-        for m in sf.PROP_MARKETS.values():
-            w.db.add(
-                OddsLineSnapshot(
-                    sport="basketball_nba", event_id=f"e{team}", commence_time=TIP, game_date=TODAY,
-                    home_team="T1", away_team="T2", market=m, player_name=f"Player {i:03d}",
-                    player_key=snaps.player_key(f"Player {i:03d}"), book="fanduel", line=20.5,
-                    over_price=-110, under_price=-110, first_seen_at=SEEN, last_seen_at=SEEN,
-                )
+        for m in PROP_MARKETS.values():
+            quotes.append(
+                {
+                    "sport": "basketball_nba", "event_id": f"e{team}", "commence_time": TIP,
+                    "game_date": TODAY, "home_team": "T1", "away_team": "T2", "market": m,
+                    "book": "fanduel", "book_updated_at": None, "player_name": f"Player {i:03d}",
+                    "player_key": snaps.player_key(f"Player {i:03d}"), "line": 20.5,
+                    "over_price": -110, "under_price": -110,
+                }
             )  # fmt: skip
+    snaps.record_rows(w.db, quotes, now=SEEN)
     w.db.bulk_insert_mappings(RecentGames, rows)
     w.db.commit()
     t0 = time.monotonic()
@@ -971,3 +1052,275 @@ def test_run_skips_and_counts_stale_history(w, caplog):
     assert r["stale_history"] == 1 and r["scored"] == 1
     assert {p.player_id for p in w.picks()} == {1}
     assert "Stale Sam" in caplog.text
+
+
+# ----------------------------------------------------------------------------- round 3
+
+
+def _gm(i, d, pos, opp=20, team=10):
+    from app.services.etl.nba._season import season_start_year
+
+    return sc.Game(
+        game_id=i, api_game_id=None, game_date=d, season=season_start_year(d),
+        opponent_team_id=opp, team_id=team, is_home=True, days_rest=2, minutes=30.0,
+        stats={"points": 20}, started=True, position=pos,
+    )  # fmt: skip
+
+
+def _slot_case(last_pos, this_pos, own_slot):
+    from app.services.etl.nba import _positions
+
+    last = [
+        _gm(i, date(2025, 1, 1) + timedelta(days=i * 3), last_pos) for i in range(5)
+    ]
+    this = [
+        _gm(100 + i, date(2025, 11, 1) + timedelta(days=i * 3), this_pos)
+        for i in range(5)
+    ]
+    games = last + this
+    opp = {
+        g.game_date: [_gm(1000 + g.game_id, g.game_date, "G", opp=10, team=20)]
+        for g in games
+    }
+    return sf.matchup_game_ids(
+        games, opp, season=2025, history_seasons=3, own_slot=own_slot,
+        position_slots=_positions.position_slots,
+    )  # fmt: skip
+
+
+def test_new_slot_sg_keeps_this_season_games_listed_as_coarse_G():  # S2 (reviewer)
+    ids = _slot_case("F", "G", "SG")
+    assert {100, 101, 102, 103, 104} <= ids and not ids & {0, 1, 2, 3, 4}
+
+
+def test_coarse_and_exact_slots_of_one_role_are_not_a_change():  # S2
+    # last season exact SG, this season coarse G (PG/SG): same role, so everything is kept
+    assert _slot_case("SG", "G", "SG") == frozenset(range(5)) | frozenset(
+        range(100, 105)
+    )
+
+
+def test_position_all_counts_opposing_starters_who_do_not_play_today(monkeypatch):  # S3
+    w = _matchup_world(monkeypatch)
+    for i in (0, 1, 2):  # opposing fives made of players absent from today's slate
+        for pid in (31, 32, 33, 34, 35):
+            w.games(pid, 20, 10, 1, first=date(2026, 10, 21) + timedelta(days=2 * i))
+    w.db.query(RecentGames).filter(RecentGames.player_id >= 31).update(
+        {"position": "PG"}
+    )
+    w.db.query(RecentGames).filter(RecentGames.player_id == 32).update(
+        {"position": "SG"}
+    )
+    w.db.query(RecentGames).filter(RecentGames.player_id == 33).update(
+        {"position": "SF"}
+    )
+    w.db.query(RecentGames).filter(RecentGames.player_id == 34).update(
+        {"position": "PF"}
+    )
+    w.db.query(RecentGames).filter(RecentGames.player_id == 35).update(
+        {"position": "C"}
+    )
+    w.db.commit()
+    w.run(grade=False)
+    allf = next(f for f in w.pick(1).filters if f["key"] == "position_all")
+    assert allf["games"] == 3 and allf["label"] == "vs PG"
+
+
+def _shown_and_none(w):
+    p = {x.player_id: x for x in w.picks()}
+    return p
+
+
+def test_none_rows_store_no_game_ids_and_only_the_latest_run_keeps_them(w):  # S4
+    w.player(1, "Ann Alpha")  # qualified
+    w.line("Ann Alpha")
+    w.player(2, "Bob Beta", n=3, first=date(2026, 11, 5))  # none (too few games)
+    w.line("Bob Beta")
+    w.run(grade=False)
+    w.run(NOW + timedelta(minutes=5), grade=False)
+    w.run(NOW + timedelta(minutes=10), grade=False)
+    rows = w.picks()
+    none = [p for p in rows if p.tier == "none"]
+    assert [p.run_at.replace(tzinfo=None).minute for p in none] == [
+        10
+    ]  # latest run only
+    assert all("game_ids" not in f for p in none for f in p.filters) and none[0].filters
+    shown = [p for p in rows if p.tier == "qualified"]
+    assert len(shown) == 3  # every run of a shown prop stays
+    assert all("game_ids" in f for p in shown for f in p.filters)
+    assert all(any(f["game_ids"] for f in p.filters) for p in shown)
+
+
+def test_a_withdrawn_row_keeps_its_game_ids_and_a_none_row_never_gets_them(w):
+    _basic(w)
+    w.run(grade=False)
+    w.games(1, 10, 20, 3, {"points": 5.0}, first=date(2026, 11, 20))
+    p = _withdrawn(w)
+    assert any(f["game_ids"] for f in p.filters)
+    own = [x for x in w.picks(p.run_at) if x.withdrawn_reason is None]
+    assert [(x.tier, x.side) for x in own] == [("none", p.side)]  # M4: both rows stored
+    assert all("game_ids" not in f for f in own[0].filters)
+
+
+def test_admin_disable_stops_the_run_from_any_caller_but_still_grades(w):  # S7
+    _basic(w)
+    w.db.add(
+        StreakPick(
+            game_date=date(2026, 11, 29), run_at=NOW - timedelta(days=1), player_id=1,
+            market="points", side="over", line=20.5, price=-110, tier="qualified",
+            team_id=10, opponent_team_id=20,
+        )
+    )  # fmt: skip
+    w.db.add(
+        RecentGames(
+            player_id=1,
+            game_date=date(2026, 11, 29),
+            opponent_team_id=20,
+            points=30,
+            minutes=30.0,
+        )
+    )
+    w.db.add(
+        PipelineSchedule(
+            beat_key="nba-streak-finder",
+            task_name="t",
+            hour=10,
+            minute=30,
+            enabled=False,
+        )
+    )
+    w.db.commit()
+    r = w.run()
+    assert r == {"status": "disabled", "graded": 1, "reason": "admin"}
+    assert [p.run_at.date() for p in w.picks()] == [date(2026, 11, 29)]  # no board
+    w.db.query(PipelineSchedule).update({"enabled": True})
+    w.db.commit()
+    assert w.run(NOW + timedelta(minutes=1))["status"] == "ok"
+
+
+def test_stale_guard_counts_only_the_current_seasons_team_games(w):  # M2
+    w.player(1, "Ann Alpha", n=3)  # three games this season
+    w.games(1, 10, 20, 6, first=date(2026, 3, 10))  # six team games late last season
+    w.player(2, "Late Lee", n=0, season_rows=False)
+    w.games(2, 10, 20, 3, first=date(2026, 3, 1))  # his last row precedes those six
+    w.line("Late Lee")
+    assert w.run(grade=False)["stale_history"] == 0
+
+
+def test_a_flipped_side_withdraws_the_published_side(w):  # M3
+    _basic(w)  # Over 20.5 qualifies on all-30 history
+    w.run(grade=False)
+    w.db.query(OddsLineSnapshot).delete()
+    w.db.commit()
+    w.db.expunge_all()  # sqlite reuses the deleted ids
+    w.line(
+        "Ann Alpha", line=40.5, over=120, under=-140, seen=SEEN + timedelta(minutes=10)
+    )
+    w.run(LATER, grade=False)
+    at = LATER.replace(second=0)
+    got = {
+        (p.side, p.withdrawn_reason): p.tier for p in w.picks(at) if p.player_id == 1
+    }
+    # the published side is withdrawn; the flipped re-score is backtest-only (tier none)
+    assert got == {
+        ("over", "no_longer_qualifies"): "qualified",
+        ("under", None): "none",
+    }
+
+
+def test_stale_history_is_its_own_withdrawal_reason(w):  # M4
+    _basic(w)
+    w.player(2, "Bob Beta")  # a teammate who keeps playing
+    w.run(grade=False)
+    w.db.query(RecentGames).filter(
+        RecentGames.player_id == 1, RecentGames.game_date > date(2026, 10, 27)
+    ).delete()
+    w.db.commit()
+    assert _withdrawn(w).withdrawn_reason == "stale_history"
+
+
+def test_no_line_when_a_quote_is_not_in_the_newest_capture(
+    w,
+):  # M6, through record_rows
+    _basic(w)
+    w.player(2, "Bob Beta")
+    w.line("Bob Beta")
+    w.run(grade=False)
+    # next capture of the event shows Bob only; Ann's quote is not touched, so it is gone
+    w.line("Bob Beta", seen=SEEN + timedelta(minutes=20))
+    assert (
+        w.db.query(OddsLineSnapshot).count() == 2
+    )  # unchanged quotes are touched, not re-inserted
+    p = _withdrawn(w)
+    assert (p.withdrawn_reason, p.current_line) == ("no_line", None)
+    assert w.pick(2).withdrawn_reason is None
+
+
+def test_snapshots_are_stored_under_odds_api_keys_and_read_back(w):
+    _basic(w)
+    assert {r.market for r in w.db.query(OddsLineSnapshot)} == {"player_points"}
+    assert w.run(grade=False)["scored"] == 1
+
+
+def test_grade_board_and_record_all_use_the_published_line(w, monkeypatch):  # A1
+    from app.api.v1 import nba_streaks as api
+
+    monkeypatch.setattr(api, "eastern_today", lambda: TODAY)
+    api._CACHE.clear()
+    for pid, name in ((1, "Ann Alpha"), (2, "Bob Beta"), (3, "Cy Gamma")):
+        w.player(pid, name)
+        w.line(name)
+    w.run(grade=False)
+    w.db.query(OddsLineSnapshot).delete()
+    w.db.commit()
+    w.db.expunge_all()  # sqlite reuses the deleted ids
+    seen = SEEN + timedelta(minutes=10)
+    w.line(
+        "Ann Alpha", line=22.5, over=-130, under=110, seen=seen
+    )  # moves, still qualifies
+    w.line("Bob Beta", line=30.0, over=-110, under=-110, seen=seen)  # moves, drops out
+    w.line("Cy Gamma", line=20.5, over=-120, under=100, seen=seen)  # unmoved
+    w.run(LATER, grade=False)
+    for pid, pts in ((1, 21.0), (2, 25.0), (3, 21.0)):  # 21 beats 20.5, misses 22.5
+        w.games(pid, 10, 20, 1, {"points": pts}, first=TODAY)
+    sf.grade(w.db, today=TODAY + timedelta(days=1))
+    board = {
+        r.player_id: r
+        for r in api._newest(w.db.query(StreakPick), TODAY, LATER.replace(second=0))
+    }
+    rec = {r.player_id: r for r in api._record_entries(w.db, TODAY, TODAY)}
+    assert set(board) == set(rec) == {1, 2, 3}
+    assert (board[1].line, board[1].result) == (20.5, "hit")  # 22.5 would have missed
+    assert board[2].withdrawn_reason == "line_moved" and board[2].line == 20.5
+    for pid in board:
+        b, r = board[pid], rec[pid]
+        assert (b.tier, b.line, b.price, b.result) == (
+            r.tier,
+            r.line,
+            r.price,
+            r.result,
+        )
+    live = {
+        t: sum(r.tier == t and r.withdrawn_reason is None for r in board.values())
+        for t in api.TIERS
+    }
+    assert live["qualified"] == 2
+
+
+def test_sticky_copy_refreshes_warnings_but_nothing_published(w):  # r5
+    _basic(w)
+    w.run(grade=False)
+    first = w.pick(1)
+    assert first.warnings == []
+    w.injury(1, "questionable", "Knee - minutes restriction")
+    w.run(LATER, grade=False)
+    p = w.pick(1, run_at=LATER.replace(second=0))
+    assert p.warnings == ["questionable", "minutes_restriction"]
+    assert (p.tier, p.side, p.line, p.price, p.book, p.rank_score) == (
+        first.tier,
+        first.side,
+        first.line,
+        first.price,
+        first.book,
+        first.rank_score,
+    )

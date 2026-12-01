@@ -4090,6 +4090,7 @@ class StreakPick(Base):
     best_price = Column(Integer, nullable=True)
     best_book = Column(Text, nullable=True)
     current_line = Column(Numeric(asdecimal=False), nullable=True)
+    current_price = Column(Integer, nullable=True)
     tier = Column(Text, nullable=False)
     near_miss_reason = Column(Text, nullable=True)
     filters = Column(JSON().with_variant(JSONB(), "postgresql"), nullable=True)
@@ -4112,8 +4113,16 @@ class StreakPick(Base):
     config_version = Column(Text, nullable=True)
 
     __table_args__ = (
+        # side + tier let a run hold a carried (withdrawn) row beside its own scored row of the
+        # same prop: the old side after a flip, or the shown row when the prop scores 'none' now.
         UniqueConstraint(
-            "game_date", "player_id", "market", "run_at", name="uq_nba_streak_pick_run"
+            "game_date",
+            "player_id",
+            "market",
+            "run_at",
+            "side",
+            "tier",
+            name="uq_nba_streak_pick_run",
         ),
         Index("ix_nba_streak_pick_board", "game_date", "tier", rank_score.desc()),
         Index("ix_nba_streak_pick_player", "player_id", "game_date"),

@@ -10,6 +10,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.models.predictions_models import OddsLineSnapshot, RecentGames, TeamRoster
+from app.services import odds_snapshots as snaps
 from app.services.etl.nba.streak_config import load_config
 from app.services.fair_price.backtest import NAME_TABLES, wilson
 from scripts import nba_streak_backtest as bt
@@ -41,6 +42,18 @@ def _row(pid, d, team, opp, game, started, pts, minutes=30.0):
     )  # fmt: skip
 
 
+def _quote(db, event, tip, name, line, over, under, seen):
+    """A prop quote written as production writes it (Odds API payload -> record_rows)."""
+    out = [{"name": n, "description": name, "price": pr, "point": line}
+           for n, pr in (("Over", over), ("Under", under))]  # fmt: skip
+    payload = {
+        "id": event, "commence_time": tip.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "home_team": "New York Knicks", "away_team": "Boston Celtics",
+        "bookmakers": [{"key": "fanduel", "markets": [{"key": "player_points", "outcomes": out}]}],
+    }  # fmt: skip
+    snaps.record_rows(db, snaps.parse_payload("basketball_nba", payload), now=seen)
+
+
 def make_db(prop_days=3, pts=25.0):
     engine = create_engine("sqlite://")
     for m in (RecentGames, TeamRoster, OddsLineSnapshot):
@@ -70,12 +83,16 @@ def make_db(prop_days=3, pts=25.0):
         seen = datetime.combine(d, datetime.min.time()) + timedelta(
             hours=10
         )  # 05:00 ET
-        db.add(OddsLineSnapshot(
-            sport="basketball_nba", event_id=f"e{k}", commence_time=seen + timedelta(hours=12),
-            game_date=d, home_team="New York Knicks", away_team="Boston Celtics",
-            market="player_points", player_name="Bos Player0", player_key="bos player0",
-            book="fanduel", line=24.5, over_price=-120, under_price=100,
-            first_seen_at=seen, last_seen_at=seen))  # fmt: skip
+        _quote(
+            db,
+            f"e{k}",
+            seen + timedelta(hours=12),
+            "Bos Player0",
+            24.5,
+            -120,
+            100,
+            seen,
+        )
     db.commit()
     return db
 
@@ -203,12 +220,16 @@ def test_holdout_split():
 
 def test_report_and_unmatched(tmp_path):
     db = make_db()
-    db.add(OddsLineSnapshot(
-        sport="basketball_nba", event_id="x", commence_time=datetime(2026, 11, 24, 22),
-        game_date=LAST, home_team="New York Knicks", away_team="Boston Celtics",
-        market="player_points", player_key="nobody known", book="fanduel", line=9.5,
-        over_price=-110, under_price=-110, first_seen_at=datetime(2026, 11, 24, 10),
-        last_seen_at=datetime(2026, 11, 24, 10)))  # fmt: skip
+    _quote(
+        db,
+        "x",
+        datetime(2026, 11, 24, 22),
+        "Nobody Known",
+        9.5,
+        -110,
+        -110,
+        datetime(2026, 11, 24, 10),
+    )
     db.commit()
     a = args(sensitivity=[0.85])
     rows, cov, sens = bt.run_backtest(db, a, CFG, ["points"])

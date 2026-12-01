@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Fill pred_recent_games.team_id / started / days_rest for existing rows (Streak Finder).
 
-Database only, no API calls. Idempotent: a second run changes nothing.
+Database only, no API calls. Idempotent: fills NULL columns only, so a second run changes nothing and stored values never
+move. --recompute rewrites values that differ (explicit; use after a rule change).
 
 Dry run is the default (counts per column, coverage per season):
   cd backend
   PYTHONPATH=. python3 scripts/nba_streak_backfill.py [--since 2026-10-20]
 Write the values:
-  PYTHONPATH=. python3 scripts/nba_streak_backfill.py --apply
+  PYTHONPATH=. python3 scripts/nba_streak_backfill.py --apply [--recompute]
 """
 
 from __future__ import annotations
@@ -40,6 +41,11 @@ def main(argv: list[str] | None = None) -> int:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--dry-run", action="store_true", help="default")
     group.add_argument("--apply", action="store_true", help="write the values")
+    parser.add_argument(
+        "--recompute",
+        action="store_true",
+        help="rewrite existing values, not just NULLs",
+    )
     parser.add_argument("--since", type=date.fromisoformat, help="YYYY-MM-DD")
     args = parser.parse_args(argv)
 
@@ -56,7 +62,9 @@ def main(argv: list[str] | None = None) -> int:
 
     db = SessionLocal()
     try:
-        result = fill_game_context(db, since=args.since, dry_run=not args.apply)
+        result = fill_game_context(
+            db, since=args.since, dry_run=not args.apply, recompute=args.recompute
+        )
     finally:
         db.close()
     report(result, args.apply)

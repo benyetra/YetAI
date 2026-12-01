@@ -158,11 +158,11 @@ class Data:
     def __init__(self, db, start: date, end: date, markets, cfg):
         from app.models.predictions_models import RecentGames, TeamRoster
         from app.services import odds_snapshots as snaps
-        from app.services.etl.nba._fanduel_lines import PROP_MARKETS
+        from app.services.etl.nba.streak_config import internal_market, odds_market
         from app.services.fair_price.backtest import load_player_keys
 
-        self.api_market = {m: PROP_MARKETS[m] for m in markets}
-        self.back = {v: k for k, v in self.api_market.items()}
+        self.api_market = {m: odds_market(m) for m in markets}
+        self.back = {v: internal_market(v) for v in self.api_market.values()}
         self.start, self.end = start, end
         first = date(start.year - cfg.history_seasons, 10, 1)
         self.history = History(
