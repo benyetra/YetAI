@@ -9,9 +9,8 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from collections import defaultdict
 from datetime import date as date_type
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from functools import lru_cache
 from typing import Any, Literal, Optional
 
@@ -35,7 +34,7 @@ from app.services.etl.nba import streak_scoring as scoring
 from app.services.etl.nba.streak_finder import same_game_other_side
 from app.services.etl.nba._season import season_opener, season_start_year
 from app.services.etl.nba.streak_config import load_config, odds_market, streak_flag
-from app.services.odds_math import Quote, best_quote, units_for_result
+from app.services.streaks import api_common as ac
 
 logger = logging.getLogger(__name__)
 
@@ -84,35 +83,7 @@ def _abbr(team_id: Optional[int]) -> Optional[str]:
     return _team_abbrs().get(team_id) if team_id is not None else None
 
 
-def _utc(dt: Optional[datetime]) -> Optional[datetime]:
-    if dt is None:
-        return None
-    return (
-        dt.replace(tzinfo=timezone.utc)
-        if dt.tzinfo is None
-        else dt.astimezone(timezone.utc)
-    )
-
-
-def _iso(dt: Optional[datetime]) -> Optional[str]:
-    dt = _utc(dt)
-    return dt.strftime("%Y-%m-%dT%H:%M:%SZ") if dt else None
-
-
-def _naive_utc(dt: datetime) -> datetime:
-    return _utc(dt).replace(tzinfo=None)
-
-
-def _r3(v: Optional[float]) -> Optional[float]:
-    return None if v is None else round(float(v), 3)
-
-
-def _num(v: Optional[float]) -> Optional[float | int]:
-    """Stat values: 31.0 -> 31, 31.5 stays."""
-    if v is None:
-        return None
-    v = float(v)
-    return int(v) if v.is_integer() else round(v, 1)
+_utc, _iso, _naive_utc, _r3, _num = ac.utc, ac.iso, ac.naive_utc, ac.r3, ac.num
 
 
 def _tip(row: StreakPick) -> Optional[str]:
@@ -133,36 +104,13 @@ _CACHE_MAX = 256
 
 def _cached(key: str, build) -> dict:
     """Process-level TTL read-through (routes are sync; each worker keeps its own copy)."""
-    now = time.monotonic()
-    with _CACHE_LOCK:
-        hit = _CACHE.get(key)
-        if hit and hit[0] > now:
-            return hit[1]
-    data = build()
-    with _CACHE_LOCK:
-        if len(_CACHE) >= _CACHE_MAX:
-            for k in [k for k, (exp, _) in _CACHE.items() if exp <= now] or [
-                next(iter(_CACHE))
-            ]:
-                _CACHE.pop(k, None)
-        _CACHE[key] = (now + CACHE_TTL_SECONDS, data)
-    return data
+    return ac.cached(_CACHE, _CACHE_LOCK, key, build, CACHE_TTL_SECONDS, _CACHE_MAX)
 
 
 # ---------- pick object ----------
 
 
-def _filter_out(f: dict) -> dict:
-    return {
-        "key": f.get("key"),
-        "label": f.get("label"),
-        "hits": f.get("hits"),
-        "games": f.get("games"),
-        "rate": _r3(f.get("rate")),
-        "min_games": f.get("min_games"),
-        "status": f.get("status"),
-        "note": f.get("note"),
-    }
+_filter_out = ac.filter_out
 
 
 def _matchup_names(db: Session, rows: list[StreakPick]) -> dict[int, str]:
@@ -240,53 +188,17 @@ def _pick_out(row: StreakPick, names: dict[int, str], rank: Optional[int]) -> di
     }
 
 
-def _sort_key(r: StreakPick):
-    return (-(r.rank_score or 0), r.player_id, r.market)
+_sort_key = ac.sort_key
 
 
 def _order_and_rank(rows: list[StreakPick]) -> list[tuple[StreakPick, Optional[int]]]:
-    """Live rows (qualified first, rank 1..n per tier), then withdrawn (rank None)."""
-    out: list[tuple[StreakPick, Optional[int]]] = []
-    for tier in TIERS:
-        live = sorted(
-            (r for r in rows if r.tier == tier and r.withdrawn_reason is None),
-            key=_sort_key,
-        )
-        out += [(r, i) for i, r in enumerate(live, 1)]
-    for tier in TIERS:
-        gone = sorted(
-            (r for r in rows if r.tier == tier and r.withdrawn_reason is not None),
-            key=_sort_key,
-        )
-        out += [(r, None) for r in gone]
-    return out
+    return ac.order_and_rank(rows, TIERS)
 
 
 # ---------- record ----------
 
 
-def _tally(entries: list[StreakPick], with_clv: bool) -> dict:
-    hits = sum(r.result == "hit" for r in entries)
-    misses = sum(r.result == "miss" for r in entries)
-    pushes = sum(r.result == "push" for r in entries)
-    decided = hits + misses
-    # Units/ROI only over picks with a posted price: units_for_result would book a missing
-    # price at an assumed -110, which is not the record of a posted price.
-    priced = [r for r in entries if r.price]
-    raw_units = sum(units_for_result(r.result, r.price) for r in priced)
-    out = {
-        "picks": len(entries),
-        "hits": hits,
-        "misses": misses,
-        "pushes": pushes,
-        "hit_rate": round(hits / decided, 3) if decided else None,
-        "units": round(raw_units, 2),
-        "roi": round(raw_units / len(priced), 3) if priced else None,
-    }
-    if with_clv:
-        clv = [float(r.line_clv) for r in entries if r.line_clv is not None]
-        out["avg_line_clv"] = round(sum(clv) / len(clv), 3) if clv else None
-    return out
+_tally = ac.tally
 
 
 def _record_entries(db: Session, start: date_type, end: date_type) -> list[StreakPick]:
@@ -315,10 +227,8 @@ def _record_entries(db: Session, start: date_type, end: date_type) -> list[Strea
         .order_by(StreakPick.run_at, StreakPick.id)
         .all()
     )
-    first: dict[tuple, StreakPick] = {}
-    for r in rows:
-        first.setdefault((r.game_date, r.player_id, r.market), r)
-    return [r for r in first.values() if r.result in ("hit", "miss", "push")]
+    first = ac.first_published(rows, lambda r: (r.game_date, r.player_id, r.market))
+    return [r for r in first if r.result in ("hit", "miss", "push")]
 
 
 def _record_tiers(entries: list[StreakPick], with_clv: bool) -> dict:
@@ -543,32 +453,7 @@ def _ladder_prices(db: Session, pick: StreakPick) -> dict[float, tuple[int, str]
         pick.player_name,
         _naive_utc(pick.run_at),
     )
-    sd = "o" if pick.side == "over" else "u"
-    by_line: dict[float, list] = defaultdict(list)
-    for r in rows:
-        if r.line is not None:
-            by_line[float(r.line)].append(r)
-    out = {}
-    for line, rs in by_line.items():
-        own = next(
-            (
-                r
-                for r in rs
-                if r.book == pick.book
-                and Quote(r.book, r.line, r.over_price, r.under_price).price(sd)
-            ),
-            None,
-        )
-        if own:
-            out[line] = (
-                Quote(own.book, own.line, own.over_price, own.under_price).price(sd),
-                own.book,
-            )
-            continue
-        best = best_quote(odds_snapshots.to_quotes(rs), sd)
-        if best:
-            out[line] = (best.price, best.book)
-    return out
+    return ac.ladder_prices(rows, pick.book, pick.side)
 
 
 def _build_card(db: Session, pick: StreakPick) -> dict:
