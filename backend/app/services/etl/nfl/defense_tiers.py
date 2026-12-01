@@ -108,7 +108,12 @@ def tier_for(tiers, season, week, market, group, team, cfg):
             and k[1] is not None
             and k[1] <= week
         ]
-        key, basis = (season, max(cuts, default=week), market, group), f"{season} to date"
+        key, basis = (
+            season,
+            max(cuts, default=week),
+            market,
+            group,
+        ), f"{season} to date"
     hit = tiers.get(key, {}).get(team)
     return None if hit is None else (*hit, basis)
 

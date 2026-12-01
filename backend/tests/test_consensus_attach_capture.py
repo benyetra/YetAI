@@ -259,7 +259,13 @@ def test_nfl_gameday_refreshes_game_lines_before_projections_only():
     from app.tasks import etl_pipeline as e
 
     names = [n for n, _ in e.NFL_GAMEDAY_AVAILABILITY_PHASES]
-    assert names == ["predictions", "game_lines", "game_projections", "anytime_td"]
+    assert names == [
+        "predictions",
+        "game_lines",
+        "game_projections",
+        "anytime_td",
+        "streak_finder",
+    ]
     assert dict(e.NFL_GAMEDAY_AVAILABILITY_PHASES)["game_lines"] == [
         e.nfl_update_game_lines
     ]
@@ -270,4 +276,5 @@ def test_nfl_gameday_refreshes_game_lines_before_projections_only():
         "predictions",
         "game_projections",
         "anytime_td",
+        "streak_finder",
     ]

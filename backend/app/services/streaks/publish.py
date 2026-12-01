@@ -54,7 +54,9 @@ def carry_published(
             continue  # game started
         cur = now_rows.get(key)
         line_now = lines_now.get(key)
-        offered = key in lines_now  # a line-less prop (anytime TD) is offered with line None
+        offered = (
+            key in lines_now
+        )  # a line-less prop (anytime TD) is offered with line None
         is_gone = gone(p)
         shown = cur is not None and cur["tier"] in SHOWN
         flipped = shown and cur["side"] != p.side
