@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from fractions import Fraction
 from typing import Mapping, Optional
 
@@ -289,7 +289,11 @@ def assign_tier(filters, cfg) -> tuple[str, Optional[str]]:
     return "near_miss", probs[0][1]
 
 
-def near_miss_detail(filters, reason) -> Optional[str]:
+def near_miss_detail(
+    filters, reason, cfg: Optional[StreakConfig] = None
+) -> Optional[str]:
+    """Human text for the one filter that fell short. With ``cfg`` a below-bar rate is never shown
+    as the bar itself (26/29 = 89.66% reads 89%, not a passing 90%)."""
     if reason is None:
         return None
     # cfg-free: recompute problems without cfg by using stored statuses (bar check is in assign_tier)
@@ -302,6 +306,9 @@ def near_miss_detail(filters, reason) -> Optional[str]:
             Decimal(1), ROUND_HALF_UP
         )
     )
+    if cfg is not None and f["status"] == "near":
+        top = int((Decimal(str(cfg.pass_bar)) * 100).to_integral_value(ROUND_CEILING))
+        pct = min(pct, top - 1)
     label = f"{f['label']} vs team" if reason == "team_fallback" else f["label"]
     return f"{label} {f['hits']}/{f['games']} ({pct}%)"
 
@@ -385,7 +392,7 @@ def score_prop(games, market, line, price, tonight, cfg) -> dict:
         "tier": tier,
         "near_miss_reason": reason,
         "near_miss_detail": (
-            near_miss_detail(filters, reason) if tier == "near_miss" else None
+            near_miss_detail(filters, reason, cfg) if tier == "near_miss" else None
         ),
         "min_rate": min_rate,
         "implied_prob": imp,

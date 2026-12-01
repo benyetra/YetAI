@@ -491,3 +491,15 @@ def test_contract_labels_and_unknown_rest_counts_as_rested():
     }
     assert fs["season"]["label"] == "Szn"
     assert fs["rest"]["label"] == "Rested" and fs["rest"]["games"] == 6
+
+
+def test_near_miss_detail_never_shows_a_passing_percentage():
+    # 26/29 = 89.66% is a near miss; rounding to "90%" would read as a pass
+    gs = [G(i, 10, home=False, rest=1) if i < 3 else G(i, 20) for i in range(29)]
+    fs = filt(gs, pos=False)
+    assert by(fs)["season"]["status"] == "near"
+    assert ss.assign_tier(fs, CFG) == ("near_miss", "rate_short")
+    assert ss.near_miss_detail(fs, "rate_short", CFG) == "Szn 26/29 (89%)"
+    # a score_prop near miss carries the same text
+    res = ss.score_prop(gs, "points", 19.5, -150, T(), CFG)
+    assert "(90%)" not in (res["near_miss_detail"] or "")
