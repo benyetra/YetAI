@@ -403,6 +403,30 @@ def test_past_date_graded_shape(env):
     assert all(set(p) == PICK_KEYS for p in body["picks"])
 
 
+def test_past_date_board_keeps_picks_whose_game_started_before_the_last_run(env):
+    # the run stops re-scoring a prop once its game tips, so a late run lacks the early games;
+    # a past date must still show every published pick, at its newest row, with the result
+    d = date(2026, 11, 20)
+    early, late = (datetime(2026, 11, 20, h, 0, tzinfo=UTC) for h in (17, 22))
+    env.pick(game_date=d, run_at=early, player_id=1, result="hit", actual_value=27.0)
+    env.pick(game_date=d, run_at=early, player_id=2, result="miss", actual_value=10.0)
+    env.pick(
+        game_date=d,
+        run_at=late,
+        player_id=2,
+        result="miss",
+        actual_value=10.0,
+        line=21.5,
+    )
+    env.pick(game_date=d, run_at=late, player_id=3, result="hit", actual_value=30.0)
+    body = _board(env, date="2026-11-20")
+    assert sorted(p["player_id"] for p in body["picks"]) == [1, 2, 3]
+    assert [p["line"] for p in body["picks"] if p["player_id"] == 2] == [21.5]
+    assert body["counts"]["qualified"] == 3 and body["run_at"].startswith(
+        "2026-11-20T22"
+    )
+
+
 # ---------- card ----------
 
 

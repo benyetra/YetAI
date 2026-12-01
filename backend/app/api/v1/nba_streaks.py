@@ -185,7 +185,7 @@ def _pick_out(row: StreakPick, names: dict[int, str], rank: Optional[int]) -> di
     info = [f for f in stored if f.get("key") == "position_all"]
     detail = None
     if row.tier == "near_miss" and row.near_miss_reason:
-        detail = scoring.near_miss_detail(stored, row.near_miss_reason)
+        detail = scoring.near_miss_detail(stored, row.near_miss_reason, load_config())
     mp = None
     if row.matchup_player_id is not None:
         mp = {
@@ -402,15 +402,18 @@ def _build_board(
     }
     if run_at is None:
         return base
-    run_rows = (
-        db.query(StreakPick)
-        .filter(
-            StreakPick.game_date == game_date,
-            StreakPick.run_at == run_at,
-            StreakPick.tier.in_(TIERS),
-        )
-        .all()
+    q = db.query(StreakPick).filter(
+        StreakPick.game_date == game_date, StreakPick.tier.in_(TIERS)
     )
+    if game_date >= eastern_today():
+        run_rows = q.filter(StreakPick.run_at == run_at).all()
+    else:
+        # The run stops re-scoring a prop once its game tips, so the last run of a finished
+        # day lacks the early games: show each published prop at its newest row instead.
+        newest: dict[tuple, StreakPick] = {}
+        for r in q.order_by(StreakPick.run_at, StreakPick.id):
+            newest[(r.player_id, r.market)] = r
+        run_rows = list(newest.values())
     rows = [
         r
         for r in run_rows
