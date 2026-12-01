@@ -405,30 +405,32 @@ def _build_board(
     q = db.query(StreakPick).filter(
         StreakPick.game_date == game_date, StreakPick.tier.in_(TIERS)
     )
-    if game_date >= eastern_today():
-        run_rows = q.filter(StreakPick.run_at == run_at).all()
-    else:
-        # The run stops re-scoring a prop once its game tips, so the last run of a finished
-        # day lacks the early games: show each published prop at its newest row instead.
-        newest: dict[tuple, StreakPick] = {}
-        for r in q.order_by(StreakPick.run_at, StreakPick.id):
-            newest[(r.player_id, r.market)] = r
-        run_rows = list(newest.values())
-    rows = [
+    # The run stops re-scoring a prop once its game tips (and carries props that drop off as
+    # withdrawn rows), so show each published prop at its newest row across the day's runs:
+    # games that started before the latest run keep their picks, today and on past dates.
+    newest: dict[tuple, StreakPick] = {}
+    for r in q.filter(StreakPick.run_at <= run_at).order_by(
+        StreakPick.run_at, StreakPick.id
+    ):
+        newest[(r.player_id, r.market)] = r
+    run_rows = list(newest.values())
+    # Tab badges: counts honour every filter except `tier`, so one tab's response still
+    # carries the other tab's count.
+    untiered = [
         r
         for r in run_rows
-        if (tier is None or r.tier == tier)
-        and (market is None or r.market == market)
+        if (market is None or r.market == market)
         and (side is None or r.side == side)
         and (min_price is None or (r.price is not None and r.price >= min_price))
     ]
+    rows = [r for r in untiered if tier is None or r.tier == tier]
     ordered = _order_and_rank(rows)
     names = _matchup_names(db, rows)
     base.update(
         run_at=_iso(run_at),
         lines_as_of=_lines_as_of(db, game_date, run_at, cfg.markets),
         counts={
-            t: sum(1 for r, _ in ordered if r.tier == t and r.withdrawn_reason is None)
+            t: sum(1 for r in untiered if r.tier == t and r.withdrawn_reason is None)
             for t in TIERS
         },
         games=_games(run_rows),

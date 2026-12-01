@@ -243,9 +243,12 @@ def _seed_board(env):
         withdrawn_reason="ruled_out",
         run_at=R1,
     )
-    # an older run that must be ignored
+    # an older run's unpublished (tier none) row never shows
     env.pick(
-        player_id=9, market="points", run_at=datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
+        player_id=9,
+        market="points",
+        tier="none",
+        run_at=datetime(2026, 11, 30, 9, 0, tzinfo=UTC),
     )
 
 
@@ -326,7 +329,8 @@ def test_filters_tier_market_side(env):
         (8, "points"),
     }
     nm = _board(env, tier="near_miss")
-    assert nm["counts"] == {"qualified": 0, "near_miss": 3}
+    # counts ignore the tier filter (tab badges) but honour the others
+    assert nm["counts"] == {"qualified": 2, "near_miss": 3}
     assert _ids(_board(env, market="points")) == [
         (1, "points"),
         (5, "points"),
@@ -809,3 +813,24 @@ def test_fixture_key_sets_match_endpoints(env):
     assert set(card["game_log"][0]) == set(fx["cards"][0]["game_log"][0])
     assert set(card["ladder"][0]) == set(fx["cards"][0]["ladder"][0])
     assert set(env2.get("/record").json()) == set(rec)
+
+
+def test_today_board_keeps_a_pick_whose_game_tipped_before_the_latest_run(env):
+    """The run neither re-scores nor carries a prop once its game starts, so the 12:00 row of
+    an early game must still show after a 17:00 run; a later run's row replaces an earlier one;
+    counts ignore the tier filter so each tab carries both badges."""
+    early = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
+    late = datetime(2026, 11, 30, 17, 0, tzinfo=UTC)
+    env.pick(
+        player_id=1, market="points", run_at=early
+    )  # early game, not in the late run
+    env.pick(player_id=2, market="points", run_at=early, line=20.5)
+    env.pick(player_id=2, market="points", run_at=late, line=21.5, tier="near_miss")
+    body = _board(env)
+    assert body["run_at"] == "2026-11-30T17:00:00Z"
+    by_player = {p["player_id"]: p for p in body["picks"]}
+    assert set(by_player) == {1, 2}
+    assert by_player[2]["line"] == 21.5 and by_player[2]["tier"] == "near_miss"
+    q = _board(env, tier="qualified")
+    assert [p["player_id"] for p in q["picks"]] == [1]
+    assert q["counts"] == {"qualified": 1, "near_miss": 1}
