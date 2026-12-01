@@ -13,6 +13,23 @@ async function open(page: Page, path = URL, mode: Parameters<typeof mockStreaks>
 
 const rows = (page: Page) => page.getByTestId('streak-row');
 
+/** The card must show real content, not an empty shell: header, bars, scorecard, ladder, matchup. */
+async function expectFullCard(page: Page) {
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Jayson Tatum' })).toBeVisible();
+  await expect(dialog.getByTestId('streak-card-prop')).toHaveText('PTS Over 24.5');
+  await expect(dialog.getByText('No price', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText('+30.6 pts')).toBeVisible();
+  await expect(dialog.getByTestId('streak-last10').locator('.recharts-bar-rectangle')).toHaveCount(10);
+  const score = dialog.getByTestId('streak-scorecard');
+  await expect(score).toContainText('9/10');
+  await expect(score).toContainText('17/18');
+  await expect(dialog.getByTestId('streak-ladder')).toContainText('Line 24.5 (today)');
+  await expect(dialog.getByTestId('streak-matchup').locator('tbody tr')).toHaveCount(4);
+  await expect(dialog.getByTestId('streak-matchup')).toContainText('Jan 14, 2026');
+  await expect(dialog.getByTestId('streak-season-toggle-position')).toContainText('vs J. Brunson');
+}
+
 test.describe('Streak Finder', () => {
   test('board loads: qualified rows, freshness and record line', async ({ page }) => {
     const { errors } = await open(page);
@@ -57,6 +74,7 @@ test.describe('Streak Finder', () => {
     await expect(page).toHaveURL(/pick=101/);
     await expect(dialog.getByTestId('streak-last10')).toBeVisible();
     await expect(dialog.getByTestId('streak-scorecard')).toBeVisible();
+    await expectFullCard(page);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(page).not.toHaveURL(/pick=/);
@@ -70,7 +88,15 @@ test.describe('Streak Finder', () => {
     await expect(dialog.getByTestId('streak-card-close')).toBeVisible();
     await expect(dialog.getByTestId('streak-last10')).toBeVisible();
     await expect(dialog.getByTestId('streak-scorecard')).toBeVisible();
+    await expectFullCard(page);
     expect(errors).toEqual([]);
+  });
+
+  test('malformed pick detail shows the card error state, not a fake pick', async ({ page }) => {
+    await open(page, `${URL}?pick=101`, { detail: { pick: {}, game_log: [], ladder: [], matchup_games: [] } });
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('streak-card-error')).toBeVisible();
+    await expect(dialog.getByText('Over 0')).toHaveCount(0);
   });
 
   test('403 shows the paywall', async ({ page }) => {
@@ -83,6 +109,27 @@ test.describe('Streak Finder', () => {
     const { errors } = await open(page, URL, { boardStatus: 404, boardBody: { detail: 'streak_finder_disabled' } });
     await expect(page.getByText("Streak Finder isn't switched on yet")).toBeVisible();
     expect(errors.filter((e) => !/404/.test(e))).toEqual([]);
+  });
+
+  test('filters that match nothing say so and offer Clear filters', async ({ page }) => {
+    const { errors } = await open(page, `${URL}?side=under&market=rebounds`);
+    await expect(page.getByText('No props match these filters')).toBeVisible();
+    await expect(page.getByText('No props cleared the bar today')).toHaveCount(0);
+    await page.locator('section').getByRole('button', { name: 'Clear filters' }).click();
+    await expect(rows(page).first()).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('row shows edge in points, tone chips and a capitalised best book', async ({ page }) => {
+    await open(page);
+    const first = rows(page).first();
+    await expect(first).toContainText('+30.6 pts');
+    // blocked CDN image -> PlayerHeadshot onError -> initials, never a broken/flat disc
+    await expect(first.getByRole('img', { name: 'Jayson Tatum' })).toHaveText('JT');
+    await expect(first.locator('.sb-chip.t-pass').first()).toBeVisible();
+    await expect(rows(page).filter({ hasText: 'Tyrese Maxey' }).first()).toContainText('Caesars');
+    await page.getByRole('tab', { name: /Near Miss/ }).click();
+    await expect(page.locator('.sb-chip.t-near').first()).toBeVisible();
   });
 
   test('empty board explains itself and keeps Near Miss reachable', async ({ page }) => {

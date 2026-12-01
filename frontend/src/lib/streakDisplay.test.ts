@@ -1,5 +1,9 @@
 import {
+  EDGE_TITLE,
   bookLabel,
+  fmtEdge,
+  fmtShortDate,
+  fmtSigned,
   filterChip,
   fmtRate,
   isStreakFinderUiEnabled,
@@ -53,7 +57,12 @@ describe('filterChip', () => {
   it('fallback reads "vs team"', () => {
     const c = filterChip(filt({ key: 'position', label: 'Pos', status: 'fallback', note: 'vs team', hits: 8, games: 9, rate: 0.889 }));
     expect(c.tone).toBe('fallback');
-    expect(c.label).toContain('vs team');
+    expect(c.label).toBe('Pos');
+    expect(c.value).toBe('vs team');
+  });
+  it('low sample shows a visible "2g" sample, not a percentage', () => {
+    const c = filterChip(filt({ status: 'low_sample', hits: 2, games: 2, rate: 1 }));
+    expect(c).toMatchObject({ tone: 'low', value: '2g', rateText: '100%', sample: '2/2' });
   });
   it('off has a dash and no sample', () => {
     const c = filterChip(filt({ status: 'off', hits: 0, games: 0, rate: null }));
@@ -72,5 +81,24 @@ describe('labels', () => {
     expect(withdrawnText('line_moved')).toBe('Line moved');
     expect(bookLabel('fanduel')).toBe('FanDuel');
     expect(bookLabel(null)).toBe('');
+  });
+});
+
+describe('fmtEdge', () => {
+  it('shows a rate difference in percentage points', () => {
+    expect(fmtEdge(0.306)).toBe('+30.6 pts');
+    expect(fmtEdge(0.05)).toBe('+5.0 pts');
+    expect(fmtEdge(-0.021)).toBe('−2.1 pts');
+    expect(fmtEdge(null)).toBe('');
+    expect(EDGE_TITLE).toMatch(/weakest filter hit rate minus implied probability/);
+  });
+});
+
+describe('fmtShortDate / fmtSigned', () => {
+  it('formats dates and signed units', () => {
+    expect(fmtShortDate('2026-01-14')).toBe('Jan 14, 2026');
+    expect(fmtShortDate('bad')).toBe('bad');
+    expect(fmtSigned(2.14, 'u')).toBe('+2.1u');
+    expect(fmtSigned(-0.5, '%')).toBe('−0.5%');
   });
 });

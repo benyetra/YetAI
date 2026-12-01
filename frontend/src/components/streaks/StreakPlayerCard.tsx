@@ -7,7 +7,7 @@ import { fetchStreakPick, StreakApiError, type StreakPick, type StreakPickDetail
 import { fmtEtTip } from '@/lib/easternDate';
 import { fmtOdds } from '@/lib/yetai-format';
 import { gamblyLegFromProp } from '@/lib/gambly';
-import { PASS_RATE, bookLabel, filterChip, nearMissText, propLabel, warningText, withdrawnText } from '@/lib/streakDisplay';
+import { EDGE_TITLE, PASS_RATE, RESULT_TEXT, bookLabel, fmtEdge, fmtShortDate, filterChip, nearMissText, propLabel, warningText, withdrawnText } from '@/lib/streakDisplay';
 import BreakdownBars, { type BreakdownItem } from '@/components/yetai/BreakdownBars';
 import GambleItButton from '@/components/yetai/GambleItButton';
 import PlayerHeadshot from '@/components/yetai/PlayerHeadshot';
@@ -41,7 +41,7 @@ export function scorecardItems(pick: StreakPick): BreakdownItem[] {
       tone,
       separated,
       ariaLabel: c.ariaLabel,
-      rightText: off ? 'off' : `${c.sample} · ${c.value}${marker}`,
+      rightText: off ? 'off' : `${c.sample} · ${c.rateText}${marker}`,
     };
   };
   return [...pick.filters.map((f) => toItem(f)), ...pick.info_filters.map((f) => toItem(f, true))];
@@ -65,13 +65,16 @@ function Header({ pick, showGamble }: { pick: StreakPick; showGamble?: boolean }
           {pick.price != null ? `${fmtOdds(pick.price)}${pick.book ? ` @ ${bookLabel(pick.book)}` : ''}` : 'No price'}
           {better ? <span style={{ color: 'var(--text-3)' }}> · best {fmtOdds(pick.best_price as number)} @ {bookLabel(pick.best_book)}</span> : null}
         </div>
+        {pick.edge != null ? (
+          <div className="mono" title={EDGE_TITLE} style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 4 }}>Edge {fmtEdge(pick.edge)}</div>
+        ) : null}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
           <span className={`badge ${pick.tier === 'qualified' ? 'badge-ai' : 'badge-pending'}`} data-testid="streak-card-tier">
             {pick.tier === 'qualified' ? 'Qualified' : 'Near miss'}
           </span>
           {pick.tier === 'near_miss' && nearMissText(pick) ? <span style={{ fontSize: 12, color: 'var(--text-2)' }}>{nearMissText(pick)}</span> : null}
           {pick.withdrawn_reason ? <span className="badge badge-loss">Withdrawn: {withdrawnText(pick.withdrawn_reason)}</span> : null}
-          {pick.result ? <span className={`badge ${pick.result === 'hit' ? 'badge-win' : pick.result === 'miss' ? 'badge-loss' : 'badge-pending'}`}>{pick.result}{pick.actual_value != null ? ` · ${pick.actual_value}` : ''}</span> : null}
+          {pick.result ? <span className={`badge ${pick.result === 'hit' ? 'badge-win' : pick.result === 'miss' ? 'badge-loss' : 'badge-pending'}`}>{RESULT_TEXT[pick.result]}{pick.actual_value != null ? ` · ${pick.actual_value}` : ''}</span> : null}
         </div>
         {pick.matchup_player ? (
           <div style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 8 }}>
@@ -106,12 +109,12 @@ function MatchupTable({ detail }: { detail: StreakPickDetail }) {
             <tbody>
               {rows.map((g) => (
                 <tr key={`${g.date}-${g.opponent_abbr}`}>
-                  <td className="mono">{g.date}</td>
+                  <td className="mono">{fmtShortDate(g.date)}</td>
                   <td>{g.opponent_abbr}</td>
                   <td className="mono text-right">{g.value}</td>
                   <td className="mono text-right">{g.minutes != null ? Math.round(g.minutes) : '—'}</td>
                   <td className="mono text-right">{g.opponent_player_minutes != null ? Math.round(g.opponent_player_minutes) : '—'}</td>
-                  <td>{g.result ? <span className={`badge ${g.result === 'hit' ? 'badge-ai' : 'badge-pending'}`}>{g.result}</span> : '—'}</td>
+                  <td>{g.result ? <span className={`badge ${g.result === 'hit' ? 'badge-ai' : 'badge-pending'}`}>{RESULT_TEXT[g.result]}</span> : '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -149,6 +152,7 @@ export default function StreakPlayerCard({ pickId, initialPick, onClose, showGam
       <DialogBackdrop className="fixed inset-0 bg-black/70" />
       <div className="fixed inset-0 flex items-stretch sm:items-center justify-center sm:p-4">
         <DialogPanel
+          data-testid="streak-card-panel"
           className="w-full sm:max-w-[880px] h-full sm:h-auto sm:max-h-[92vh] overflow-y-auto sm:rounded-xl border border-[var(--border-strong)] shadow-2xl"
           style={{ background: 'var(--surface)', padding: 20, position: 'relative' }}
         >
@@ -169,13 +173,13 @@ export default function StreakPlayerCard({ pickId, initialPick, onClose, showGam
               <Skeleton h={250} /><Skeleton h={190} /><Skeleton h={290} />
             </div>
           ) : (
-            <div style={{ display: 'grid', gap: 24, marginTop: 20 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 24, marginTop: 20 }}>
               <Last10Chart log={detail.game_log} line={detail.pick.line} />
               <section data-testid="streak-scorecard" aria-label="Five-filter scorecard">
                 <h3 style={{ ...label, margin: '0 0 8px' }}>Five filters <span className="mono" style={{ textTransform: 'none', letterSpacing: 0 }}>· bar at {Math.round(PASS_RATE * 100)}%</span></h3>
                 <BreakdownBars items={scorecardItems(detail.pick)} scale={{ max: 1 }} threshold={{ value: PASS_RATE, label: '90% bar' }} />
               </section>
-              <SeasonLogChart log={detail.game_log} line={detail.pick.line} />
+              <SeasonLogChart log={detail.game_log} line={detail.pick.line} pick={detail.pick} />
               <LadderChart ladder={detail.ladder} />
               <MatchupTable detail={detail} />
             </div>

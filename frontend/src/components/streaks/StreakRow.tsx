@@ -2,15 +2,13 @@
 
 import { AlertTriangle } from 'lucide-react';
 import type { StreakPick } from '@/lib/api/streaks';
-import { bookLabel, filterChip, nearMissText, propLabel, warningText, withdrawnText } from '@/lib/streakDisplay';
+import { EDGE_TITLE, RESULT_TEXT, bookLabel, filterChip, fmtEdge, nearMissText, propLabel, warningText, withdrawnText } from '@/lib/streakDisplay';
 import { fmtOdds } from '@/lib/yetai-format';
 import { fmtEtTip } from '@/lib/easternDate';
 import { gamblyLegFromProp } from '@/lib/gambly';
 import PlayerHeadshot from '@/components/yetai/PlayerHeadshot';
 import GambleItButton from '@/components/yetai/GambleItButton';
 import { TeamGlyph } from '@/components/yetai/primitives';
-
-const RESULT_TEXT = { hit: 'Hit', miss: 'Miss', push: 'Push' } as const;
 
 export default function StreakRow({
   pick,
@@ -27,7 +25,7 @@ export default function StreakRow({
       ? pick
       : null;
   const missText = pick.tier === 'near_miss' ? nearMissText(pick) : '';
-  const warning = pick.warnings[0];
+  const warnings = pick.warnings.map(warningText).join(' · ');
   return (
     <li className={`sb-row${withdrawn ? ' is-withdrawn' : ''}`} data-testid="streak-row">
       <div className="sb-who">
@@ -48,7 +46,7 @@ export default function StreakRow({
         <span className="sb-price">{pick.price != null ? fmtOdds(pick.price) : '—'}</span>
         {pick.book ? <span className="sb-book">{bookLabel(pick.book)}</span> : null}
         {betterBest ? (
-          <span className="sb-best">best {fmtOdds(betterBest.best_price as number)} {bookLabel(betterBest.best_book)}</span>
+          <span className="sb-best"><span className="sb-best-label">Best</span> {fmtOdds(betterBest.best_price as number)} {bookLabel(betterBest.best_book)}</span>
         ) : null}
       </div>
       <div className="sb-chips" role="group" aria-label="Filter hit rates">
@@ -65,8 +63,8 @@ export default function StreakRow({
           );
         })}
       </div>
-      <div className="sb-edge" title="Model hit rate minus implied probability">
-        {pick.edge != null ? `${pick.edge >= 0 ? '+' : ''}${pick.edge.toFixed(1)} pts` : ''}
+      <div className="sb-edge" title={EDGE_TITLE}>
+        {fmtEdge(pick.edge)}
       </div>
       <div className="sb-actions">
         {isPast && pick.result ? (
@@ -81,13 +79,18 @@ export default function StreakRow({
           />
         ) : null}
       </div>
-      {warning && !withdrawn ? (
-        <div className="sb-warn sb-detail" style={{ color: 'var(--warn)' }} title={warningText(warning)}>
-          <AlertTriangle size={13} aria-hidden /> {warningText(warning)}
-        </div>
-      ) : null}
-      {withdrawn ? <div className="sb-detail">Withdrawn: {withdrawnText(pick.withdrawn_reason as string)}</div> : null}
-      {missText && !withdrawn ? <div className="sb-detail">Near miss: {missText}</div> : null}
+      {withdrawn ? (
+        <div className="sb-detail"><span className="badge badge-loss">Withdrawn · {withdrawnText(pick.withdrawn_reason as string)}</span></div>
+      ) : (
+        <>
+          {missText ? <div className="sb-detail">Near miss: {missText}</div> : null}
+          {warnings ? (
+            <div className="sb-detail sb-warn" title={warnings}>
+              <AlertTriangle size={13} aria-hidden /> {warnings}
+            </div>
+          ) : null}
+        </>
+      )}
     </li>
   );
 }

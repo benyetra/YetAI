@@ -63,8 +63,11 @@ for (const s of SIZES) {
       await expect(dialog.getByTestId('streak-matchup')).toBeVisible();
       await shoot(page, 'card');
       if (s.mobile) {
-        await dialog.getByTestId('streak-ladder').scrollIntoViewIfNeeded();
+        const panel = page.getByTestId('streak-card-panel');
+        await panel.evaluate((el) => { el.scrollTop = (document.querySelector('[data-testid="streak-ladder"]') as HTMLElement).offsetTop - 60; });
         await shoot(page, 'card', { suffix: '-scrolled' });
+        await panel.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+        await shoot(page, 'card', { suffix: '-bottom' });
       } else {
         await shoot(page, 'card', { fullPage: true, suffix: '-full' });
       }

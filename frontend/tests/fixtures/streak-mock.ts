@@ -34,10 +34,9 @@ export async function mockStreaks(page: Page, mode: StreakMode = {}): Promise<st
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route('**/api/**', (route) => json(route, 200, { status: 'success' }));
   await page.route('**/api/auth/me', (route) => json(route, 200, { status: 'success', user }));
-  // Headshots are external: answer with a 1px PNG so nothing hits the network.
-  await page.route('https://cdn.nba.com/**', (route) =>
-    route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') }));
-  await page.route('**/api/v1/nba/streaks**', (route) => {
+  // Headshots are external: abort so PlayerHeadshot's initials fallback shows (never a flat disc).
+  await page.route('https://cdn.nba.com/**', (route) => route.abort());
+  await page.route(/\/api\/v1\/nba\/streaks/, (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
     if (path.endsWith('/streaks/record')) return json(route, 200, streakRecordFixture);
@@ -67,6 +66,7 @@ export const fixtures = { streakBoardFixture, streakEmptyBoardFixture, streakGra
 export function collectErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`));
+  // Aborted headshot requests log "Failed to load resource": expected, that is how the fallback is exercised.
+  page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(`console: ${m.text()}`));
   return errors;
 }

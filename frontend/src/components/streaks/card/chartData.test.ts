@@ -1,6 +1,6 @@
 import { streakPickDetailFixture as d } from '../../../../tests/fixtures/streak-finder';
 import type { StreakGameLogEntry } from '@/lib/api/streaks';
-import { last10Rows, seasonRows, highlightCount, ladderRows } from './chartData';
+import { seasonFilterOptions, last10Rows, seasonRows, highlightCount, ladderRows } from './chartData';
 
 const log = d.game_log as unknown as StreakGameLogEntry[];
 
@@ -31,6 +31,19 @@ describe('chartData', () => {
     const rows = ladderRows([...d.ladder].reverse() as never);
     expect(rows.map((r) => r.key)).toEqual(['-3', '-2', '-1', '0', '1', '2', '3']);
     expect(rows.filter((r) => r.today)).toHaveLength(1);
-    rows.forEach((r) => expect(r.tone).toBe(r.rate >= 0.9 ? 'pass' : r.rate >= 0.8 ? 'near' : 'neutral'));
+    rows.forEach((r) => expect(r.tone).toBe((r.rate ?? 0) >= 0.9 ? 'pass' : (r.rate ?? 0) >= 0.8 ? 'near' : 'neutral'));
+  });
+  it('ladder rate null reads "—", not 0%', () => {
+    const [r] = ladderRows([{ offset: 0, line: 24.5, hits: 0, games: 0, rate: null, price: null, book: null }]);
+    expect(r.rate).toBeNull();
+    expect(r.text).toContain('—');
+    expect(r.text).not.toContain('0%');
+  });
+  it('season toggles use the pick\'s own filter labels and counts', () => {
+    const pick = d.pick as never as Parameters<typeof seasonFilterOptions>[0];
+    const o = seasonFilterOptions(pick, log);
+    expect(o.map((x) => x.label)).toEqual(['All', 'vs J. Brunson', 'Away', 'Rested', 'L10']);
+    expect(o[0].count).toBe(log.filter((g) => g.counted).length);
+    expect(o[2].count).toBe(log.filter((g) => g.counted && g.in.venue).length);
   });
 });

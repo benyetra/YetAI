@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import type { StreakGameLogEntry, StreakLadderStep } from '@/lib/api/streaks';
+import type { StreakGameLogEntry, StreakLadderStep, StreakPick } from '@/lib/api/streaks';
 import { PASS_RATE } from '@/lib/streakDisplay';
 import ChartFrame, { Legend, usePrefersReducedMotion } from './ChartFrame';
 import {
-  SEASON_FILTERS, TONE_FILL, barFill, highlightCount, ladderRows, last10Rows, seasonRows,
+  TONE_FILL, seasonFilterOptions, barFill, highlightCount, ladderRows, last10Rows, seasonRows,
   type GameRow, type SeasonFilterKey,
 } from './chartData';
 
@@ -31,7 +31,7 @@ function GameBars({
     <div style={{ width: width ?? '100%', height }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={rows} margin={{ top: 14, right: 8, bottom: 0, left: -18 }} barCategoryGap="18%">
-          <XAxis dataKey="tick" tick={AXIS} tickLine={false} axisLine={{ stroke: 'var(--surface-3)' }} interval={0}
+          <XAxis dataKey="tick" tick={rows.length > 14 ? false : AXIS} tickLine={false} axisLine={{ stroke: 'var(--surface-3)' }} interval={0}
             tickFormatter={(v: string) => v} />
           <YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} domain={[0, (max: number) => Math.max(max, Math.ceil(line) + 2)]} />
           <Tooltip content={<Tip />} cursor={{ fill: 'rgba(255,255,255,0.05)' }} isAnimationActive={false} />
@@ -76,7 +76,8 @@ export function Last10Chart({ log, line }: { log: StreakGameLogEntry[]; line: nu
 
 const BAR_PX = 16;
 
-export function SeasonLogChart({ log, line }: { log: StreakGameLogEntry[]; line: number }) {
+export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[]; line: number; pick: Pick<StreakPick, 'filters' | 'matchup_player'> }) {
+  const options = seasonFilterOptions(pick, log);
   const [filter, setFilter] = useState<SeasonFilterKey>('all');
   const [sel, setSel] = useState<number | null>(null);
   const reduced = usePrefersReducedMotion();
@@ -87,16 +88,21 @@ export function SeasonLogChart({ log, line }: { log: StreakGameLogEntry[]; line:
     <ChartFrame title="Season game log" testId="streak-season" readout={sel != null ? rows[sel]?.text ?? null : null}
       legend={<Legend items={[...HIT_LEGEND, { color: 'var(--text-4)', label: 'Under 10 min (greyed)' }]} />}
       controls={
-        <div role="group" aria-label="Highlight games" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8, alignItems: 'center' }}>
-          {SEASON_FILTERS.map((f) => (
-            <button key={f.key} type="button" aria-pressed={filter === f.key} data-testid={`streak-season-toggle-${f.key}`}
-              onClick={() => setFilter(f.key)} className={`btn btn-sm ${filter === f.key ? 'btn-primary' : ''}`}>
-              {f.label}
-            </button>
-          ))}
-          <span className="mono" style={{ fontSize: 11, color: 'var(--text-3)', marginLeft: 4 }}>
+        <div style={{ marginBottom: 8 }}>
+          <div role="group" aria-label="Highlight games" data-testid="streak-season-toggles"
+            style={{ display: 'flex', flexWrap: 'nowrap', overflowX: 'auto', gap: 2, padding: 2, borderRadius: 8, background: 'var(--surface-2)', border: '1px solid var(--border)', width: 'fit-content', maxWidth: '100%', scrollbarWidth: 'none' }}>
+            {options.map((f) => (
+              <button key={f.key} type="button" aria-pressed={filter === f.key} data-testid={`streak-season-toggle-${f.key}`}
+                onClick={() => setFilter(f.key)}
+                style={{ flex: '0 0 auto', whiteSpace: 'nowrap', border: 0, borderRadius: 6, padding: '5px 10px', fontSize: 12, cursor: 'pointer',
+                  background: filter === f.key ? 'var(--accent)' : 'transparent', color: filter === f.key ? '#fff' : 'var(--text-2)' }}>
+                {f.label} <span className="mono" style={{ opacity: 0.75, marginLeft: 2 }}>{f.count}</span>
+              </button>
+            ))}
+          </div>
+          <div className="mono" style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 6 }}>
             {filter === 'all' ? `${counted} games` : `${behind} of ${counted} games highlighted`}
-          </span>
+          </div>
         </div>
       }
       rows={rows.map((r, i) => ({ label: `${i + 1}`, text: r.text }))}>
@@ -115,7 +121,7 @@ export function LadderChart({ ladder }: { ladder: StreakLadderStep[] }) {
   const rows = ladderRows(ladder);
   const [sel, setSel] = useState<number | null>(null);
   const reduced = usePrefersReducedMotion();
-  const data = rows.map((r) => ({ ...r, pct: Math.round(r.rate * 100) }));
+  const data = rows.map((r) => ({ ...r, pct: r.rate == null ? null : Math.round(r.rate * 100) }));
   return (
     <ChartFrame title="Line ladder" testId="streak-ladder" readout={sel != null ? rows[sel]?.text ?? null : null}
       legend={<Legend items={[{ color: 'var(--win)', label: '≥ 90%' }, { color: 'var(--warn)', label: '80–90%' }, { color: 'var(--text-3)', label: '< 80%' }, { color: LINE_COLOR, label: '90% bar', line: true }]} />}
@@ -131,7 +137,7 @@ export function LadderChart({ ladder }: { ladder: StreakLadderStep[] }) {
               <ReferenceLine y={PASS_RATE * 100} stroke={LINE_COLOR} strokeDasharray="4 3" strokeOpacity={0.8}
                 label={{ value: '90%', position: 'insideTopRight', fill: 'var(--text)', fontSize: 11, fontFamily: 'var(--mono)' }} />
               <Bar dataKey="pct" isAnimationActive={!reduced} radius={[2, 2, 0, 0]} onClick={(_d, i) => setSel(i)} cursor="pointer"
-                label={{ position: 'top', fill: 'var(--text-2)', fontSize: 10, fontFamily: 'var(--mono)', formatter: (v: unknown) => `${v}%` }}>
+                label={{ position: 'top', fill: 'var(--text-2)', stroke: 'none', fontSize: 10, fontFamily: 'var(--mono)', formatter: (v: unknown) => (v == null ? '—' : `${v}%`) }}>
                 {data.map((r) => (
                   <Cell key={r.key} fill={TONE_FILL[r.tone]} stroke={r.today ? 'var(--text)' : 'none'} strokeWidth={r.today ? 2 : 0} />
                 ))}

@@ -44,11 +44,17 @@ describe('normalizers', () => {
     expect(b.picks[0].price).toBeNull();
     expect(b.record.qualified.hit_rate).toBeNull();
     expect(normalizeStreakBoard(null).picks).toEqual([]);
-    expect(normalizeStreakPick(undefined).filters).toEqual([]);
     expect(normalizeStreakRecord({}).by_market).toEqual([]);
-    const d = normalizeStreakPickDetail({});
+    const d = normalizeStreakPickDetail({ pick: { id: 1, player_name: 'A B', market: 'points' } });
     expect(d.game_log).toEqual([]);
     expect(d.ladder).toEqual([]);
+  });
+  it('rejects a malformed pick instead of faking one', () => {
+    for (const bad of [undefined, {}, { id: 1, player_name: 'A', market: '' }, { id: 0, player_name: 'A', market: 'points' }]) {
+      expect(() => normalizeStreakPick(bad)).toThrow(StreakApiError);
+    }
+    expect(() => normalizeStreakPickDetail({})).toThrow(StreakApiError);
+    expect(() => normalizeStreakPickDetail({ pick: {}, game_log: [] })).toThrow(StreakApiError);
   });
   it('maps detail and record fixtures', () => {
     const d = normalizeStreakPickDetail(streakPickDetailFixture);

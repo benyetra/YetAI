@@ -295,14 +295,24 @@ export function normalizeStreakBoard(raw: unknown): StreakBoard {
   };
 }
 
+/** A pick without an id, player and market is a malformed payload, not a pick. */
+function validPick(raw: unknown): StreakPick {
+  const r = rec(raw);
+  const p = normalizePick(r);
+  if (!(p.id > 0) || !p.player_name || !p.market) {
+    throw new StreakApiError(502, 'Malformed pick payload');
+  }
+  return p;
+}
+
 export function normalizeStreakPick(raw: unknown): StreakPick {
-  return normalizePick(rec(raw));
+  return validPick(raw);
 }
 
 export function normalizeStreakPickDetail(raw: unknown): StreakPickDetail {
   const r = rec(raw);
   return {
-    pick: normalizePick(rec(r.pick)),
+    pick: validPick(r.pick),
     game_log: arr(r.game_log).map((g) => ({
       game_id: num(g.game_id),
       date: str(g.date),

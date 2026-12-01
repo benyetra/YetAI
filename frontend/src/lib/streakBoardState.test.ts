@@ -1,4 +1,4 @@
-import { boardApiParams, buildBoardQuery, filterByGame, orderPicks, parseBoardState } from './streakBoardState';
+import { boardApiParams, buildBoardQuery, filterByGame, emptyKind, orderPicks, parseBoardState } from './streakBoardState';
 import type { StreakPick } from './api/streaks';
 
 const TODAY = '2026-11-30';
@@ -35,5 +35,17 @@ describe('streakBoardState', () => {
     const rows = [p(1, 'a'), p(2, 'b'), p(3, 'a')];
     expect(filterByGame(rows, 'a').map((x) => x.id)).toEqual([1, 3]);
     expect(filterByGame(rows, '')).toHaveLength(3);
+  });
+});
+
+describe('emptyKind', () => {
+  const base = parseBoardState({ get: () => null }, '2026-11-30');
+  it('board-empty only when no rows and no active filters', () => {
+    expect(emptyKind(3, base)).toBe('none');
+    expect(emptyKind(0, base)).toBe('board');
+    expect(emptyKind(0, { ...base, side: 'under' })).toBe('filtered');
+    expect(emptyKind(0, { ...base, minPrice: -150 })).toBe('filtered');
+    expect(emptyKind(0, { ...base, market: 'points' })).toBe('filtered');
+    expect(emptyKind(0, { ...base, game: 'g1' })).toBe('filtered');
   });
 });

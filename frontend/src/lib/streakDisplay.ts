@@ -30,7 +30,10 @@ export type FilterChipTone = 'pass' | 'near' | 'fail' | 'low' | 'fallback' | 'of
 export interface FilterChip {
   tone: FilterChipTone;
   label: string;
+  /** Value line shown in the chip: "93%", "2g" (low sample), "vs team" (fallback), "—" (off). */
   value: string;
+  /** Plain hit-rate text ("93%" or "—"), whatever the chip shows. */
+  rateText: string;
   sample: string;
   ariaLabel: string;
   title: string;
@@ -49,17 +52,18 @@ const VERDICT: Record<FilterChipTone, string> = {
 export function filterChip(f: StreakFilter): FilterChip {
   const tone = TONE[f.status] ?? 'off';
   const off = tone === 'off' || f.rate == null;
-  const value = off ? '—' : fmtRate(f.rate);
+  const rateText = off ? '—' : fmtRate(f.rate);
+  const value = tone === 'low' ? `${f.games}g` : tone === 'fallback' ? 'vs team' : rateText;
   const sample = f.games > 0 ? `${f.hits}/${f.games}` : '—';
-  const label = tone === 'fallback' ? `${f.label} · vs team` : f.label;
+  const label = f.label;
   const sampleText = f.games > 0 ? `, ${f.hits} of ${f.games} games` : ', no games';
   const verdict = VERDICT[tone];
   const note = f.note && tone !== 'fallback' ? ` (${f.note})` : '';
   const ariaLabel = off
     ? `${f.label} ${verdict}${note}`
-    : `${f.label} ${value}${sampleText}, ${verdict}${note}`;
-  const title = off ? `${f.label}: ${verdict}` : `${f.label} ${value} · ${sample} games · ${verdict}${note}`;
-  return { tone, label, value, sample, ariaLabel, title, icon: ICON[tone] };
+    : `${f.label} ${rateText}${sampleText}, ${verdict}${note}`;
+  const title = off ? `${f.label}: ${verdict}` : `${f.label} ${rateText} · ${sample} games · ${verdict}${note}`;
+  return { tone, label, value, rateText, sample, ariaLabel, title, icon: ICON[tone] };
 }
 
 const MARKET_SHORT: Record<string, string> = {
@@ -102,5 +106,32 @@ export function withdrawnText(code: string): string {
 }
 
 export function bookLabel(book: string | null | undefined): string {
-  return bookName(book) ?? '';
+  const raw = String(book ?? '').trim();
+  if (!raw) return '';
+  const name = bookName(raw) ?? raw;
+  // Unmapped keys ("caesars") come back as-is: capitalise them.
+  return name === raw ? name.charAt(0).toUpperCase() + name.slice(1) : name;
+}
+
+/** Edge is a rate difference, so it reads in percentage points: 0.306 -> "+30.6 pts". */
+export function fmtEdge(edge: number | null | undefined): string {
+  if (edge == null || !Number.isFinite(edge)) return '';
+  const pts = Math.round(edge * 1000) / 10;
+  return `${pts >= 0 ? '+' : '−'}${Math.abs(pts).toFixed(1)} pts`;
+}
+export const EDGE_TITLE = 'Edge: weakest filter hit rate minus implied probability at the posted price';
+
+/** "Jan 14, 2026" for an ISO date (no timezone shift). */
+export function fmtShortDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!m) return iso;
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1];
+  return mon ? `${mon} ${Number(m[3])}, ${m[1]}` : iso;
+}
+
+export const RESULT_TEXT = { hit: 'Hit', miss: 'Miss', push: 'Push' } as const;
+
+/** Money line "+5.0u" / "−1.2u" with the sign as text. */
+export function fmtSigned(n: number, suffix: string, digits = 1): string {
+  return `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(digits)}${suffix}`;
 }

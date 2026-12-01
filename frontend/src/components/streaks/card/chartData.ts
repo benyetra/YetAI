@@ -1,6 +1,6 @@
-import type { StreakGameLogEntry, StreakLadderStep, StreakResult } from '@/lib/api/streaks';
+import type { StreakGameLogEntry, StreakLadderStep, StreakPick, StreakResult } from '@/lib/api/streaks';
 import { fmtOdds } from '@/lib/yetai-format';
-import { bookLabel, rateTone, type RateTone } from '@/lib/streakDisplay';
+import { bookLabel, fmtRate, rateTone, type RateTone } from '@/lib/streakDisplay';
 
 export type SeasonFilterKey = 'all' | 'position' | 'venue' | 'rest' | 'l10';
 
@@ -51,13 +51,28 @@ export function last10Rows(log: StreakGameLogEntry[]): GameRow[] {
   return log.filter((g) => g.counted).slice(-10).map((g) => toRow(g));
 }
 
-export const SEASON_FILTERS: { key: SeasonFilterKey; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'position', label: 'vs starter' },
-  { key: 'venue', label: 'Home/Away' },
-  { key: 'rest', label: 'B2B/Rested' },
-  { key: 'l10', label: 'L10' },
-];
+export interface SeasonFilterOption { key: SeasonFilterKey; label: string; count: number }
+
+const shortName = (n: string) => {
+  const parts = n.trim().split(/\s+/);
+  return parts.length > 1 ? `${parts[0][0]}. ${parts.slice(1).join(' ')}` : n;
+};
+
+/** Toggle options named after this pick's own filters ("vs J. Brunson", "Away", "Rested"), each with its game count. */
+export function seasonFilterOptions(pick: Pick<StreakPick, 'filters' | 'matchup_player'>, log: StreakGameLogEntry[]): SeasonFilterOption[] {
+  const counted = log.filter((g) => g.counted);
+  const f = (key: string) => pick.filters.find((x) => x.key === key);
+  const count = (key: string) => counted.filter((g) => g.in?.[key] === true).length;
+  const pos = f('position');
+  const vs = pos?.note && pos.note !== 'vs team' ? pos.note : pick.matchup_player ? `vs ${shortName(pick.matchup_player.name)}` : 'vs starter';
+  return [
+    { key: 'all', label: 'All', count: counted.length },
+    { key: 'position', label: vs, count: count('position') },
+    { key: 'venue', label: f('venue')?.label ?? 'Home/Away', count: count('venue') },
+    { key: 'rest', label: f('rest')?.label ?? 'Rested', count: count('rest') },
+    { key: 'l10', label: f('l10')?.label ?? 'L10', count: count('l10') },
+  ];
+}
 
 /** Every game as a bar; the active toggle highlights games behind that filter and dims the rest. */
 export function seasonRows(log: StreakGameLogEntry[], filter: SeasonFilterKey): GameRow[] {
@@ -72,7 +87,8 @@ export interface LadderRow {
   key: string;
   label: string;
   line: number;
-  rate: number;
+  /** null when no games at that line (shown as "—", never 0%). */
+  rate: number | null;
   tone: RateTone;
   today: boolean;
   price: string | null;
@@ -84,7 +100,7 @@ export function ladderRows(ladder: StreakLadderStep[]): LadderRow[] {
   return [...ladder]
     .sort((a, b) => a.offset - b.offset)
     .map((s) => {
-      const rate = s.rate ?? 0;
+      const rate = s.rate;
       const price = s.price != null ? `${fmtOdds(s.price)}${s.book ? ` ${bookLabel(s.book)}` : ''}` : null;
       const sample = `${s.hits}/${s.games}`;
       return {
@@ -96,7 +112,7 @@ export function ladderRows(ladder: StreakLadderStep[]): LadderRow[] {
         today: s.offset === 0,
         price,
         sample,
-        text: `Line ${s.line}${s.offset === 0 ? ' (today)' : ''}: ${Math.round(rate * 100)}% · ${sample}${price ? ` · ${price}` : ' · no price'}`,
+        text: `Line ${s.line}${s.offset === 0 ? ' (today)' : ''}: ${fmtRate(rate)} · ${sample}${price ? ` · ${price}` : ' · no price'}`,
       };
     });
 }

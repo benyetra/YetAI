@@ -70,3 +70,9 @@ export function orderPicks(picks: StreakPick[]): StreakPick[] {
 export function filterByGame(picks: StreakPick[], eventId: string): StreakPick[] {
   return eventId ? picks.filter((p) => p.event_id === eventId) : picks;
 }
+
+/** Which empty state to show: 'none' when rows exist; 'filtered' when filters hide everything; 'board' when the board itself is empty. */
+export function emptyKind(shownCount: number, s: BoardState): 'none' | 'filtered' | 'board' {
+  if (shownCount > 0) return 'none';
+  return hasActiveFilters(s) ? 'filtered' : 'board';
+}

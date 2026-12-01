@@ -11,7 +11,7 @@ import StreakRow from './StreakRow';
 import { StreakApiError, fetchStreakBoard, fetchStreakRecord, type StreakBoard as Board, type StreakBoardRecord, type StreakPick } from '@/lib/api/streaks';
 import { easternIso } from '@/lib/easternDate';
 import {
-  boardApiParams, buildBoardQuery, filterByGame, hasActiveFilters, orderPicks, parseBoardState, type BoardState,
+  boardApiParams, buildBoardQuery, emptyKind, filterByGame, hasActiveFilters, orderPicks, parseBoardState, type BoardState,
 } from '@/lib/streakBoardState';
 
 export default function StreakBoard({ onUpgrade, showGamble = true }: { onUpgrade: () => void; showGamble?: boolean }) {
@@ -71,7 +71,7 @@ export default function StreakBoard({ onUpgrade, showGamble = true }: { onUpgrad
     ['qualified', 'Qualified', counts?.qualified],
     ['near_miss', 'Near Miss', counts?.near_miss],
   ];
-  const boardEmpty = !loading && (board?.picks.length ?? 0) === 0;
+  const empty = emptyKind(picks.length, state);
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
@@ -99,7 +99,7 @@ export default function StreakBoard({ onUpgrade, showGamble = true }: { onUpgrad
           </ul>
         ) : picks.length === 0 ? (
           <div style={{ padding: 24 }}>
-            {boardEmpty ? (
+            {empty === 'board' ? (
               <EmptyState
                 title={state.tab === 'qualified' ? 'No props cleared the bar today' : 'No near misses today'}
                 body={state.tab === 'qualified' ? 'Check the Near Miss tab for props that fell just short.' : undefined}
