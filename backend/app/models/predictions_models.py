@@ -4344,3 +4344,24 @@ class NFLStreakPick(Base):
         Index("ix_nfl_streak_pick_player", "player_id", "season", "week"),
         Index("ix_nfl_streak_pick_run", "season", "week", "run_at"),
     )
+
+
+class NFLSlate(Base):
+    """The open week's games as last loaded from the schedule (the run never guesses a week).
+
+    ``games`` is a list of {home, away, gameday, kickoff (ISO UTC or null), home_rest, away_rest,
+    neutral}. ``availability`` ("reported" | "report_pending") and ``last_run_at`` are set by
+    each run for its week so the API can show them for the latest run.
+    """
+
+    __tablename__ = "pred_nfl_slates"
+
+    id = Column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True)
+    season = Column(Integer, nullable=False)
+    week = Column(Integer, nullable=False)
+    games = Column(JSON, nullable=False)
+    loaded_at = Column(DateTime(timezone=True), nullable=False)
+    availability = Column(Text, nullable=True)
+    last_run_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (UniqueConstraint("season", "week", name="uq_nfl_slate_week"),)
