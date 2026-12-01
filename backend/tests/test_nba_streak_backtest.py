@@ -217,3 +217,17 @@ def test_report_and_unmatched(tmp_path):
     for needle in (CFG.config_version, "5 filters", "Held-out final 1 days", "Coverage",
                    "Sensitivity (not tuned; held-out month shown)", "Wilson"):  # fmt: skip
         assert needle in md
+
+
+def test_matchup_games_found_without_api_game_ids_via_the_shared_helper():
+    # real history leaves api_game_id NULL on many rows: the backtest must match the run's rule
+    a, _ = run(make_db())
+    db = make_db()
+    db.query(RecentGames).update({"api_game_id": None})
+    db.commit()
+    b, _ = run(db)
+    key = ("position_status", "position_hits", "position_games", "tier")
+    assert [tuple(r[k] for k in key) for r in b] == [
+        tuple(r[k] for k in key) for r in a
+    ]
+    assert b[0]["position_status"] == "pass" and b[0]["position_games"] > 0
