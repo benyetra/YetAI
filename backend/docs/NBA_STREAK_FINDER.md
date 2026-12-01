@@ -98,7 +98,26 @@ Full shapes: `docs/api/openapi*.json`.
 
 ## Go-live runbook
 
-1. `cd backend && alembic upgrade head` (adds `pred_recent_games` columns `team_id`, `started`, `days_rest`, `position`, and `pred_nba_streak_picks`).
+**Deploy order (read first).** `RecentGames` maps four new columns, so every query on
+`pred_recent_games` (box-score ETL, every NBA projector, grading) fails until migration
+`20261130_recent_games_streak_cols` has run. In this repo migrations reach production through
+`.github/workflows/railway-production-deploy.yml`: on a push to `main` touching `backend/**` (or
+`workflow_dispatch`) its `migrate` job runs `alembic upgrade head` against the Railway database, and
+`deploy-api` (API + celery-worker `railway up`) has `needs: migrate`, so the new code is only deployed
+after the migrations succeed (same mechanism as #191; see `docs/build-2026-11-18.md` "Deploy order").
+`railway.json` has no release command, so nothing else migrates. Therefore:
+- Merge through that workflow only. No manual `railway up`, no service redeploy of a new image, no
+  Railway dashboard GitHub auto-deploy of this commit before the migrate job has finished (if the
+  Railway services are set to auto-deploy from GitHub, turn that off for this merge or migrate first).
+- If deploying any other way, run the migrations against production **before** merging:
+  `cd backend && DATABASE_URL="$(python3 scripts/resolve_railway_database_url.py)" alembic upgrade head`
+  (safe ahead of the code: nullable columns and a new table only; old code ignores them).
+- The migrations use a 5 s lock timeout; merge outside the NBA refresh windows (03:30, 10:30, 12:00,
+  17:00, 18:30 ET) so a held lock does not fail the deploy.
+
+1. Merge via the deploy workflow; confirm the `migrate` job log shows `alembic current` =
+   `20261130_nba_streak_picks` (adds `pred_recent_games` columns `team_id`, `started`, `days_rest`,
+   `position`, and the `pred_nba_streak_picks` table).
 2. Backfill the context columns: `PYTHONPATH=. python scripts/nba_streak_backfill.py` (dry run, default), then `--apply` (optionally `--since YYYY-MM-DD`).
 3. Set `NBA_STREAK_FINDER_ENABLED=admin`; deploy.
 4. Check the board as an admin by 11:00 ET: games present, lines recent, positions/starters sensible, no unmatched-name spike in logs.
