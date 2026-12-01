@@ -22,6 +22,8 @@
   --win-soft: rgba(52, 211, 153, 0.12);
   --loss: #F87171;
   --loss-soft: rgba(248, 113, 113, 0.12);
+  --warn: #F5A524;
+  --warn-soft: rgba(245, 165, 36, 0.14);
   --live: #FB923C;
   --live-soft: rgba(251, 146, 60, 0.14);
   --gold: #E8C57A;

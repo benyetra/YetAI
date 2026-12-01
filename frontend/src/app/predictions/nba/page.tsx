@@ -1,5 +1,8 @@
 'use client';
 
+import Link from 'next/link';
+import { useAuth } from '@/components/Auth';
+import { isStreakFinderUiEnabled } from '@/lib/streakDisplay';
 import AccuracySummary from '@/components/yetai/AccuracySummary';
 import GameProjectionsSection from '@/components/yetai/GameProjectionsSection';
 import SportPredictionsPage from '@/components/yetai/SportPredictionsPage';
@@ -76,6 +79,8 @@ const PROP_GROUPS = [
 ];
 
 export default function NBAPredictionsPage() {
+  const { user } = useAuth();
+  const showStreaks = isStreakFinderUiEnabled() || !!user?.is_admin;
   return (
     <SportPredictionsPage
       sport="nba"
@@ -91,6 +96,13 @@ export default function NBAPredictionsPage() {
         />
       )}
       accuracySummary={({ date }) => <AccuracySummary sport="nba" date={date} />}
+      headerExtra={
+        showStreaks ? (
+          <Link href="/predictions/nba/streaks" className="btn btn-sm">
+            Streak Finder
+          </Link>
+        ) : null
+      }
       groups={PROP_GROUPS}
       discoveryGroups={NBA_DISCOVERY_GROUPS}
     />

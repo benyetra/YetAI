@@ -106,6 +106,17 @@ export function nflLogoSlug(teamNameOrAbbr: string): string | null {
   return trimmed.replace(/\s+/g, '_').replace(/\./g, '').toLowerCase();
 }
 
+/** NBA.com tricodes (what the backend sends) that differ from ESPN's abbreviations (registry keys). */
+const NBA_TRICODE_TO_ESPN: Record<string, string> = {
+  GSW: 'GS', NOP: 'NO', NYK: 'NY', SAS: 'SA', UTA: 'UTAH', WAS: 'WSH',
+};
+
+/** Upper-cased abbreviation in the registry's (ESPN) spelling for this league. */
+export function registryAbbr(league: string | null, abbr: string): string {
+  const upper = abbr.trim().toUpperCase();
+  return league === 'nba' ? (NBA_TRICODE_TO_ESPN[upper] ?? upper) : upper;
+}
+
 function resolveEspnStem(
   league: EspnLogoLeague,
   name: string,
@@ -114,10 +125,10 @@ function resolveEspnStem(
   const reg = ESPN_TEAM_LOGO_REGISTRY[league];
   const slug = normalizeTeamSlug(name);
   if (slug && reg.byName[slug]) return reg.byName[slug];
-  const upper = (abbr || '').trim().toUpperCase();
+  const upper = registryAbbr(league, abbr || '');
   if (upper && reg.byAbbr[upper]) return reg.byAbbr[upper];
   if (name.length <= 4) {
-    const fromAbbr = reg.byAbbr[name.trim().toUpperCase()];
+    const fromAbbr = reg.byAbbr[registryAbbr(league, name)];
     if (fromAbbr) return fromAbbr;
   }
   return null;

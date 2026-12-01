@@ -128,6 +128,12 @@ celery_app.conf.beat_schedule = {
         "schedule": crontab(hour=18, minute=30),  # ET (celery tz)
         "options": {"expires": 3600},
     },
+    # Streak Finder board (no Odds API credits); NBA_STREAK_FINDER_ENABLED gates it.
+    "nba-streak-finder": {
+        "task": "app.tasks.etl_pipeline.nba.streak_finder",
+        "schedule": crontab(hour=10, minute=30),  # ET (celery tz)
+        "options": {"expires": 3600},
+    },
     # Closing prop lines: one call per NBA event in the ~25 min before tip-off. Runs that
     # find no event in the window cost nothing (the events list is free), so the window
     # also covers weekend afternoon tips.

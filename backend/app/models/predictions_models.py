@@ -19,6 +19,7 @@ from sqlalchemy import (
     Integer,
     JSON,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -1227,6 +1228,11 @@ class RecentGames(Base):
     home_game = Column(Boolean, nullable=True)  # True if home game, False if away
     # API-Sports game id: identifies the game regardless of which date it was filed under
     api_game_id = Column(Integer, nullable=True)
+    # Streak Finder context (migration 20261130_recent_games_streak_cols)
+    team_id = Column(Integer, nullable=True)  # NBA.com id of the player's team
+    started = Column(Boolean, nullable=True)
+    days_rest = Column(SmallInteger, nullable=True)  # NULL: first row / new season
+    position = Column(String(8), nullable=True)  # raw API-Sports `pos`
 
     # Advanced metrics
     true_shooting_percentage = Column(Float, nullable=True)
@@ -4053,6 +4059,74 @@ class NBAPropShadow(Base):
 
     __table_args__ = (
         UniqueConstraint("date", "player_id", "stat", name="uq_nba_prop_shadow"),
+    )
+
+
+class StreakPick(Base):
+    """Streak Finder board row: one per (game_date, player, market, run).
+
+    Written by app/services/etl/nba/streak_finder.py. Times: run_at/graded_at are
+    tz-aware, commence_time is naive UTC.
+    """
+
+    __tablename__ = "pred_nba_streak_picks"
+
+    id = Column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True)
+    game_date = Column(Date, nullable=False)
+    run_at = Column(DateTime(timezone=True), nullable=False)
+    player_id = Column(Integer, nullable=False)
+    player_name = Column(Text, nullable=True)
+    team_id = Column(Integer, nullable=True)
+    api_game_id = Column(Integer, nullable=True)
+    opponent_team_id = Column(Integer, nullable=True)
+    is_home = Column(Boolean, nullable=True)
+    event_id = Column(Text, nullable=True)
+    commence_time = Column(DateTime, nullable=True)
+    market = Column(Text, nullable=False)
+    side = Column(Text, nullable=False)
+    line = Column(Numeric(asdecimal=False), nullable=True)
+    price = Column(Integer, nullable=True)
+    book = Column(Text, nullable=True)
+    best_price = Column(Integer, nullable=True)
+    best_book = Column(Text, nullable=True)
+    current_line = Column(Numeric(asdecimal=False), nullable=True)
+    current_price = Column(Integer, nullable=True)
+    tier = Column(Text, nullable=False)
+    near_miss_reason = Column(Text, nullable=True)
+    filters = Column(JSON().with_variant(JSONB(), "postgresql"), nullable=True)
+    warnings = Column(JSON().with_variant(JSONB(), "postgresql"), nullable=True)
+    matchup_player_id = Column(Integer, nullable=True)
+    matchup_source = Column(Text, nullable=True)
+    min_rate = Column(Numeric(asdecimal=False), nullable=True)
+    implied_prob = Column(Numeric(asdecimal=False), nullable=True)
+    edge = Column(Numeric(asdecimal=False), nullable=True)
+    rank_score = Column(Numeric(asdecimal=False), nullable=True)
+    total_games = Column(Integer, nullable=True)
+    withdrawn_reason = Column(Text, nullable=True)
+    closing_line = Column(Numeric(asdecimal=False), nullable=True)
+    closing_price = Column(Integer, nullable=True)
+    line_clv = Column(Numeric(asdecimal=False), nullable=True)
+    prob_clv = Column(Numeric(asdecimal=False), nullable=True)
+    actual_value = Column(Numeric(asdecimal=False), nullable=True)
+    result = Column(Text, nullable=True)
+    graded_at = Column(DateTime(timezone=True), nullable=True)
+    config_version = Column(Text, nullable=True)
+
+    __table_args__ = (
+        # side + tier let a run hold a carried (withdrawn) row beside its own scored row of the
+        # same prop: the old side after a flip, or the shown row when the prop scores 'none' now.
+        UniqueConstraint(
+            "game_date",
+            "player_id",
+            "market",
+            "run_at",
+            "side",
+            "tier",
+            name="uq_nba_streak_pick_run",
+        ),
+        Index("ix_nba_streak_pick_board", "game_date", "tier", rank_score.desc()),
+        Index("ix_nba_streak_pick_player", "player_id", "game_date"),
+        Index("ix_nba_streak_pick_run", "game_date", "run_at"),
     )
 
 

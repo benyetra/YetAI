@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../styles/yetai-design.css";
+@import "../styles/streak-board.css";
 
 /* Tailwind v4 — Geist sans for UI, Geist Mono for numerics */
 @theme {

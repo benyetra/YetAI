@@ -199,6 +199,18 @@ def nba_residual_shadow():
         return {"status": "error", "error": f"{type(e).__name__}: {e}"}
 
 
+@celery_app.task(name="app.tasks.etl_pipeline.nba.streak_finder")
+def nba_streak_finder():
+    """Streak Finder board build/re-score/grade; never raises, not critical."""
+    try:
+        from app.services.etl.nba.streak_finder import run
+
+        return run()
+    except Exception as e:
+        logger.exception("streak finder failed")
+        return {"status": "error", "error": f"{type(e).__name__}: {e}"}
+
+
 @celery_app.task(name="app.tasks.etl_pipeline.nba.generate_rebounds_predictions")
 def nba_generate_rebounds_predictions():
     from app.services.etl.nba.generate_rebounds_predictions import run
@@ -539,6 +551,7 @@ NBA_PHASES = [
         ],
     ),
     ("shadow", [nba_residual_shadow]),
+    ("streak_finder", [nba_streak_finder]),
 ]
 
 
@@ -558,6 +571,7 @@ NBA_PREGAME_PHASES = [
     ),
     ("predictions", dict(NBA_PHASES)["predictions"]),
     ("shadow", dict(NBA_PHASES)["shadow"]),
+    ("streak_finder", [nba_streak_finder]),
 ]
 
 

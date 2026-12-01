@@ -84,6 +84,17 @@ PYTHONPATH=. .venv/bin/python scripts/nba_season_rollover_repair.py verify
 
 Roster vs ESPN, offseason rows, misattributed ids. Each October add opening night to `app/services/etl/nba/_season.py`. See `backend/docs/NBA_ML_OPS.md`.
 
+## NBA Streak Finder (no deploy)
+
+Rules-based historical-evidence board for NBA props (not a proven edge). Off by default: `NBA_STREAK_FINDER_ENABLED` = `0` / `admin` / `1`.
+
+```bash
+cd backend
+DATABASE_URL=<local db> PYTHONPATH=. .venv/bin/python scripts/nba_streak_backtest.py --start 2025-11-15 --end 2026-04-12 --markets rebounds,assists --t-minus 360
+```
+
+Rules, config, flags, runbook: `backend/docs/NBA_STREAK_FINDER.md`. Backtest: `docs/streak-finder-backtest-2026-11-30.md`.
+
 ## NFL backtest (no deploy)
 
 ```bash
