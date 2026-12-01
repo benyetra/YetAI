@@ -4223,3 +4223,51 @@ class FairPriceWeights(Base):
     __table_args__ = (
         UniqueConstraint("version", "sport", "market", name="uq_fair_price_weights"),
     )
+
+
+class NFLPlayerGame(Base):
+    """One NFL player's stat line for one game, from nflverse weekly stats + schedules + snaps.
+
+    The stored history the NFL Streak Finder scores against (nothing else persists NFL box
+    scores). Written by app/services/etl/nfl/update_player_games.py. ``player_id`` is the GSIS
+    id; ``team``/``opponent`` are nflverse abbreviations; ``kickoff`` is naive UTC.
+    """
+
+    __tablename__ = "pred_nfl_player_games"
+
+    id = Column(Integer, primary_key=True)
+    player_id = Column(String(20), nullable=False)
+    player_name = Column(String(120))
+    position = Column(String(8))
+    season = Column(Integer, nullable=False)
+    week = Column(Integer, nullable=False)
+    season_type = Column(String(8))  # REG / POST
+    game_date = Column(Date, nullable=False)
+    kickoff = Column(DateTime)
+    team = Column(String(4))
+    opponent = Column(String(4))
+    is_home = Column(Boolean)
+    days_rest = Column(SmallInteger)  # the team's days since its previous game
+    attempts = Column(Integer)
+    completions = Column(Integer)
+    passing_yards = Column(Float)
+    passing_tds = Column(Integer)
+    interceptions = Column(Integer)
+    carries = Column(Integer)
+    rushing_yards = Column(Float)
+    rushing_tds = Column(Integer)
+    targets = Column(Integer)
+    receptions = Column(Integer)
+    receiving_yards = Column(Float)
+    receiving_tds = Column(Integer)
+    offense_snaps = Column(Integer)
+    offense_pct = Column(Float)  # 0-1 share of the team's offensive snaps
+    headshot_url = Column(String(255))
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("player_id", "season", "week", name="uq_nfl_player_game"),
+        Index("ix_nfl_player_game_player_date", "player_id", "game_date"),
+        Index("ix_nfl_player_game_season_week", "season", "week"),
+        Index("ix_nfl_player_game_opp", "opponent", "season"),
+    )
