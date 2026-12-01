@@ -1,10 +1,10 @@
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import {
   streakBoardFixture, streakEmptyBoardFixture, streakGradedBoardFixture,
   streakGradedPickDetailFixture, streakPickDetailFixture, streakRecordFixture,
 } from './streak-finder';
 
-type Json = Record<string, any>;
+type Json = Record<string, unknown>;
 export type StreakMode = {
   board?: Json;
   /** Override the board response status/body (paywall, disabled). */
@@ -30,7 +30,7 @@ export async function mockStreaks(page: Page, mode: StreakMode = {}): Promise<st
     },
     { token: authToken(), u: user },
   );
-  const json = (route: any, status: number, body: unknown) =>
+  const json = (route: Route, status: number, body: unknown) =>
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route('**/api/**', (route) => json(route, 200, { status: 'success' }));
   await page.route('**/api/auth/me', (route) => json(route, 200, { status: 'success', user }));

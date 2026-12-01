@@ -169,7 +169,7 @@ test.describe('Streak Finder', () => {
   });
 
   test('missing record falls back to the record endpoint', async ({ page }) => {
-    const board = { ...fixtures.streakBoardFixture } as any;
+    const board = { ...fixtures.streakBoardFixture } as Record<string, unknown>;
     delete board.record;
     await open(page, URL, { board });
     await expect(page.getByTestId('streak-record')).toContainText('30–10–1');
@@ -195,8 +195,8 @@ test.describe('Streak Finder', () => {
   });
 
   test('engine-shaped payload renders (withdrawn last, null matchup player, null ladder rate)', async ({ page }) => {
-    const board = engine.board as any;
-    const card = engine.cards[0] as any;
+    const board = engine.board as Record<string, unknown>;
+    const card = engine.cards[0] as Record<string, unknown>;
     const { errors } = await open(page, `${URL}?tab=near_miss`, { board, detail: card });
     await expect(rows(page).first()).toBeVisible();
     // withdrawn pick (rank null) sorts after live ones and is labelled
