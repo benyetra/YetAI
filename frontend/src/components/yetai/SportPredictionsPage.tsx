@@ -60,6 +60,7 @@ export default function SportPredictionsPage({
   discoveryGroups,
   topSection,
   accuracySummary,
+  headerExtra,
 }: {
   sport: PredictionSport;
   leagueLabel: string;
@@ -74,6 +75,8 @@ export default function SportPredictionsPage({
     isPastDate: boolean;
   }) => ReactNode;
   accuracySummary?: (ctx: GroupsContext) => ReactNode;
+  /** Optional node (e.g. a link) rendered beside the header actions. */
+  headerExtra?: ReactNode;
 }) {
   const { isAuthenticated, loading: authLoading } = useAuth();
   const router = useRouter();
@@ -225,6 +228,7 @@ export default function SportPredictionsPage({
               <Crown size={12} /> PRO
             </span>
             <LeagueChip league={leagueLabel} />
+            {headerExtra}
             {dateControl}
           </>
         }
