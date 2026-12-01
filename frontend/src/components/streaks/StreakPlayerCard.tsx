@@ -1,6 +1,17 @@
 'use client';
 
-import type { StreakPick } from '@/lib/api/streaks';
+import { useEffect, useState } from 'react';
+import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
+import { X } from 'lucide-react';
+import { fetchStreakPick, StreakApiError, type StreakPick, type StreakPickDetail } from '@/lib/api/streaks';
+import { fmtEtTip } from '@/lib/easternDate';
+import { fmtOdds } from '@/lib/yetai-format';
+import { gamblyLegFromProp } from '@/lib/gambly';
+import { PASS_RATE, bookLabel, filterChip, nearMissText, propLabel, warningText, withdrawnText } from '@/lib/streakDisplay';
+import BreakdownBars, { type BreakdownItem } from '@/components/yetai/BreakdownBars';
+import GambleItButton from '@/components/yetai/GambleItButton';
+import PlayerHeadshot from '@/components/yetai/PlayerHeadshot';
+import { LadderChart, Last10Chart, SeasonLogChart } from './card/Charts';
 
 export interface StreakPlayerCardProps {
   pickId: number | null;
@@ -9,7 +20,168 @@ export interface StreakPlayerCardProps {
   showGamble?: boolean;
 }
 
-/** Stub: the card body lands in t3. */
-export default function StreakPlayerCard(props: StreakPlayerCardProps) {
-  return props.pickId == null ? null : null;
+const label = { fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-3)' } as const;
+
+function Skeleton({ h }: { h: number }) {
+  return <div aria-hidden style={{ height: h, borderRadius: 8, background: 'var(--surface-2)' }} />;
+}
+
+export function scorecardItems(pick: StreakPick): BreakdownItem[] {
+  const toItem = (f: StreakPick['filters'][number], separated = false): BreakdownItem => {
+    const c = filterChip(f);
+    const off = c.tone === 'off' || f.rate == null;
+    const tone = c.tone === 'pass' ? 'pass' : c.tone === 'near' ? 'near' : 'neutral';
+    const marker = c.tone === 'low' ? ' · low sample' : c.tone === 'off' ? ' · off' : '';
+    return {
+      key: f.key,
+      label: f.label,
+      sublabel: f.note ?? undefined,
+      profit: 0,
+      value: off ? 0 : (f.rate ?? 0),
+      tone,
+      separated,
+      ariaLabel: c.ariaLabel,
+      rightText: off ? 'off' : `${c.sample} · ${c.value}${marker}`,
+    };
+  };
+  return [...pick.filters.map((f) => toItem(f)), ...pick.info_filters.map((f) => toItem(f, true))];
+}
+
+function Header({ pick, showGamble }: { pick: StreakPick; showGamble?: boolean }) {
+  const better = pick.best_price != null && pick.price != null && pick.best_price > pick.price;
+  const tip = pick.tip_time ? fmtEtTip(pick.tip_time) : '';
+  return (
+    <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+      <PlayerHeadshot playerId={pick.player_id} name={pick.player_name} size={56} />
+      <div style={{ flex: 1, minWidth: 200 }}>
+        <DialogTitle as="h2" style={{ margin: 0, fontSize: 20, fontWeight: 600, color: 'var(--text)' }}>{pick.player_name}</DialogTitle>
+        <div style={{ fontSize: 12.5, color: 'var(--text-3)' }}>
+          {pick.team_abbr} · {pick.matchup}{tip ? ` · ${tip}` : ''}
+        </div>
+        <div className="mono" data-testid="streak-card-prop" style={{ fontSize: 22, fontWeight: 600, margin: '6px 0 2px', color: 'var(--text)' }}>
+          {propLabel(pick)}
+        </div>
+        <div className="mono" style={{ fontSize: 13, color: 'var(--text-2)' }}>
+          {pick.price != null ? `${fmtOdds(pick.price)}${pick.book ? ` @ ${bookLabel(pick.book)}` : ''}` : 'No price'}
+          {better ? <span style={{ color: 'var(--text-3)' }}> · best {fmtOdds(pick.best_price as number)} @ {bookLabel(pick.best_book)}</span> : null}
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
+          <span className={`badge ${pick.tier === 'qualified' ? 'badge-ai' : 'badge-pending'}`} data-testid="streak-card-tier">
+            {pick.tier === 'qualified' ? 'Qualified' : 'Near miss'}
+          </span>
+          {pick.tier === 'near_miss' && nearMissText(pick) ? <span style={{ fontSize: 12, color: 'var(--text-2)' }}>{nearMissText(pick)}</span> : null}
+          {pick.withdrawn_reason ? <span className="badge badge-loss">Withdrawn: {withdrawnText(pick.withdrawn_reason)}</span> : null}
+          {pick.result ? <span className={`badge ${pick.result === 'hit' ? 'badge-win' : pick.result === 'miss' ? 'badge-loss' : 'badge-pending'}`}>{pick.result}{pick.actual_value != null ? ` · ${pick.actual_value}` : ''}</span> : null}
+        </div>
+        {pick.matchup_player ? (
+          <div style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 8 }}>
+            vs {pick.matchup_player.name}
+            {pick.matchup_player.source === 'projected' ? <span style={{ color: 'var(--text-3)' }}> · projected</span> : null}
+          </div>
+        ) : null}
+        {pick.warnings.length ? (
+          <ul style={{ margin: '8px 0 0', padding: 0, listStyle: 'none', fontSize: 12, color: 'var(--warn)' }}>
+            {pick.warnings.map((w) => <li key={w}>⚠ {warningText(w)}</li>)}
+          </ul>
+        ) : null}
+      </div>
+      {showGamble && pick.price != null ? (
+        <GambleItButton legs={[gamblyLegFromProp({ player: pick.player_name, side: pick.side, line: pick.line, market: pick.market, price: pick.price, book: pick.book })]} />
+      ) : null}
+    </div>
+  );
+}
+
+function MatchupTable({ detail }: { detail: StreakPickDetail }) {
+  const rows = detail.matchup_games;
+  return (
+    <section data-testid="streak-matchup" aria-label="Matchup games">
+      <h3 style={{ ...label, margin: '0 0 8px' }}>Matchup games</h3>
+      {rows.length ? (
+        <div className="data-table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr><th>Date</th><th>Opp</th><th className="text-right">{detail.pick.market_label}</th><th className="text-right">Min</th><th className="text-right">Starter min</th><th>Result</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((g) => (
+                <tr key={`${g.date}-${g.opponent_abbr}`}>
+                  <td className="mono">{g.date}</td>
+                  <td>{g.opponent_abbr}</td>
+                  <td className="mono text-right">{g.value}</td>
+                  <td className="mono text-right">{g.minutes != null ? Math.round(g.minutes) : '—'}</td>
+                  <td className="mono text-right">{g.opponent_player_minutes != null ? Math.round(g.opponent_player_minutes) : '—'}</td>
+                  <td>{g.result ? <span className={`badge ${g.result === 'hit' ? 'badge-ai' : 'badge-pending'}`}>{g.result}</span> : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="dim" style={{ fontSize: 13 }}>No games against this matchup starter yet.</p>
+      )}
+    </section>
+  );
+}
+
+export default function StreakPlayerCard({ pickId, initialPick, onClose, showGamble }: StreakPlayerCardProps) {
+  const [detail, setDetail] = useState<StreakPickDetail | null>(null);
+  const [error, setError] = useState<StreakApiError | Error | null>(null);
+
+  useEffect(() => {
+    if (pickId == null) return;
+    let cancelled = false;
+    setDetail(null);
+    setError(null);
+    fetchStreakPick(pickId)
+      .then((d) => { if (!cancelled) setDetail(d); })
+      .catch((e: Error) => { if (!cancelled) setError(e); });
+    return () => { cancelled = true; };
+  }, [pickId]);
+
+  if (pickId == null) return null;
+  const pick = detail?.pick ?? initialPick ?? null;
+  const status = error instanceof StreakApiError ? error.status : 0;
+  const errText = status === 403 ? 'Streak Finder is part of the paid plan.' : status === 404 ? "This pick isn't available any more." : 'Could not load this pick. Try again.';
+
+  return (
+    <Dialog open onClose={onClose} className="relative z-50" data-testid="streak-card">
+      <DialogBackdrop className="fixed inset-0 bg-black/70" />
+      <div className="fixed inset-0 flex items-stretch sm:items-center justify-center sm:p-4">
+        <DialogPanel
+          className="w-full sm:max-w-[880px] h-full sm:h-auto sm:max-h-[92vh] overflow-y-auto sm:rounded-xl border border-[var(--border-strong)] shadow-2xl"
+          style={{ background: 'var(--surface)', padding: 20, position: 'relative' }}
+        >
+          <button type="button" onClick={onClose} aria-label="Close" data-testid="streak-card-close"
+            className="p-2 rounded-lg hover:bg-[var(--surface-2)]" style={{ position: 'absolute', top: 10, right: 10 }}>
+            <X className="w-5 h-5" style={{ color: 'var(--text-3)' }} />
+          </button>
+          {pick ? <div style={{ paddingRight: 36 }}><Header pick={pick} showGamble={showGamble} /></div> : (
+            <>
+              <DialogTitle className="sr-only">Pick details</DialogTitle>
+              <Skeleton h={120} />
+            </>
+          )}
+          {error ? (
+            <p role="alert" data-testid="streak-card-error" style={{ marginTop: 16, fontSize: 13, color: 'var(--text-2)' }}>{errText}</p>
+          ) : !detail ? (
+            <div data-testid="streak-card-loading" style={{ display: 'grid', gap: 16, marginTop: 20 }}>
+              <Skeleton h={250} /><Skeleton h={190} /><Skeleton h={290} />
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: 24, marginTop: 20 }}>
+              <Last10Chart log={detail.game_log} line={detail.pick.line} />
+              <section data-testid="streak-scorecard" aria-label="Five-filter scorecard">
+                <h3 style={{ ...label, margin: '0 0 8px' }}>Five filters <span className="mono" style={{ textTransform: 'none', letterSpacing: 0 }}>· bar at {Math.round(PASS_RATE * 100)}%</span></h3>
+                <BreakdownBars items={scorecardItems(detail.pick)} scale={{ max: 1 }} threshold={{ value: PASS_RATE, label: '90% bar' }} />
+              </section>
+              <SeasonLogChart log={detail.game_log} line={detail.pick.line} />
+              <LadderChart ladder={detail.ladder} />
+              <MatchupTable detail={detail} />
+            </div>
+          )}
+        </DialogPanel>
+      </div>
+    </Dialog>
+  );
 }
