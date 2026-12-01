@@ -100,6 +100,27 @@ test.describe('NFL Streak Finder', () => {
     expect(errors).toEqual([]);
   });
 
+  test('report pending line and the did-not-practice warning (unknown codes stay readable)', async ({ page }) => {
+    const b = JSON.parse(JSON.stringify(nfl.board));
+    b.availability = 'report_pending';
+    b.picks[0].warnings = ['did_not_practice'];
+    b.picks[1].warnings = ['limited_practice_note'];
+    const { errors } = await open(page, URL, { board: b });
+    await expect(page.getByTestId('streak-availability')).toHaveText("Injury report for this week isn't out yet");
+    await expect(rows(page).first()).toContainText('Did not practice (latest report)');
+    await expect(rows(page).nth(1)).toContainText('limited practice note');
+    await expect(rows(page).nth(1)).not.toContainText('limited_practice_note');
+    expect(errors).toEqual([]);
+  });
+
+  test('availability reported or absent shows no report line', async ({ page }) => {
+    const b = JSON.parse(JSON.stringify(nfl.board));
+    b.availability = 'reported';
+    await open(page, URL, { board: b });
+    await expect(rows(page).first()).toBeVisible();
+    await expect(page.getByTestId('streak-availability')).toHaveCount(0);
+  });
+
   test('neutral-site pick: "vs" matchup and a greyed venue chip', async ({ page }) => {
     const { errors } = await open(page, URL, { board: withNeutralPick(nfl.board) });
     const first = rows(page).first();

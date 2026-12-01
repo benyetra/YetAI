@@ -133,6 +133,8 @@ export interface StreakBoard {
   season?: number;
   week?: number;
   week_label?: string;
+  /** NFL: whether this week's injury report is in. null/absent: unknown, show nothing. */
+  availability?: 'reported' | 'report_pending' | null;
   previous_week?: { season: number; week: number } | null;
   weeks?: StreakWeek[];
 }
@@ -370,6 +372,7 @@ function nflBoardFields(r: Raw): Partial<StreakBoard> {
   if ('season' in r) out.season = num(r.season);
   if ('week' in r) out.week = num(r.week);
   if ('week_label' in r) out.week_label = str(r.week_label);
+  if ('availability' in r) out.availability = r.availability === 'reported' || r.availability === 'report_pending' ? r.availability : null;
   if ('previous_week' in r) {
     const pw = r.previous_week ? rec(r.previous_week) : null;
     out.previous_week = pw ? { season: num(pw.season), week: num(pw.week) } : null;

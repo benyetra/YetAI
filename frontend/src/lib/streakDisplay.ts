@@ -83,20 +83,24 @@ export function fmtKickoff(iso: string | null | undefined): string {
   return `${f({ weekday: 'short' })} ${f({ hour: 'numeric', minute: '2-digit', hour12: true })} ET`;
 }
 
-export function filterChip(f: StreakFilter, defense?: StreakDefense | null): FilterChip {
+/** Venue filter switched off for a game with no home side (`is_home: null`): a neutral site. */
+export const isNeutralVenue = (f: StreakFilter, isHome?: boolean | null): boolean => f.key === 'venue' && f.status === 'off' && isHome === null;
+
+export function filterChip(f: StreakFilter, defense?: StreakDefense | null, isHome?: boolean | null): FilterChip {
   const tone = TONE[f.status] ?? 'off';
   const off = tone === 'off' || f.rate == null;
   const rateText = off ? '—' : fmtRate(f.rate);
   const value = rateText;
   const base = f.games > 0 ? `${f.hits}/${f.games}` : '—';
-  const sample = off && f.key === 'venue' && f.note === 'neutral site' ? 'neutral' : base;
+  const neutral = isNeutralVenue(f, isHome);
+  const sample = neutral ? 'neutral' : base;
   const label = tone === 'fallback' ? `${f.label}·team` : f.label;
   const sampleText = f.games > 0 ? `, ${f.hits} of ${f.games} games` : ', no games';
   const verdict = VERDICT[tone];
   const noteText = f.key === 'position' && defense ? defenseText(f.note, defense) : f.note;
   const note = noteText && tone !== 'fallback' ? ` (${noteText})` : '';
   // An off chip keeps its reason only when the API gives one for a filter that is off by design (venue: "neutral site").
-  const offNote = f.key === 'venue' && f.note ? ` (${f.note})` : '';
+  const offNote = neutral ? ` (${f.note || 'neutral site'})` : f.key === 'venue' && f.note ? ` (${f.note})` : '';
   const lowText = tone === 'low' ? `: ${f.games} of ${f.min_games} needed (min ${f.min_games})` : '';
   const ariaLabel = off
     ? `${f.label} ${verdict}${offNote}`
@@ -131,9 +135,12 @@ const WARNINGS: Record<string, string> = {
   doubtful: 'Doubtful — likely to miss the game',
   minutes_restriction: 'Minutes restriction expected',
   early_season: 'Early season — small sample',
+  did_not_practice: 'Did not practice (latest report)',
 };
 export function warningText(code: string, kickoffWord = 'tip'): string {
-  return (WARNINGS[code] ?? code.replace(/_/g, ' ')).replace(' before tip', ` before ${kickoffWord}`);
+  // Unknown codes still read as words ("limited practice", as NBA always has), never as a raw key.
+  const text = WARNINGS[code] ?? (code.replace(/_/g, ' ').trim() || 'Availability note');
+  return text.replace(' before tip', ` before ${kickoffWord}`);
 }
 
 const WITHDRAWN: Record<string, string> = {

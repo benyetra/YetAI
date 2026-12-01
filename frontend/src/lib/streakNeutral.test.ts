@@ -1,7 +1,7 @@
 import eng from '../../tests/fixtures/nfl-streak-engine-api.json';
 import { normalizeStreakBoard, normalizeStreakPickDetail } from '@/lib/api/streaks';
 import { seasonRows, defenseLine } from '@/components/streaks/card/chartData';
-import { filterChip } from '@/lib/streakDisplay';
+import { filterChip, warningText } from '@/lib/streakDisplay';
 import { NBA_STREAK_LEAGUE, NFL_STREAK_LEAGUE } from '@/lib/streakLeague';
 
 const neutral = () => {
@@ -24,8 +24,9 @@ describe('neutral-site pick', () => {
   });
   it('venue chip is off with the neutral-site reason in title and aria', () => {
     const f = normalizeStreakBoard(neutral()).picks[0].filters.find((x) => x.key === 'venue')!;
-    const c = filterChip(f);
+    const c = filterChip(f, null, null);
     expect(c.tone).toBe('off');
+    expect(c.sample).toBe('neutral');
     expect(c.title).toContain('neutral site');
     expect(c.ariaLabel).toContain('neutral site');
   });
@@ -39,5 +40,48 @@ describe('league config + shared helpers', () => {
   it('defenseLine strips the rank in the note and shares defenseText', () => {
     const p = normalizeStreakBoard(eng.board).picks[0];
     expect(defenseLine(p)).toBe('vs soft rec D · PHI 27th of 32 · 171.4 rec yds allowed to WR/g · 2026 to date');
+  });
+});
+
+describe('neutral detection does not depend on the note text', () => {
+  const venue = (note: string | null) => ({ ...normalizeStreakBoard(neutral()).picks[0].filters.find((x) => x.key === 'venue')!, note });
+  it('off venue + null is_home is neutral with any or no note', () => {
+    for (const note of [null, 'Neutral-site game', 'neutral site']) {
+      const c = filterChip(venue(note), null, null);
+      expect(c.sample).toBe('neutral');
+      expect(c.title.toLowerCase()).toContain('neutral');
+    }
+  });
+  it('off venue with a known home side is not neutral (NBA calls pass no is_home)', () => {
+    expect(filterChip(venue(null), null, false).sample).not.toBe('neutral');
+    expect(filterChip(venue(null)).sample).not.toBe('neutral');
+  });
+});
+
+describe('warnings', () => {
+  it('did_not_practice has its label; unknown codes read as words, never a raw key', () => {
+    expect(warningText('did_not_practice')).toBe('Did not practice (latest report)');
+    expect(warningText('limited_practice_note')).toBe('limited practice note');
+    expect(warningText('questionable', 'kickoff')).toBe('Questionable — status may change before kickoff');
+    expect(warningText('')).toBe('Availability note');
+  });
+});
+
+describe('board availability', () => {
+  it('normalises reported / report_pending, anything else to null, absent stays absent', () => {
+    expect(normalizeStreakBoard({ ...eng.board, availability: 'report_pending' }).availability).toBe('report_pending');
+    expect(normalizeStreakBoard({ ...eng.board, availability: 'reported' }).availability).toBe('reported');
+    expect(normalizeStreakBoard({ ...eng.board, availability: 'weird' }).availability).toBeNull();
+    expect('availability' in normalizeStreakBoard(eng.board)).toBe(false);
+  });
+});
+
+describe('All props order', () => {
+  it('keeps the API order (below-the-bar rows arrive sorted by filters passed); only withdrawn picks move last', async () => {
+    const { orderPicks } = await import('@/lib/streakBoardState');
+    const picks = normalizeStreakBoard(eng.board_all).picks;
+    const ids = orderPicks(picks).map((p) => p.id);
+    const expected = [...picks.filter((p) => !p.withdrawn_reason), ...picks.filter((p) => p.withdrawn_reason)].map((p) => p.id);
+    expect(ids).toEqual(expected);
   });
 });

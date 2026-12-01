@@ -45,12 +45,12 @@ export function emptyBoard(withGames: boolean): BoardJ {
   return b;
 }
 
-/** A neutral-site copy of the board's first pick: null is_home, "vs" matchup, venue chip off. */
+/** A neutral-site copy of the board's first pick: null is_home, "vs" matchup, venue chip off (no note: detection must not rely on its text). */
 export function withNeutralPick(board: BoardJ): BoardJ {
   const b = clone(board);
   const p = b.picks[0];
   Object.assign(p, { is_home: null, matchup: 'DAL vs PHI' });
-  Object.assign(p.filters.find((f) => f.key === 'venue') ?? {}, { label: 'Venue', status: 'off', hits: 0, games: 0, rate: null, min_games: 0, note: 'neutral site' });
+  Object.assign(p.filters.find((f) => f.key === 'venue') ?? {}, { label: 'Venue', status: 'off', hits: 0, games: 0, rate: null, min_games: 0, note: null });
   return b;
 }
 

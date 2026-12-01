@@ -6,7 +6,7 @@ import { AlertTriangle, X } from 'lucide-react';
 import { fetchStreakPick, StreakApiError, type StreakPick, type StreakPickDetail } from '@/lib/api/streaks';
 import { fmtOdds } from '@/lib/yetai-format';
 import { useStreakLeague } from '@/lib/streakLeague';
-import { EDGE_NOTE, EDGE_TITLE, PASS_RATE, RESULT_TEXT, bookLabel, edgeSentence, edgeWithheld, fmtShortDate, filterChip, movedLine, nearMissText, resultText, warningText, withdrawnBanner } from '@/lib/streakDisplay';
+import { EDGE_NOTE, EDGE_TITLE, PASS_RATE, RESULT_TEXT, bookLabel, edgeSentence, edgeWithheld, fmtShortDate, filterChip, isNeutralVenue, movedLine, nearMissText, resultText, warningText, withdrawnBanner } from '@/lib/streakDisplay';
 import BreakdownBars, { type BreakdownItem } from '@/components/yetai/BreakdownBars';
 import GambleItButton from '@/components/yetai/GambleItButton';
 import PlayerHeadshot from '@/components/yetai/PlayerHeadshot';
@@ -31,7 +31,7 @@ function Skeleton({ h }: { h: number }) {
 
 export function scorecardItems(pick: StreakPick): BreakdownItem[] {
   const toItem = (f: StreakPick['filters'][number]): BreakdownItem => {
-    const c = filterChip(f);
+    const c = filterChip(f, pick.defense, pick.is_home);
     const off = c.tone === 'off' || f.rate == null;
     const tone = c.tone === 'pass' ? 'pass' : c.tone === 'near' ? 'near' : 'neutral';
     const sampleRate = `${c.sample} · ${c.rateText}`;
@@ -43,7 +43,7 @@ export function scorecardItems(pick: StreakPick): BreakdownItem[] {
     return {
       key: f.key,
       label: f.label,
-      sublabel: f.note ?? undefined,
+      sublabel: f.note ?? (isNeutralVenue(f, pick.is_home) ? 'neutral site' : undefined),
       profit: 0,
       value: off ? 0 : (f.rate ?? 0),
       tone,

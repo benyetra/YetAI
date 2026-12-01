@@ -75,6 +75,15 @@ for (const s of [{ w: 1440, h: 900 }, { w: 390, h: 844 }]) {
       await scrollPanel(page, 'end'); await shot(page, 'card-no-previous-games');
     });
 
+    test('report pending + did not practice', async ({ page }) => {
+      const b = JSON.parse(JSON.stringify(nfl.board));
+      b.availability = 'report_pending';
+      b.picks[0].warnings = ['did_not_practice'];
+      await go(page, URL, { board: b });
+      await expect(page.getByTestId('streak-availability')).toBeVisible();
+      await shot(page, 'board-report-pending');
+    });
+
     test('neutral site', async ({ page }) => {
       await go(page, URL, { board: withNeutralPick(nfl.board) });
       await expect(rows(page).first()).toContainText('DAL vs PHI');

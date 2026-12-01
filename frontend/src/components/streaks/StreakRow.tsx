@@ -30,7 +30,7 @@ export default function StreakRow({
       : null;
   const missText = pick.tier === 'near_miss' ? nearMissText(pick, league.explainLowSample) : '';
   const warnings = pick.warnings.map((w) => warningText(w, league.copy.startWord)).join(' · ');
-  const chips = pick.filters.map((f) => filterChip(f, pick.defense));
+  const chips = pick.filters.map((f) => filterChip(f, pick.defense, pick.is_home));
   const summaryId = `sb-sum-${pick.id}`;
   return (
     // The whole row opens the card for pointer users; keyboard users get the one name button (a single tab stop).
