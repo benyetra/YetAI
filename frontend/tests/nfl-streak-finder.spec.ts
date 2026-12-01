@@ -138,8 +138,13 @@ test.describe('NFL Streak Finder', () => {
   test('error shows Retry, which reloads the board', async ({ page }) => {
     await open(page, URL, { failBoard: 2 });
     await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
-    await page.getByRole('button', { name: 'Retry' }).click();
-    await expect(rows(page).first()).toBeVisible();
+    // Dev (StrictMode) fetches twice on mount and a production build once, so the number of failed
+    // requests left when Retry is clicked differs: keep retrying until the board loads.
+    await expect(async () => {
+      const retry = page.getByRole('button', { name: 'Retry' });
+      if (await retry.isVisible()) await retry.click();
+      await expect(rows(page).first()).toBeVisible({ timeout: 2000 });
+    }).toPass();
   });
 
   test('390 px: no horizontal overflow on the board, All props or the card', async ({ page }) => {
