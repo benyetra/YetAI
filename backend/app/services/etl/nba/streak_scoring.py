@@ -45,8 +45,6 @@ class Tonight:
     opponent_team_id: int
     matchup_game_ids: Optional[frozenset[int]]  # None = starter unknown
     matchup_note: Optional[str]
-    position_all_game_ids: Optional[frozenset[int]]
-    position_all_slot: Optional[str]
 
 
 def stat_value(game: Game, market: str) -> Optional[float]:
@@ -226,25 +224,11 @@ def score_filters(
         mg["rest_b2b" if state == "b2b" else "rest_rested"], cfg,
     )  # fmt: skip
 
-    if tonight.position_all_game_ids is None:
-        pall = _off("position_all", f"vs {tonight.position_all_slot}", 0)
-    else:
-        slot = tonight.position_all_slot
-        pool = [g for g in this if g.game_id in tonight.position_all_game_ids]
-        pall = _build(
-            "position_all", f"vs {slot}", pool, market, line, side, 0, cfg,
-            f"all opposing starting {slot}s this season", "info",
-        )  # fmt: skip
-    return [l10, pos, season_f, venue, rest, pall]
+    return [l10, pos, season_f, venue, rest]
 
 
 def _active(filters):
-    return [
-        f
-        for f in filters
-        if f["key"] != "position_all"
-        and not (f["status"] == "off" and f["min_games"] == 0)
-    ]
+    return [f for f in filters if not (f["status"] == "off" and f["min_games"] == 0)]
 
 
 def _exact(f) -> Optional[Fraction]:

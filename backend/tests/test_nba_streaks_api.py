@@ -319,8 +319,7 @@ def test_pick_object_exact_shape(env):
     assert tatum["market_label"] == "PTS"
     assert [x["key"] for x in tatum["filters"]] == ["l10", "position", "season"]
     assert all(set(x) == FILTER_KEYS for x in tatum["filters"])  # game_ids stripped
-    assert [x["key"] for x in tatum["info_filters"]] == ["position_all"]
-    assert set(tatum["info_filters"][0]) == FILTER_KEYS
+    assert tatum["info_filters"] == []  # an old row's stored position_all is ignored
     assert tatum["matchup_player"] == {
         "id": 77,
         "name": "Jalen Brunson",
@@ -619,6 +618,21 @@ def test_card_ladder_with_quotes(env):
     )  # best offerable at 21.5
     assert (by[-3]["price"], by[-3]["book"]) == (None, None)
     assert by[2]["price"] is None  # the 24.5 quote appeared after run_at
+
+
+def test_card_ladder_published_rung_shows_the_published_price(env):
+    pick, ids = _seed_card(env)
+    pick.price, pick.book = (
+        -130,
+        "betmgm",
+    )  # published at a price the book has since moved
+    env.db.commit()
+    by = {x["offset"]: x for x in env.get(f"/{pick.id}").json()["ladder"]}
+    assert (by[0]["price"], by[0]["book"]) == (-130, "betmgm")
+    assert (by[-1]["price"], by[-1]["book"]) == (
+        -200,
+        "draftkings",
+    )  # others: best quote
 
 
 def test_card_matchup_games(env):

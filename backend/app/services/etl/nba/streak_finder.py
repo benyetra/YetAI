@@ -494,7 +494,7 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
             live.append(c)
     out["dropped_inactive"] = len(dropped)
 
-    # ---- history: one query for the candidates, one for this season's starters, then memory
+    # ---- history: one query for the candidates, then memory
     ids = sorted({pid_of[c.key] for c in live} | set(actives))
     hist: dict[int, list[sc.Game]] = defaultdict(list)
     team_dates: dict[int, set] = defaultdict(set)  # current season only (stale guard)
@@ -508,28 +508,8 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
         hist[row[1]].append(g)
         if g.team_id is not None and g.game_date >= season_start:
             team_dates[g.team_id].add(g.game_date)
-    # Opposing fives come from every starter row of the season, not only today's players, so
-    # position_all counts every past opponent whose five is known.
-    starters_idx: dict[tuple, list] = defaultdict(list)
-    for pid, d, tid, pos, mins, ast, reb in db.query(
-        R.player_id,
-        R.game_date,
-        R.team_id,
-        R.position,
-        R.minutes,
-        R.assists,
-        R.rebounds,
-    ).filter(
-        R.started.is_(True),
-        R.team_id.isnot(None),
-        R.game_date >= season_start,
-        R.game_date < today,
-    ):
-        starters_idx[(d, tid)].append((pid, pos, mins, ast, reb))
-
     pos_text = {pid: a.position for pid, a in actives.items()}
-    roster_ids = set(ids) | {x[0] for st in starters_idx.values() for x in st}
-    for r in db.query(TeamRoster).filter(TeamRoster.player_id.in_(roster_ids)):
+    for r in db.query(TeamRoster).filter(TeamRoster.player_id.in_(ids)):
         if not pos_text.get(r.player_id) and r.position:
             pos_text[r.player_id] = r.position
     expected = {e.player_id: e for e in db.query(PlayerExpectedMinutes)}
@@ -583,31 +563,6 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
             team_cache[team_id] = (five, slots)
         return team_cache[team_id]
 
-    opp_cache: dict[tuple, dict[int, str]] = {}
-
-    def opposing_slots(game_date: date, team_id: int) -> Optional[dict[int, str]]:
-        key = (game_date, team_id)
-        if key not in opp_cache:
-            st = starters_idx.get(key, [])
-            opp_cache[key] = (
-                positions.assign_lineup_slots(
-                    [
-                        {
-                            "player_id": pid,
-                            "position": pos or pos_text.get(pid),
-                            "minutes": mins,
-                            "assists": ast,
-                            "rebounds": reb,
-                        }
-                        for pid, pos, mins, ast, reb in st
-                    ],
-                    overrides,
-                )
-                if len(st) == 5
-                else None
-            )
-        return opp_cache[key]
-
     date_idx: dict[int, dict[date, list[sc.Game]]] = {}
 
     def games_by_date(pid: int):
@@ -656,14 +611,6 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
             )
             note = f"vs {_short_name(actives[matchup_pid].player_name)}"
 
-        all_ids = None
-        if own_slot is not None:
-            all_ids = frozenset(
-                g.game_id
-                for g in this
-                if own_slot
-                in (opposing_slots(g.game_date, g.opponent_team_id) or {}).values()
-            )
         t = sc.Tonight(
             game_date=today,
             season=season,
@@ -672,8 +619,6 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
             opponent_team_id=a.opponent_team_id,
             matchup_game_ids=matchup_ids,
             matchup_note=note,
-            position_all_game_ids=all_ids,
-            position_all_slot=own_slot or "?",
         )
         tonight_cache[pid] = (t, matchup_pid)
         return tonight_cache[pid]
@@ -897,12 +842,9 @@ _GRADE_COLS = (
 
 
 def _pick_row(p, rows: list):
-    """The player-date box row for the pick's game: api_game_id when both sides know it, else the
-    row with the most minutes (a 0-minute stub beside the real row must not void the pick).
+    """The player-date box row for the pick's game: the row with the most minutes (a 0-minute
+    stub beside the real row must not void the pick).
     """
-    if p.api_game_id is not None:
-        same = [r for r in rows if r[_GAME_COLS.index("api_game_id")] == p.api_game_id]
-        rows = same or rows
     return max(rows, key=lambda r: r[_GAME_COLS.index("minutes")] or 0, default=None)
 
 

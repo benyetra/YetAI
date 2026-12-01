@@ -21,8 +21,7 @@ def G(i, pts=20, *, season=2026, minutes=30.0, home=True, rest=2, opp=1, **stats
 
 def T(**kw):
     d = dict(game_date=TODAY, season=2026, is_home=True, days_rest=2, opponent_team_id=1,
-             matchup_game_ids=None, matchup_note=None, position_all_game_ids=None,
-             position_all_slot=None)  # fmt: skip
+             matchup_game_ids=None, matchup_note=None)  # fmt: skip
     d.update(kw)
     return ss.Tonight(**d)
 
@@ -339,22 +338,6 @@ def test_future_games_ignored():
     assert by(filt(gs, pos=False))["season"]["games"] == 10
 
 
-def test_position_all_info():
-    gs = season_games(12, 12)
-    ids = frozenset(g.game_id for g in gs[:4])
-    f = by(filt(gs, t=T(position_all_game_ids=ids, position_all_slot="PG")))[
-        "position_all"
-    ]
-    assert (
-        f["status"] == "info"
-        and f["label"] == "vs PG"
-        and f["games"] == 4
-        and f["min_games"] == 0
-    )
-    assert f["note"] == "all opposing starting PGs this season"
-    assert by(filt(gs, t=T(position_all_slot="PG")))["position_all"]["status"] == "off"
-
-
 def test_filter_order_and_shape():
     fs = filt(season_games(12, 12))
     assert [f["key"] for f in fs] == [
@@ -363,7 +346,6 @@ def test_filter_order_and_shape():
         "season",
         "venue",
         "rest",
-        "position_all",
     ]
     assert set(fs[0]) == {
         "key",
@@ -396,9 +378,7 @@ def test_score_prop_numbers():
     r = ss.score_prop(gs, "points", 19.5, -110, T(), CFG)
     assert r["implied_prob"] == 0.5238 and r["min_rate"] == 1.0
     assert r["edge"] == pytest.approx(1.0 - 0.5238)
-    assert r["total_games"] == sum(
-        f["games"] for f in r["filters"] if f["key"] != "position_all"
-    )
+    assert r["total_games"] == sum(f["games"] for f in r["filters"])
     assert r["rank_score"] == ss.rank_score(r["min_rate"], r["edge"], r["total_games"])
     assert (
         r["warnings"] == [] and r["near_miss_detail"] is not None
@@ -494,7 +474,7 @@ def test_contract_labels_and_unknown_rest_counts_as_rested():
              30.0, {"points": 30.0}, True, None)
         for i in range(1, 7)
     ]  # fmt: skip
-    t = Tonight(_d(2026, 11, 20), 2026, True, 3, 1, None, None, None, None)
+    t = Tonight(_d(2026, 11, 20), 2026, True, 3, 1, None, None)
     fs = {
         f["key"]: f
         for f in score_filters(
