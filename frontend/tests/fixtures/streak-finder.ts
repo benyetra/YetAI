@@ -26,7 +26,6 @@ const five = (home: boolean, l10: H, pos: H, szn: H, venue: H, rest: H, o: { pos
   auto('venue', home ? 'Home' : 'Away', venue),
   auto('rest', LABELS.rest, rest),
 ];
-const infoFilters = [f('position_all', 'vs PG', 15, 17, 0, 'info', 'all opposing starting PGs this season')];
 
 /** Implied probability of an American price, and the edge the PRD defines: weakest counted rate - implied. */
 const implied = (price: number) => (price < 0 ? -price / (-price + 100) : 100 / (price + 100));
@@ -62,7 +61,7 @@ function pick(s: Seed) {
     best_price: s.best ? s.best[0] : s.price, best_book: s.best ? s.best[1] : s.book,
     current_line: s.line,
     tier: s.tier, near_miss_reason: s.miss ? s.miss[0] : null, near_miss_detail: s.miss ? s.miss[1] : null,
-    filters: s.filters, info_filters: s.pid >= 900000000 ? [] : infoFilters,
+    filters: s.filters, info_filters: [],
     min_rate: minRate, implied_prob: imp, edge: minRate == null ? null : r3(minRate - imp),
     total_games: 55, rank: s.rank,
     matchup_player: s.pid >= 900000000 ? null : { id: 1628973, name: 'Jalen Brunson', source: 'projected' },

@@ -22,7 +22,7 @@ describe('BreakdownBars scaled mode', () => {
         threshold={{ value: 0.9, label: '90% bar' }}
         items={[
           { key: 'l10', label: 'L10', profit: 0, value: 0.9, tone: 'pass', rightText: '9/10', ariaLabel: 'L10 90%, 9 of 10' },
-          { key: 'pos', label: 'vs PG', profit: 0, value: 0.5, tone: 'neutral', rightText: '5/10', separated: true },
+          { key: 'pos', label: 'vs PG', profit: 0, value: 0.5, tone: 'neutral', rightText: '5/10' },
         ]}
       />,
     );

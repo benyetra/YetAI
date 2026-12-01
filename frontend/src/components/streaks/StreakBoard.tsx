@@ -165,6 +165,7 @@ export default function StreakBoard({ onUpgrade, showGamble = true }: { onUpgrad
           initialPick={openedPick?.id === state.pick ? openedPick : board?.picks.find((p) => p.id === state.pick) ?? null}
           onClose={() => update({ pick: null })}
           showGamble={showGamble && !isPast}
+          isPast={isPast}
         />
       ) : null}
     </div>

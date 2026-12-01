@@ -136,18 +136,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs SF",
-     "hits": 20,
-     "games": 20,
-     "rate": 1.0,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting SFs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 1.0,
    "implied_prob": 0.524,
    "edge": 0.476,
@@ -239,18 +228,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs SG",
-     "hits": 18,
-     "games": 18,
-     "rate": 1.0,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting SGs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 1.0,
    "implied_prob": 0.535,
    "edge": 0.465,
@@ -342,18 +320,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs C",
-     "hits": 25,
-     "games": 25,
-     "rate": 1.0,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting Cs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 1.0,
    "implied_prob": 0.575,
    "edge": 0.425,
@@ -443,18 +410,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs SG",
-     "hits": 25,
-     "games": 25,
-     "rate": 1.0,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting SGs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 1.0,
    "implied_prob": null,
    "edge": null,
@@ -544,18 +500,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs PG",
-     "hits": 19,
-     "games": 20,
-     "rate": 0.95,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting PGs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.95,
    "implied_prob": 0.444,
    "edge": 0.506,
@@ -645,18 +590,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs PG",
-     "hits": 18,
-     "games": 20,
-     "rate": 0.9,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting PGs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.9,
    "implied_prob": 0.417,
    "edge": 0.483,
@@ -746,18 +680,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs C",
-     "hits": 19,
-     "games": 20,
-     "rate": 0.95,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting Cs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.9,
    "implied_prob": 0.444,
    "edge": 0.456,
@@ -847,18 +770,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs PG",
-     "hits": 18,
-     "games": 20,
-     "rate": 0.9,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting PGs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.9,
    "implied_prob": 0.465,
    "edge": 0.435,
@@ -948,18 +860,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs PF",
-     "hits": 18,
-     "games": 20,
-     "rate": 0.9,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting PFs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.9,
    "implied_prob": 0.465,
    "edge": 0.435,
@@ -1049,18 +950,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs C",
-     "hits": 19,
-     "games": 20,
-     "rate": 0.95,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting Cs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.9,
    "implied_prob": 0.465,
    "edge": 0.435,
@@ -1150,18 +1040,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs SF",
-     "hits": 19,
-     "games": 20,
-     "rate": 0.95,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting SFs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.9,
    "implied_prob": 0.476,
    "edge": 0.424,
@@ -1251,18 +1130,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs SF",
-     "hits": 19,
-     "games": 20,
-     "rate": 0.95,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting SFs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.9,
    "implied_prob": 0.5,
    "edge": 0.4,
@@ -1352,18 +1220,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs SF",
-     "hits": 19,
-     "games": 20,
-     "rate": 0.95,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting SFs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.9,
    "implied_prob": 0.524,
    "edge": 0.376,
@@ -1453,18 +1310,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs PF",
-     "hits": 16,
-     "games": 17,
-     "rate": 0.941,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting PFs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.9,
    "implied_prob": 0.524,
    "edge": 0.376,
@@ -1554,18 +1400,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs C",
-     "hits": 20,
-     "games": 20,
-     "rate": 1.0,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting Cs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 1.0,
    "implied_prob": 0.535,
    "edge": 0.465,
@@ -1655,18 +1490,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs C",
-     "hits": 9,
-     "games": 9,
-     "rate": 1.0,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting Cs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 1.0,
    "implied_prob": 0.583,
    "edge": 0.417,
@@ -1758,18 +1582,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs C",
-     "hits": 19,
-     "games": 20,
-     "rate": 0.95,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting Cs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.9,
    "implied_prob": 0.545,
    "edge": 0.355,
@@ -1859,18 +1672,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs PF",
-     "hits": 23,
-     "games": 25,
-     "rate": 0.92,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting PFs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.875,
    "implied_prob": 0.465,
    "edge": 0.41,
@@ -1960,18 +1762,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs C",
-     "hits": 24,
-     "games": 25,
-     "rate": 0.96,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting Cs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.818,
    "implied_prob": 0.444,
    "edge": 0.374,
@@ -2061,18 +1852,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs PG",
-     "hits": 18,
-     "games": 20,
-     "rate": 0.9,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting PGs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.8,
    "implied_prob": 0.417,
    "edge": 0.383,
@@ -2162,18 +1942,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs SF",
-     "hits": 18,
-     "games": 20,
-     "rate": 0.9,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting SFs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.8,
    "implied_prob": 0.444,
    "edge": 0.356,
@@ -2263,18 +2032,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs PF",
-     "hits": 18,
-     "games": 20,
-     "rate": 0.9,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting PFs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.8,
    "implied_prob": 0.465,
    "edge": 0.335,
@@ -2364,18 +2122,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs SG",
-     "hits": 18,
-     "games": 20,
-     "rate": 0.9,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting SGs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.8,
    "implied_prob": 0.535,
    "edge": 0.265,
@@ -2465,18 +2212,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs C",
-     "hits": 18,
-     "games": 20,
-     "rate": 0.9,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting Cs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 0.8,
    "implied_prob": 0.545,
    "edge": 0.255,
@@ -2566,18 +2302,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs C",
-     "hits": 25,
-     "games": 25,
-     "rate": 1.0,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting Cs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 1.0,
    "implied_prob": 0.535,
    "edge": 0.465,
@@ -2667,18 +2392,7 @@
      "note": null
     }
    ],
-   "info_filters": [
-    {
-     "key": "position_all",
-     "label": "vs PG",
-     "hits": 25,
-     "games": 25,
-     "rate": 1.0,
-     "min_games": 0,
-     "status": "info",
-     "note": "all opposing starting PGs this season"
-    }
-   ],
+   "info_filters": [],
    "min_rate": 1.0,
    "implied_prob": 0.583,
    "edge": 0.417,

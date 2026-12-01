@@ -48,20 +48,23 @@ function YAxisColumn({ rows, line, height, top }: { rows: GameRow[]; line: numbe
 
 /** Vertical rule at the right edge of a season's span, labelled "2025-26 | 2026-27", kept inside the plot at both ends. */
 type VB = { x?: number; y?: number; width?: number; height?: number };
+/** Recharts can hand custom shapes NaN/undefined coordinates mid-layout; never let those reach SVG attributes. */
+const fin = (...ns: unknown[]): boolean => ns.every((n) => typeof n === 'number' ? Number.isFinite(n) : Number.isFinite(Number(n)));
 const CHAR_PX = 6.2;
 function SeasonBoundary({ vb, from, to, left, right }: { vb?: VB; from: string; to: string; left: number; right: number }) {
-  if (!vb || vb.x == null || vb.y == null) return null;
-  const x = vb.x + (vb.width ?? 0);
+  if (!vb || !fin(vb.x, vb.y, vb.width ?? 0, vb.height ?? 0)) return null;
+  const x = (vb.x as number) + (vb.width ?? 0);
   const t = { ...AXIS, fontSize: 10 };
   const fx = Math.max(x - 5, left + from.length * CHAR_PX + 2);
   const tx = Math.min(x + 5, right - to.length * CHAR_PX - 2);
   // Two labels that would collide (boundary hugging an edge) go on separate rows.
   const clash = fx > tx - 4;
+  if (!fin(x, fx, tx)) return null;
   return (
     <g data-testid="streak-season-boundary" aria-label={`Season boundary ${from} | ${to}`}>
-      <line x1={x} x2={x} y1={vb.y - (clash ? 24 : 12)} y2={vb.y + (vb.height ?? 0)} stroke="var(--text-3)" strokeWidth={1} />
-      <text x={fx} y={vb.y - (clash ? 14 : 3)} textAnchor="end" style={t}>{from}</text>
-      <text x={tx} y={vb.y - 3} textAnchor="start" style={t}>{to}</text>
+      <line x1={x} x2={x} y1={(vb.y as number) - (clash ? 24 : 12)} y2={(vb.y as number) + (vb.height ?? 0)} stroke="var(--text-3)" strokeWidth={1} />
+      <text x={fx} y={(vb.y as number) - (clash ? 14 : 3)} textAnchor="end" style={t}>{from}</text>
+      <text x={tx} y={(vb.y as number) - 3} textAnchor="start" style={t}>{to}</text>
     </g>
   );
 }
@@ -70,12 +73,13 @@ function SeasonBoundary({ vb, from, to, left, right }: { vb?: VB; from: string; 
 function XTick({ x, y, payload, index, visibleTicksCount, ticks }: { x?: number; y?: number; payload?: { value: string }; index?: number; visibleTicksCount?: number; ticks: Map<string, string> }) {
   const last = (visibleTicksCount ?? 0) - 1;
   const anchor = index === 0 ? 'start' : index === last && last > 0 ? 'end' : 'middle';
+  if (!fin(x, y)) return null;
   return <text className="recharts-cartesian-axis-tick-value" x={(x ?? 0) + (anchor === 'start' ? -6 : anchor === 'end' ? 6 : 0)} y={(y ?? 0) + 10} textAnchor={anchor} style={AXIS}>{ticks.get(payload?.value ?? '') ?? ''}</text>;
 }
 
 /** "0" above a zero-value bar, so a zero reads as a value and not as an axis mark. */
 function ZeroLabel({ x, y, width, value }: { x?: number | string; y?: number | string; width?: number | string; value?: number | string }) {
-  if (Number(value) !== 0) return null;
+  if (Number(value) !== 0 || !fin(x, y, width)) return null;
   return <text x={Number(x) + Number(width) / 2} y={Number(y) - 3} textAnchor="middle" data-testid="streak-zero-label" style={{ ...AXIS, fill: 'var(--text-2)' }}>0</text>;
 }
 
@@ -183,6 +187,9 @@ export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[];
   const [sel, setSel] = useState<string | null>(null);
   const reduced = usePrefersReducedMotion();
   const rows = seasonRows(log, filter);
+  // A toggle scrolls to its first highlighted game (often an earlier season); "All" stays at the newest game.
+  const firstIdx = filter === 'all' ? -1 : rows.findIndex((r) => r.highlighted);
+  const firstHighlight = firstIdx >= 0 && rows.length ? firstIdx / rows.length : null;
   const behind = highlightCount(rows);
   const seasons = Array.from(new Set(rows.map((r) => r.season)));
   return (
@@ -213,7 +220,7 @@ export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[];
         <div style={{ display: 'flex', alignItems: 'flex-start' }}>
           <YAxisColumn rows={rows} line={line} height={220} top={seasons.length > 1 ? 26 : 14} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <ScrollRegion testId="streak-season-scroll" label="Season game log (scrolls sideways)" endKey={`${filter}-${rows.length}`}>
+            <ScrollRegion testId="streak-season-scroll" label="Season game log (scrolls sideways)" endKey={`${filter}-${rows.length}`} startFraction={firstHighlight}>
               {/* Fills the card when the bars fit; keeps BAR_PX per bar (and scrolls) when they don't. */}
               <GameBars rows={rows} line={line} yAxis={false} width={`max(100%, ${Math.max(rows.length * BAR_PX, 200)}px)`} height={220} readoutSet={setSel} animate={!reduced} top={seasons.length > 1 ? 26 : 14} tickKey="date" tickEvery={seasons.length > 1 ? 5 : 3} />
               {seasons.length > 1 ? <span className="sr-only">Season boundary {seasons.join(' | ')}</span> : null}
@@ -229,7 +236,7 @@ export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[];
 
 /** "Today" above the current rung's bar. */
 function TodayTag({ x, y, width, index, today }: { x?: number | string; y?: number | string; width?: number | string; index?: number; today: boolean[] }) {
-  if (index == null || !today[index]) return null;
+  if (index == null || !today[index] || !fin(x, y, width)) return null;
   return <text x={Number(x) + Number(width) / 2} y={Number(y) - 5} textAnchor="middle" data-testid="streak-ladder-today" style={{ ...AXIS, fill: 'var(--text)', fontWeight: 600 }}>Today</text>;
 }
 
