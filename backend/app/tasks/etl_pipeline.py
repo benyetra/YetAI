@@ -826,6 +826,14 @@ def nfl_anytime_td_actuals():
     return run()
 
 
+@celery_app.task(name="app.tasks.etl_pipeline.nfl.player_games")
+def nfl_player_games():
+    """pred_nfl_player_games refresh (Streak Finder history); run() never raises."""
+    from app.services.etl.nfl.update_player_games import run
+
+    return run()
+
+
 # Grade last week, attach lines, refresh QB/kicker boards, then reprice
 # spreads/totals (QB-out uses qb_weekly backup flags) and rebuild ATD.
 NFL_PHASES = [
@@ -837,6 +845,7 @@ NFL_PHASES = [
             nfl_store_game_actuals,
             nfl_anytime_td_actuals,
             nfl_collect_recv_yds_actuals,
+            nfl_player_games,
         ],
     ),
     (
