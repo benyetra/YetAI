@@ -11,7 +11,7 @@
 | 5 filters (shipping config) | **0** (1 prop, void) | n/a | 0 graded, so cannot be confirmed |
 | 4 filters (rollout phase 2) | 17 (10 hit, 7 miss) | +0.9% (Wilson hit rate 36%-78%) | 4 graded, 2-2, **-12.9%** |
 
-Seventeen graded picks cannot distinguish +0.9% from -30%, and the held-out month is negative. Do not read the four-filter overall number as evidence of an edge.
+Seventeen graded picks cannot distinguish +0.9% from -30%, the held-out month is negative, and the offline box copy is missing roughly a third of player-games (see Coverage), so most Qualified props could not be graded at all. Do not read the four-filter overall number as evidence of an edge.
 
 ## Setup
 
@@ -90,7 +90,7 @@ Samples are far too small to pick a bar from. The bar stays at 0.90.
 - "No slot history -> this season only" rule: the copy has one season of box history before 2026-27, so no player had a prior-season slot and every matchup check used games from this season (plus earlier games vs that starter, which here exist only within 2025-26). The backtest does not implement the "changed position" edge case. I did not measure how much of the 2.2% direct share this rule cost; the min of 3 games vs one named starter within a single season is the likelier limit.
 - Unmatched player names (never guessed): 771 prop-quotes, 12 distinct names.
 - Skipped: no history or team 2,925; team not in game 1,048; line at/after tip 0.
-- Void (no box row, or 0 minutes): 5,670 of 22,162 overall, but 63 of 80 four-filter qualified props. High-streak props skew to low-minute role players who often do not play, and the copy's box coverage for low-minute players may be incomplete, so some voids may be missing rows rather than DNPs. Voids are excluded from hit rate and units; if they were mostly missing rows, the graded samples above are a biased subset.
+- Void (no box row, or 0 minutes): 5,670 of 22,162 overall, but 63 of 80 four-filter qualified props. The evidence points to **missing box rows in the offline copy, not players sitting out**: over the window it averages 7.5 player rows per team-game (a full box has roughly 10-13), and e.g. Bub Carrington, a 25-40 minute starter, has no rows from 2025-11-17 to 2025-12-11. Gaps also thin the history the filters read, which can manufacture streaks (a player with a month missing looks like he has fewer, cleaner games). So the graded samples above are a biased subset of an incomplete history; treat every rate in this report as unreliable. The meaningful backtest is the one in the runbook: rerun this script on production snapshots and box scores once enough game days exist.
 
 ## Caveats
 
