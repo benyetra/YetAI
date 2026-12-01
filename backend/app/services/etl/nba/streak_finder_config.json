@@ -1,0 +1,23 @@
+{
+  "config_version": "streak-v1",
+  "pass_bar": 0.90,
+  "near_floor": 0.80,
+  "minutes_cutoff": 10,
+  "min_games": {
+    "l10": 10,
+    "l10_early": 8,
+    "position": 3,
+    "season": 10,
+    "venue": 5,
+    "rest_b2b": 3,
+    "rest_rested": 5
+  },
+  "history_seasons": 3,
+  "l10_window": 10,
+  "max_missed_team_games": 5,
+  "position_filter_enabled": true,
+  "default_book": "fanduel",
+  "position_overrides": {},
+  "ladder_offsets": [-3, -2, -1, 0, 1, 2, 3],
+  "markets": ["points", "rebounds", "assists", "three_pt_made", "pra", "steals", "blocks"]
+}

@@ -38,6 +38,7 @@ ADMIN_FIREABLE_TASKS: dict[str, float] = {
     "app.tasks.etl_pipeline.nba.spread_projector": 300.0,
     "app.tasks.etl_pipeline.nba.store_spread_actuals": 300.0,
     "app.tasks.etl_pipeline.nba.spreads_accuracy": 300.0,
+    "app.tasks.etl_pipeline.nba.streak_finder": 600.0,
     "app.tasks.etl_pipeline.mlb.strikeouts": 600.0,
     "app.tasks.etl_pipeline.mlb.hits": 600.0,
     "app.tasks.etl_pipeline.mlb.store_strikeout_projections": 600.0,
@@ -110,6 +111,16 @@ PIPELINE_ENQUEUE_CATALOG: list[dict[str, str]] = [
             "app.tasks.etl_pipeline.nba.spread_projector"
         ],
         "description": "Elo+pace spread / win-probability (needs game lines).",
+    },
+    {
+        "task_name": "app.tasks.etl_pipeline.nba.streak_finder",
+        "label": "NBA Streak Finder",
+        "sport": "nba",
+        "timeout_s": ADMIN_FIREABLE_TASKS["app.tasks.etl_pipeline.nba.streak_finder"],
+        "description": (
+            "Builds, re-scores, withdraws and grades the Streak Finder board. "
+            "No Odds API credits; behind NBA_STREAK_FINDER_ENABLED."
+        ),
     },
     {
         "task_name": "app.tasks.etl_pipeline.run_nhl_pregame_refresh",
