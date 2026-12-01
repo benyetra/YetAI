@@ -530,6 +530,7 @@ def test_card_anytime_td_ladder_published_yes_price_and_null_second_rung(env):
     ]  # g1 1TD, g2 0, g4 2TD
     vals = {g["game_id"]: (g["value"], g["result"]) for g in card["game_log"]}
     assert vals[ids["g1"]] == (1, "hit") and vals[ids["g2"]] == (0, "miss") and vals[ids["g4"]] == (2, "hit")  # fmt: skip
+    assert [r["offset"] for r in card["ladder"]] == [0, 1]
     assert card["pick"]["market_label"] == "Anytime TD"
 
 

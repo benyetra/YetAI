@@ -552,6 +552,11 @@ def _build_card(db: Session, pick: NFLStreakPick) -> dict:
                 pick.price,
                 pick.book,
             )  # the published rung shows what was published
+        if STREAK_MARKETS[pick.market]["fixed_line"] is not None:
+            rung = {
+                **rung,
+                "offset": len(ladder),
+            }  # TD rungs: 1+ TD, 2+ TD -> offset 0, 1
         ladder.append({**rung, "rate": _r3(rung["rate"]), "price": price, "book": book})
 
     # Context only (not a filter): the player's past games against this week's opponent.
