@@ -99,7 +99,16 @@ def tier_for(tiers, season, week, market, group, team, cfg):
     if week < cfg.defense_tier_min_week:
         key, basis = (season - 1, None, market, group), f"{season - 1} season"
     else:
-        key, basis = (season, week, market, group), f"{season} to date"
+        # History a week behind (or a slate week ahead): no cut for `week` exists, and
+        # season to date before it equals the newest cut <= week. Never use a cut > week.
+        cuts = [
+            k[1]
+            for k in tiers
+            if (k[0], k[2], k[3]) == (season, market, group)
+            and k[1] is not None
+            and k[1] <= week
+        ]
+        key, basis = (season, max(cuts, default=week), market, group), f"{season} to date"
     hit = tiers.get(key, {}).get(team)
     return None if hit is None else (*hit, basis)
 

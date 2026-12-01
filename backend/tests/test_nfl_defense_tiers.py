@@ -215,3 +215,17 @@ def test_defense_object():
         )["stat_label"]
         == "rec yds allowed to TE/g"
     )
+
+
+def test_week_beyond_newest_cut_falls_back_to_newest_cut_not_a_later_one():
+    # history through week 6 only; asking for week 7 (cut 7 exists) and 9 (beyond) both
+    # mean "season to date with every game loaded" = the newest cut, never None
+    tiers = dt.build_tiers(pass_rows(2026, weeks=range(1, 7)), CFG, ["passing_yards"])
+    newest = tiers[(2026, 7, "passing_yards", None)]["T01"]
+    for wk in (7, 9, 12):
+        r = dt.tier_for(tiers, 2026, wk, "passing_yards", None, "T01", CFG)
+        assert r == (*newest, "2026 to date")
+    # an earlier week still uses its own cut (never a newer one)
+    assert dt.tier_for(tiers, 2026, 5, "passing_yards", None, "T01", CFG)[0] == 1
+    # no current-season data at all -> still None
+    assert dt.tier_for(tiers, 2027, 9, "passing_yards", None, "T01", CFG) is None
