@@ -8,6 +8,8 @@ export interface BoardState {
   season?: number | null;
   week?: number | null;
   tab: StreakTier | 'all';
+  /** The URL names `tab=qualified`: the board must not fall back to All props when nothing qualifies. */
+  explicitQualified?: boolean;
   /** Player-name search (client-side, over the fetched tab). */
   q: string;
   market: string;
@@ -39,6 +41,7 @@ export function parseBoardState(sp: Query, today: string, unit: 'day' | 'week' =
     date: unit === 'day' && date && ISO.test(date) ? date : today,
     ...slate,
     tab: sp.get('tab') === 'near_miss' ? 'near_miss' : sp.get('tab') === 'all' ? 'all' : 'qualified',
+    ...(sp.get('tab') === 'qualified' ? { explicitQualified: true } : {}),
     q: sp.get('q') ?? '',
     market: sp.get('market') ?? '',
     game: sp.get('game') ?? '',
@@ -53,7 +56,7 @@ export function buildBoardQuery(s: BoardState, today: string): string {
   const q = new URLSearchParams();
   if (s.season != null && s.week != null) { q.set('season', String(s.season)); q.set('week', String(s.week)); }
   else if (s.date !== today && s.season === undefined) q.set('date', s.date);
-  if (s.tab !== 'qualified') q.set('tab', s.tab);
+  if (s.tab !== 'qualified' || s.explicitQualified) q.set('tab', s.tab);
   if (s.q) q.set('q', s.q);
   if (s.market) q.set('market', s.market);
   if (s.game) q.set('game', s.game);
@@ -76,6 +79,13 @@ export function boardApiParams(s: BoardState): StreakBoardParams {
     minPrice: s.minPrice ?? undefined,
   };
 }
+
+/**
+ * No `tab` in the URL and nothing qualified or came close: show All props instead of an empty list
+ * (the URL stays as it is until the user picks a tab).
+ */
+export const fallsBackToAll = (s: Pick<BoardState, 'tab' | 'explicitQualified'>, counts: { qualified: number; near_miss: number } | undefined): boolean =>
+  s.tab === 'qualified' && !s.explicitQualified && !!counts && counts.qualified === 0 && counts.near_miss === 0;
 
 export const hasActiveFilters = (s: BoardState): boolean =>
   !!(s.q || s.market || s.game || s.side || s.minPrice != null);
@@ -104,6 +114,9 @@ export function emptyKind(shownCount: number, s: BoardState): 'none' | 'filtered
 
 export interface WeekKey { season: number; week: number }
 export const sameWeek = (a: WeekKey | null, b: WeekKey | null) => !!a && !!b && a.season === b.season && a.week === b.week;
+
+/** `a` is an earlier week than `b`. */
+export const weekBefore = (a: WeekKey | null, b: WeekKey | null) => !!a && !!b && (a.season < b.season || (a.season === b.season && a.week < b.week));
 
 /**
  * Previous (older) and next (newer) week around `cur`. The API's `weeks` list can omit the current

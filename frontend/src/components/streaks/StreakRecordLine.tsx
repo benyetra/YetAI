@@ -9,7 +9,7 @@ export default function StreakRecordLine({
   pastDate,
   pastLabel,
   tier = 'qualified',
-  anyPrice = true,
+  hasGames = true,
 }: {
   record: StreakBoardRecord | null;
   linesAsOf: string | null;
@@ -20,14 +20,14 @@ export default function StreakRecordLine({
   pastLabel?: string | null;
   /** Which tier's record the strip shows (follows the selected tab). */
   tier?: 'qualified' | 'near_miss';
-  /** False when no pick on the board has a price: only then are lines "not yet posted". */
-  anyPrice?: boolean;
+  /** False when the board lists no games (and has no `lines_as_of`): only then are lines "not yet posted". */
+  hasGames?: boolean;
 }) {
   const q = record?.[tier];
   const tone = (n: number | null | undefined) => (n == null || n === 0 ? '' : n > 0 ? ' up' : ' down');
   const fresh = pastDate
     ? `Graded results · ${pastLabel ?? fmtWeekdayDate(pastDate)}`
-    : `${linesAsOf ? `Lines as of ${fmtEtClock(linesAsOf)}` : anyPrice ? 'Line time unavailable' : 'Lines not yet posted'}${starters ? ` · starters ${starters}` : ''}`;
+    : `${linesAsOf ? `Lines as of ${fmtEtClock(linesAsOf)}` : hasGames ? 'Line time unavailable' : 'Lines not yet posted'}${starters ? ` · starters ${starters}` : ''}`;
   return (
     <div className="sb-record" data-testid="streak-record">
       <span className="sb-record-group">

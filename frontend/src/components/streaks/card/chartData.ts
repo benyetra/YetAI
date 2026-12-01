@@ -128,13 +128,14 @@ export function seasonFilterOptions(pick: Pick<StreakPick, 'filters' | 'matchup_
     return { count: hl.length, seasons: new Set(hl.map((r) => r.season)).size };
   };
   const opt = (key: SeasonFilterKey, label: string): SeasonFilterOption => ({ key, label, ...stat(key) });
+  // A filter that is off for this pick (neutral-site venue) has nothing to highlight: no pill.
   return [
     opt('all', 'All'),
     opt('position', vs),
     opt('venue', f('venue')?.label ?? 'Home/Away'),
     opt('rest', f('rest')?.label ?? 'Rested'),
     opt('l10', f('l10')?.label ?? 'L10'),
-  ];
+  ].filter((o) => o.key === 'all' || f(o.key)?.status !== 'off');
 }
 
 /** "20 games · 18 counted · 2 under 10 min · 1 push": what is drawn and what the filters count (zero parts omitted). */

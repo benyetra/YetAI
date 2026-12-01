@@ -246,7 +246,7 @@ export default function StreakPlayerCard({ pickId, initialPick, onClose, showGam
                 <h3 style={{ ...label, margin: '0 0 8px' }}>Five filters <span className="mono" style={{ textTransform: 'none', letterSpacing: 0 }}>· bar at {Math.round(PASS_RATE * 100)}%</span></h3>
                 <BreakdownBars items={scorecardItems(detail.pick)} scale={{ max: 1 }} threshold={{ value: PASS_RATE, label: '90% bar' }} />
               </section>
-              <SeasonLogChart log={detail.game_log} line={detail.pick.line} pick={detail.pick} />
+              <SeasonLogChart log={detail.game_log} line={detail.pick.line} pick={detail.pick} market={detail.pick.market} />
               <LadderChart ladder={detail.ladder} side={detail.pick.side} market={detail.pick.market} />
               {league.logColumns.minutes ? <MatchupTable detail={detail} /> : <OpponentGamesTable detail={detail} />}
             </div>

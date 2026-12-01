@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const NO_PHOTO_ID = 900000000;
 
@@ -30,6 +30,10 @@ export default function PlayerHeadshot({
   url?: string | null;
 }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+  // A cached image can finish before React attaches onLoad.
+  useEffect(() => { if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) setLoaded(true); }, []);
   const base = {
     width: size,
     height: size,
@@ -57,6 +61,41 @@ export default function PlayerHeadshot({
         }}
       >
         {initials(name)}
+      </span>
+    );
+  }
+  if (url !== undefined) {
+    // URL mode (NFL): the initials disc is there from the first paint, the photo fades in over it (no blank disc, no layout shift).
+    return (
+      <span
+        role="img"
+        aria-label={name}
+        className="mono"
+        style={{
+          ...base,
+          position: 'relative',
+          overflow: 'hidden',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: loaded ? 'transparent' : 'var(--text-3)',
+          fontSize: Math.max(10, Math.round(size * 0.34)),
+          fontWeight: 600,
+        }}
+      >
+        {initials(name)}
+        {/* eslint-disable-next-line @next/next/no-img-element -- remote CDN, same approach as other team/player images */}
+        <img
+          ref={imgRef}
+          src={src}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          onLoad={() => setLoaded(true)}
+          onError={() => setFailed(true)}
+          style={{ position: 'absolute', inset: 0, width: size, height: size, objectFit: 'cover', objectPosition: 'center top', opacity: loaded ? 1 : 0, transition: 'opacity 120ms' }}
+        />
       </span>
     );
   }

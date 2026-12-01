@@ -194,8 +194,9 @@ test.describe('Streak Finder', () => {
   });
 
   test('empty board explains itself and keeps Near Miss reachable', async ({ page }) => {
-    const { errors } = await open(page, URL, { board: fixtures.streakEmptyBoardFixture });
-    await expect(page.getByText('No props qualified or came close today')).toBeVisible();
+    // R3: with no `tab` an empty board falls back to All props; an explicit tab=qualified keeps the empty state.
+    const { errors } = await open(page, `${URL}?tab=qualified`, { board: fixtures.streakEmptyBoardFixture });
+    await expect(page.getByText('No props cleared the bar today')).toBeVisible();
     await expect(page.getByText(/Near Miss tab/)).toHaveCount(0);
     await page.getByRole('tab', { name: /Near Miss/ }).click();
     await expect(page.getByText('No near misses today')).toBeVisible();

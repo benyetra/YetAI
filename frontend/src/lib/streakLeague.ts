@@ -39,6 +39,8 @@ export interface StreakLeague {
     subtitle: string;
     /** "today" | "this week": empty-state wording. */
     slateWord: string;
+    /** Same, for a finished slate: "that day" | "that week". */
+    pastSlateWord: string;
     /** Legend / readout label for a game the filters do not count. */
     excludedLabel: string;
     /** Lower-case form for the chart summary line ("2 under 10 min"). */
@@ -49,6 +51,8 @@ export interface StreakLeague {
     matchupTitle: string;
     /** "tip" | "kickoff": the start-of-game word in warnings. */
     startWord: string;
+    /** Ladder tag on the current rung: "Today" | "This week". */
+    ladderNow: string;
   };
   /** Season-log x-axis: skip this many labels between ticks (recharts `interval`); null keeps the chart default. */
   logTickEvery: number | null;
@@ -77,11 +81,13 @@ export const NBA_STREAK_LEAGUE: StreakLeague = {
     paywallBody: "Rules-based NBA props that clear 90% on five filters, with the sample behind every number. Upgrade to see today's board.",
     subtitle: "A rules-based filter: five hit-rate checks against today's line. It surfaces props with a long record, not a guaranteed edge.",
     slateWord: 'today',
+    pastSlateWord: 'that day',
     excludedLabel: 'Under 10 min (not counted)',
     excludedSummary: 'under 10 min',
     positionHeader: 'Pos',
     matchupTitle: 'Matchup games',
     startWord: 'tip',
+    ladderNow: 'Today',
   },
   logTickEvery: null,
 };
@@ -110,11 +116,13 @@ export const NFL_STREAK_LEAGUE: StreakLeague = {
     paywallBody: "Rules-based NFL props that clear 90% on five filters, with the sample behind every number. Upgrade to see this week's board.",
     subtitle: "A rules-based filter: five hit-rate checks against this week's line. NFL samples are small, so each is shown.",
     slateWord: 'this week',
+    pastSlateWord: 'that week',
     excludedLabel: 'Under 25% snaps (not counted)',
     excludedSummary: 'under 25% snaps',
     positionHeader: 'Def',
     matchupTitle: 'Games vs opponent',
     startWord: 'kickoff',
+    ladderNow: 'This week',
   },
   logTickEvery: 1,
 };

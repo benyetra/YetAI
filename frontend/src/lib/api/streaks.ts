@@ -240,6 +240,16 @@ const result = (v: unknown): StreakResult | null =>
 
 const STATUSES: StreakFilterStatus[] = ['pass', 'near', 'fail', 'low_sample', 'fallback', 'off', 'info'];
 
+/**
+ * Rates shown to the user come from the counts, not from the API's 3-decimal `rate`
+ * (13/23 = 56.52% shows 57%, not the 56% that rounding 0.565 gives).
+ */
+export const exactRate = (hits: number, games: number, apiRate: number | null): number | null =>
+  apiRate == null ? null : games > 0 ? hits / games : apiRate;
+
+/** American odds -> implied probability (the book's price, vig included). */
+export const impliedFromPrice = (price: number): number => (price < 0 ? -price / (-price + 100) : 100 / (price + 100));
+
 function normalizeFilter(raw: Raw): StreakFilter {
   const status = STATUSES.includes(raw.status as StreakFilterStatus)
     ? (raw.status as StreakFilterStatus)
@@ -249,7 +259,7 @@ function normalizeFilter(raw: Raw): StreakFilter {
     label: str(raw.label),
     hits: num(raw.hits),
     games: num(raw.games),
-    rate: numOrNull(raw.rate),
+    rate: exactRate(num(raw.hits), num(raw.games), numOrNull(raw.rate)),
     min_games: num(raw.min_games),
     status,
     note: strOrNull(raw.note),
@@ -258,6 +268,15 @@ function normalizeFilter(raw: Raw): StreakFilter {
 
 function normalizePick(raw: Raw): StreakPick {
   const mp = raw.matchup_player ? rec(raw.matchup_player) : null;
+  const filters = arr(raw.filters).map(normalizeFilter);
+  const price = numOrNull(raw.price);
+  // min_rate is one filter's rate: take that filter's exact value. implied_prob follows the price; the edge is their difference.
+  const apiMin = numOrNull(raw.min_rate);
+  const src = apiMin == null ? -1 : arr(raw.filters).findIndex((f) => numOrNull(f.rate) != null && Math.abs((numOrNull(f.rate) as number) - apiMin) < 1e-6);
+  const minRate = src >= 0 ? filters[src].rate : apiMin;
+  const implied = price != null ? impliedFromPrice(price) : numOrNull(raw.implied_prob);
+  const apiEdge = numOrNull(raw.edge);
+  const edge = apiEdge != null && minRate != null && implied != null ? minRate - implied : apiEdge;
   return {
     id: num(raw.id),
     player_id: playerId(raw.player_id),
@@ -272,7 +291,7 @@ function normalizePick(raw: Raw): StreakPick {
     market_label: str(raw.market_label, str(raw.market)),
     side: raw.side as StreakSide,
     line: num(raw.line),
-    price: numOrNull(raw.price),
+    price,
     book: strOrNull(raw.book),
     best_price: numOrNull(raw.best_price),
     best_book: strOrNull(raw.best_book),
@@ -281,10 +300,10 @@ function normalizePick(raw: Raw): StreakPick {
     tier: raw.tier as StreakPick['tier'],
     near_miss_reason: strOrNull(raw.near_miss_reason),
     near_miss_detail: strOrNull(raw.near_miss_detail),
-    filters: arr(raw.filters).map(normalizeFilter),
-    min_rate: numOrNull(raw.min_rate),
-    implied_prob: numOrNull(raw.implied_prob),
-    edge: numOrNull(raw.edge),
+    filters,
+    min_rate: minRate,
+    implied_prob: implied,
+    edge,
     total_games: num(raw.total_games),
     rank: numOrNull(raw.rank),
     matchup_player: mp
@@ -328,7 +347,7 @@ function normalizeTierRecord(raw: unknown): StreakTierRecord {
     hits: num(r.hits),
     misses: num(r.misses),
     pushes: num(r.pushes),
-    hit_rate: numOrNull(r.hit_rate),
+    hit_rate: exactRate(num(r.hits), num(r.hits) + num(r.misses), numOrNull(r.hit_rate)),
     units: num(r.units),
     roi: numOrNull(r.roi),
     avg_line_clv: numOrNull(r.avg_line_clv),
@@ -427,7 +446,7 @@ export function normalizeStreakPickDetail(raw: unknown): StreakPickDetail {
       line: num(l.line),
       hits: num(l.hits),
       games: num(l.games),
-      rate: numOrNull(l.rate),
+      rate: exactRate(num(l.hits), num(l.games), numOrNull(l.rate)),
       price: numOrNull(l.price),
       book: strOrNull(l.book),
     })),

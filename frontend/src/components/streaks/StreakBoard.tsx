@@ -14,8 +14,11 @@ import { EDGE_TITLE } from '@/lib/streakDisplay';
 import { NBA_STREAK_LEAGUE, StreakLeagueProvider, useStreakLeague, type StreakLeague } from '@/lib/streakLeague';
 import { easternIso } from '@/lib/easternDate';
 import {
-  boardApiParams, buildBoardQuery, emptyKind, filterByGame, filterByPlayer, hasActiveFilters, orderPicks, parseBoardState, sameWeek, weekIsPast, type BoardState, type WeekKey,
+  boardApiParams, buildBoardQuery, emptyKind, fallsBackToAll, filterByGame, filterByPlayer, hasActiveFilters, orderPicks, parseBoardState, sameWeek, weekBefore, weekIsPast, type BoardState, type WeekKey,
 } from '@/lib/streakBoardState';
+
+/** Identifies the slate and server filters an All props count belongs to. */
+const allKey = (p: { tier?: string }) => JSON.stringify({ ...p, tier: undefined });
 
 export default function StreakBoard({ league = NBA_STREAK_LEAGUE, ...props }: { onUpgrade: () => void; showGamble?: boolean; league?: StreakLeague }) {
   return <StreakLeagueProvider league={league}><StreakBoardInner {...props} /></StreakLeagueProvider>;
@@ -29,6 +32,9 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
   const today = easternIso();
   const state = useMemo(() => parseBoardState(sp, today, league.slateUnit), [sp, today, league.slateUnit]);
   const [board, setBoard] = useState<Board | null>(null);
+  // The tier the held board was fetched for, and the number of props on the unfiltered All props board once seen.
+  const [boardTier, setBoardTier] = useState<BoardState['tab']>(state.tab);
+  const [allTotal, setAllTotal] = useState<{ key: string; n: number } | null>(null);
   const [fallbackRecord, setFallbackRecord] = useState<StreakBoardRecord | null>(null);
   const [error, setError] = useState<StreakApiError | Error | null>(null);
   const [loading, setLoading] = useState(true);
@@ -56,19 +62,25 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
     if (id != null) window.setTimeout(() => document.querySelector<HTMLElement>(`[data-pick-open="${id}"]`)?.focus(), 0);
   }, [state.pick]);
 
-  const apiKey = JSON.stringify(boardApiParams(state));
+  // No tab in the URL and nothing qualified or came close: the board is the All props one (URL unchanged).
+  // Judged from a board of the slate being viewed, so the skeleton covers the switch (no empty-state flash).
+  const sameSlate = !!board && (league.slateUnit === 'week' ? state.week == null || (board.season === state.season && board.week === state.week) : board.date === state.date);
+  const autoAll = sameSlate && fallsBackToAll(state, board?.counts);
+  const view: BoardState = autoAll ? { ...state, tab: 'all' } : state;
+  const apiKey = JSON.stringify(boardApiParams(view));
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
     fetchStreakBoard(JSON.parse(apiKey), league.apiBase)
-      .then((b) => !cancelled && setBoard(b))
+      .then((b) => { if (cancelled) return; const p = JSON.parse(apiKey); setBoard(b); setBoardTier(p.tier); if (p.tier === 'all') setAllTotal({ key: allKey(p), n: b.picks.length }); })
       .catch((e) => !cancelled && setError(e instanceof Error ? e : new Error(String(e))))
       .finally(() => !cancelled && setLoading(false));
     return () => { cancelled = true; };
   }, [apiKey, attempt, league.apiBase]);
 
   const record = board?.record ?? fallbackRecord;
+  const knownAllTotal = allTotal && allTotal.key === allKey(JSON.parse(apiKey)) ? allTotal.n : null;
   useEffect(() => {
     if (!board || board.record) return;
     fetchStreakRecord(30, league.apiBase).then((r) => setFallbackRecord({ days: r.days, qualified: r.tiers.qualified, near_miss: r.tiers.near_miss })).catch(() => {});
@@ -80,7 +92,10 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
 
   // Day leagues: a board dated before today. Week leagues: every game of the week has kicked off (see weekIsPast).
   // Computed once per render of a fetched board: a page left open past the last kickoff keeps "Gamble It" until reload (accepted).
-  const isPast = league.slateUnit === 'week' ? !!board && weekIsPast(board.games) : state.date < today;
+  // Week leagues: every game kicked off, or a week before the current one. Never from whether this tab has picks.
+  const boardWeek: WeekKey | null = board?.season != null && board.week != null ? { season: board.season, week: board.week } : null;
+  const viewWeek: WeekKey | null = state.season != null && state.week != null ? { season: state.season, week: state.week } : boardWeek;
+  const isPast = league.slateUnit === 'week' ? (!!board && weekIsPast(board.games)) || weekBefore(viewWeek, defaultWeek) : state.date < today;
   // Typing stays responsive on long boards: the input updates now, the row filter catches up.
   const deferredQ = useDeferredValue(state.q);
   const picks = useMemo(() => orderPicks(filterByPlayer(filterByGame(board?.picks ?? [], state.game), deferredQ)), [board, state.game, deferredQ]);
@@ -120,10 +135,14 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
   ];
   const empty = emptyKind(picks.length, state);
   const nothingAtAll = !!counts && counts.qualified === 0 && counts.near_miss === 0;
+  // The held board belongs to another tier for a moment after a tab change or the All props fallback: skeleton, never its stale rows.
+  const showSkel = loading || (!!board && boardTier !== view.tab);
+  const slateWord = isPast ? league.copy.pastSlateWord : league.copy.slateWord;
+  const onlyQuery = !!state.q.trim() && !state.market && !state.game && !state.side && state.minPrice == null;
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      <StreakRecordLine record={record} linesAsOf={league.slateUnit === 'week' && counts && counts.qualified === 0 && counts.near_miss === 0 && !board?.picks.length ? null : board?.lines_as_of ?? null} starters={board?.starters ?? ''} pastDate={isPast ? (league.slateUnit === 'week' ? board?.date ?? state.date : state.date) : null} pastLabel={isPast && league.slateUnit === 'week' ? board?.week_label ?? null : null} tier={state.tab === 'all' ? 'qualified' : state.tab} anyPrice={(board?.picks ?? []).some((p) => p.price != null)} />
+      <StreakRecordLine record={record} linesAsOf={board?.lines_as_of ?? null} starters={board?.starters ?? ''} pastDate={isPast ? (league.slateUnit === 'week' ? board?.date ?? state.date : state.date) : null} pastLabel={isPast && league.slateUnit === 'week' ? board?.week_label ?? null : null} tier={view.tab === 'all' ? 'qualified' : view.tab} hasGames={(board?.games ?? []).length > 0} />
       {board?.availability === 'report_pending' && !isPast ? (
         <p className="dim" data-testid="streak-availability" style={{ margin: '-4px 0 0', fontSize: 12.5 }}>Injury report for this week isn&apos;t out yet</p>
       ) : null}
@@ -134,17 +153,22 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
             key={key}
             type="button"
             role="tab"
-            aria-selected={state.tab === key}
-            className={state.tab === key ? 'active' : ''}
-            onClick={() => update({ tab: key, pick: null })}
+            aria-selected={view.tab === key}
+            className={view.tab === key ? 'active' : ''}
+            onClick={() => update({ tab: key, explicitQualified: key === 'qualified' && nothingAtAll, pick: null })}
           >
             {label}
             {n != null ? <span className="sb-count">{n}</span> : null}
           </button>
         ))}
       </div>
-      <section className="card" style={{ padding: 0, overflow: 'hidden' }} aria-busy={loading}>
-        {loading ? (
+      {autoAll && (showSkel || picks.length > 0) ? (
+        <p className="dim" data-testid="streak-auto-all" style={{ margin: 0, fontSize: 12.5 }}>No props cleared the 90% bar {slateWord}. Showing every prop with a posted line, closest to the bar first.</p>
+      ) : isPast && view.tab === 'all' && picks.length > 0 && !showSkel ? (
+        <p className="dim" data-testid="streak-past-all-note" style={{ margin: 0, fontSize: 12.5 }}>Results for props below the bar are shown for reference; only Qualified and Near Miss picks count toward the record.</p>
+      ) : null}
+      <section className="card" style={{ padding: 0, overflow: 'hidden' }} aria-busy={showSkel}>
+        {showSkel ? (
           <ul className="sb-list" aria-label="Loading picks">
             {Array.from({ length: 6 }, (_, i) => <li key={i} className="sb-skel" />)}
           </ul>
@@ -159,8 +183,14 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
               />
             ) : empty === 'board' ? (
               <EmptyState
-                title={state.tab === 'all' ? 'No props with a posted line yet' : state.tab === 'near_miss' ? `No near misses ${league.copy.slateWord}` : nothingAtAll ? `No props qualified or came close ${league.copy.slateWord}` : `No props cleared the bar ${league.copy.slateWord}`}
-                body={state.tab === 'qualified' && !nothingAtAll ? 'Check the Near Miss tab for props that fell just short.' : undefined}
+                title={view.tab === 'all' ? 'No props with a posted line yet' : view.tab === 'near_miss' ? `No near misses ${slateWord}` : `No props cleared the bar ${slateWord}`}
+                body={view.tab === 'qualified' && !nothingAtAll ? 'Check the Near Miss tab for props that fell just short.' : undefined}
+                action={view.tab === 'qualified' ? <button type="button" className="btn btn-sm" onClick={() => update({ tab: 'all', explicitQualified: false, pick: null })}>{knownAllTotal ? `See all ${knownAllTotal} props` : 'See all props'}</button> : undefined}
+              />
+            ) : onlyQuery ? (
+              <EmptyState
+                title={`No posted line for a player matching "${state.q.trim()}" ${slateWord}`}
+                action={<button type="button" className="btn btn-sm" onClick={() => update({ q: '' })}>Clear search</button>}
               />
             ) : (
               <EmptyState
