@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
-from fractions import Fraction
 from typing import Mapping, Optional
 
-from app.services.odds_math import american_to_prob
+from app.services.streaks import core
 
 from .streak_config import StreakConfig
 
@@ -55,10 +53,7 @@ def stat_value(game: Game, market: str) -> Optional[float]:
     return None if v is None else float(v)
 
 
-def outcome(value: float, line: float, side: str) -> str:
-    if value == line:
-        return "push"
-    return "hit" if (value > line) == (side == "over") else "miss"
+outcome = core.outcome  # shared sport-neutral rule
 
 
 def is_counted(game: Game, cfg: StreakConfig) -> bool:
@@ -69,48 +64,27 @@ def season_label(season: int) -> str:
     return f"{season}-{(season + 1) % 100:02d}"
 
 
-def _rate(hits: int, games: int) -> Optional[float]:
-    return round(hits / games, 4) if games else None
-
-
-def _status(hits: int, games: int, mn: int, cfg: StreakConfig) -> str:
-    if games < mn or games == 0:
-        return "low_sample"
-    exact = Fraction(hits, games)  # exact, never the rounded rate
-    if exact >= Fraction(str(cfg.pass_bar)):
-        return "pass"
-    return "near" if exact >= Fraction(str(cfg.near_floor)) else "fail"
+_rate = core.rate
+_status = core.filter_status
+_off = core.off_filter
 
 
 def _build(
     key, label, pool, market, line, side, mn, cfg, note=None, status=None
 ) -> dict:
     """pool: counted games in scope (pushes included)."""
-    pool = sorted(pool, key=lambda g: (g.game_date, g.game_id))
-    hits = games = 0
-    for g in pool:
-        o = outcome(stat_value(g, market), line, side)
-        if o != "push":
-            games += 1
-            hits += o == "hit"
-    return {
-        "key": key,
-        "label": label,
-        "hits": hits,
-        "games": games,
-        "rate": _rate(hits, games),
-        "min_games": mn,
-        "status": status or _status(hits, games, mn, cfg),
-        "note": note,
-        "game_ids": [g.game_id for g in pool],
-    }
-
-
-def _off(key, label, mn, note=None) -> dict:
-    return {
-        "key": key, "label": label, "hits": 0, "games": 0, "rate": None,
-        "min_games": mn, "status": "off", "note": note, "game_ids": [],
-    }  # fmt: skip
+    return core.build_filter(
+        key,
+        label,
+        pool,
+        lambda g: stat_value(g, market),
+        line,
+        side,
+        mn,
+        cfg,
+        note,
+        status,
+    )
 
 
 def score_filters(
@@ -129,22 +103,13 @@ def score_filters(
     early = len(this) < mg["season"]
 
     # l10: last window of non-push games across this and last season
-    two = sorted(
-        (g for g in ok if g.season in (s, s - 1)),
-        key=lambda g: (g.game_date, g.game_id),
+    l10_pool, picked = core.last_window_pool(
+        [g for g in ok if g.season in (s, s - 1)],
+        lambda g: stat_value(g, market),
+        line,
+        side,
+        cfg.l10_window,
     )
-    picked: list[Game] = []
-    for g in reversed(two):
-        if outcome(stat_value(g, market), line, side) != "push":
-            picked.append(g)
-            if len(picked) == cfg.l10_window:
-                break
-    l10_pool = [
-        g
-        for g in two
-        if picked
-        and (g.game_date, g.game_id) >= min((p.game_date, p.game_id) for p in picked)
-    ]
     l10_note = "incl. last season" if any(g.season != s for g in picked) else None
     l10 = _build(
         "l10",
@@ -227,105 +192,12 @@ def score_filters(
     return [l10, pos, season_f, venue, rest]
 
 
-def _active(filters):
-    return [f for f in filters if not (f["status"] == "off" and f["min_games"] == 0)]
-
-
-def _exact(f) -> Optional[Fraction]:
-    return Fraction(f["hits"], f["games"]) if f["games"] else None
-
-
-def _problems(filters, cfg):
-    """-> (list of (filter, reason), fatal)"""
-    out, fatal = [], False
-    bar = Fraction(str(cfg.pass_bar))
-    for f in _active(filters):
-        st, r = f["status"], _exact(f)
-        if st == "pass":
-            continue
-        if st == "near":
-            reason = (
-                "l10_8of10"
-                if f["key"] == "l10" and f["hits"] == 8 and f["games"] == 10
-                else "rate_short"
-            )
-            out.append((f, reason))
-        elif st == "low_sample" and r is not None and r >= bar:
-            out.append((f, "low_sample"))
-        elif (
-            st == "fallback"
-            and r is not None
-            and r >= bar
-            and f["games"] >= f["min_games"]
-        ):
-            out.append((f, "team_fallback"))
-        else:
-            fatal = True
-    return out, fatal
-
-
-def assign_tier(filters, cfg) -> tuple[str, Optional[str]]:
-    probs, fatal = _problems(filters, cfg)
-    if fatal or len(probs) > 1:
-        return "none", None
-    if not probs:
-        return "qualified", None
-    return "near_miss", probs[0][1]
-
-
-def near_miss_detail(
-    filters, reason, cfg: Optional[StreakConfig] = None
-) -> Optional[str]:
-    """Human text for the one filter that fell short. With ``cfg`` a below-bar rate is never shown
-    as the bar itself (26/29 = 89.66% reads 89%, not a passing 90%)."""
-    if reason is None:
-        return None
-    # cfg-free: recompute problems without cfg by using stored statuses (bar check is in assign_tier)
-    probs = [(f, r) for f, r in _problems_nocfg(filters)]
-    if len(probs) != 1 or probs[0][1] != reason:
-        return None
-    f = probs[0][0]
-    pct = int(
-        (Decimal(f["hits"] * 100) / Decimal(f["games"])).quantize(
-            Decimal(1), ROUND_HALF_UP
-        )
-    )
-    if cfg is not None and f["status"] == "near":
-        top = int((Decimal(str(cfg.pass_bar)) * 100).to_integral_value(ROUND_CEILING))
-        pct = min(pct, top - 1)
-    label = f"{f['label']} vs team" if reason == "team_fallback" else f["label"]
-    return f"{label} {f['hits']}/{f['games']} ({pct}%)"
-
-
-def _problems_nocfg(filters):
-    # near_miss_detail is only meaningful for a near_miss tier, so the single problem filter is the
-    # only non-pass active filter; find it by status.
-    return [(f, _reason_of(f)) for f in _active(filters) if f["status"] != "pass"]
-
-
-def _reason_of(f):
-    if f["status"] == "near":
-        return (
-            "l10_8of10"
-            if f["key"] == "l10" and f["hits"] == 8 and f["games"] == 10
-            else "rate_short"
-        )
-    if f["status"] == "fallback":
-        return "team_fallback"
-    return "low_sample" if f["status"] == "low_sample" else None
-
-
-def rank_key(min_rate, edge, total_games):
-    return (round(min_rate, 4), round(edge, 4) if edge is not None else -1, total_games)
-
-
-def rank_score(min_rate, edge, total_games) -> int:
-    mr, ed, tg = rank_key(min_rate, edge, total_games)
-    return (
-        round(mr * 10000) * 10**10
-        + (round(ed * 10000) + 10000) * 10**5
-        + min(tg, 99999)
-    )
+_active = core.active
+_problems = core.problems
+assign_tier = core.assign_tier
+near_miss_detail = core.near_miss_detail
+rank_key = core.rank_key
+rank_score = core.rank_score
 
 
 def _score_side(games, market, line, price, side, tonight, cfg):
@@ -352,10 +224,9 @@ def score_prop(games, market, line, price, tonight, cfg) -> dict:
         for sd in ("over", "under")
     }
     o, u = sides["over"], sides["under"]
-    side = "under" if (u[4], u[3]) > (o[4], o[3]) else "over"
+    side = core.choose_side((o[4], o[3]), (u[4], u[3]))
     filters, tier, reason, min_rate, _, act = sides[side]
-    imp = round(american_to_prob(price), 4) if price is not None else None
-    edge = None if imp is None else min_rate - imp
+    imp, edge = core.price_edge(min_rate, price)
     early = (
         len(
             [
@@ -388,27 +259,11 @@ def score_prop(games, market, line, price, tonight, cfg) -> dict:
 
 
 def ladder(games, market, side, line, cfg, season) -> list[dict]:
-    this = [
-        g
+    values = [
+        stat_value(g, market)
         for g in games
         if g.season == season
         and is_counted(g, cfg)
         and stat_value(g, market) is not None
     ]
-    out = []
-    for off in cfg.ladder_offsets:
-        ln = line + off
-        if ln < 0.5:  # a sub-0.5 line is not a real market (2.5 - 3 = -0.5)
-            continue
-        outs = [outcome(stat_value(g, market), ln, side) for g in this]
-        hits, n = outs.count("hit"), outs.count("hit") + outs.count("miss")
-        out.append(
-            {
-                "offset": off,
-                "line": ln,
-                "hits": hits,
-                "games": n,
-                "rate": _rate(hits, n),
-            }
-        )
-    return out
+    return core.ladder_rungs(values, [(o, line + o) for o in cfg.ladder_offsets], side)

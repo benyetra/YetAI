@@ -1,4 +1,5 @@
-import type { StreakFilter, StreakPick } from '@/lib/api/streaks';
+import type { StreakDefense, StreakFilter, StreakPick } from '@/lib/api/streaks';
+import { parseApiTimestamp } from '@/lib/formatting';
 import { bookName } from '@/lib/pickQuote';
 import { fmtOdds } from '@/lib/yetai-format';
 
@@ -7,6 +8,13 @@ const TRUTHY_ENV = new Set(['1', 'true', 'all']);
 /** Client gate for the Streak Finder link (`NEXT_PUBLIC_NBA_STREAK_FINDER_UI`). Default off. */
 export function isStreakFinderUiEnabled(
   value: string | undefined = process.env.NEXT_PUBLIC_NBA_STREAK_FINDER_UI,
+): boolean {
+  return TRUTHY_ENV.has((value ?? '').trim().toLowerCase());
+}
+
+/** Client gate for the NFL Streak Finder link (`NEXT_PUBLIC_NFL_STREAK_FINDER_UI`). Default off. */
+export function isNflStreakFinderUiEnabled(
+  value: string | undefined = process.env.NEXT_PUBLIC_NFL_STREAK_FINDER_UI,
 ): boolean {
   return TRUTHY_ENV.has((value ?? '').trim().toLowerCase());
 }
@@ -53,22 +61,51 @@ const VERDICT: Record<FilterChipTone, string> = {
   fallback: 'computed against the whole team (vs team), not the starter', off: 'not available', info: 'for information only',
 };
 
-export function filterChip(f: StreakFilter): FilterChip {
+/** 28 -> "28th". */
+export function ordinal(n: number): string {
+  const v = n % 100;
+  return `${n}${v >= 11 && v <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
+}
+
+/** Def chip detail: "vs soft pass D · PHI 28th of 32 · 251.3 pass yds allowed/g · 2026 to date". Parts a null `defense` lacks are omitted. */
+export function defenseText(note: string | null, defense: StreakDefense | null | undefined): string {
+  if (!defense) return note ?? '';
+  // The API note repeats the rank in parentheses ("vs soft pass D (PHI 28th)"): keep only the tier phrase.
+  const tier = (note ?? '').replace(/\s*\([^)]*\)\s*$/, '');
+  return [tier, defense.rank == null ? '' : `${defense.abbr} ${ordinal(defense.rank)} of ${defense.of}`, `${defense.value} ${defense.stat_label}`, defense.basis].filter(Boolean).join(' · ');
+}
+
+/** "Sun 1:00 PM ET" (kickoff day + time in Eastern); "—" when unknown. */
+export function fmtKickoff(iso: string | null | undefined): string {
+  const d = parseApiTimestamp(iso);
+  if (!d) return '—';
+  const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', ...o }).format(d);
+  return `${f({ weekday: 'short' })} ${f({ hour: 'numeric', minute: '2-digit', hour12: true })} ET`;
+}
+
+/** Venue filter switched off for a game with no home side (`is_home: null`): a neutral site. */
+export const isNeutralVenue = (f: StreakFilter, isHome?: boolean | null): boolean => f.key === 'venue' && f.status === 'off' && isHome === null;
+
+export function filterChip(f: StreakFilter, defense?: StreakDefense | null, isHome?: boolean | null): FilterChip {
   const tone = TONE[f.status] ?? 'off';
   const off = tone === 'off' || f.rate == null;
   const rateText = off ? '—' : fmtRate(f.rate);
   const value = rateText;
   const base = f.games > 0 ? `${f.hits}/${f.games}` : '—';
-  const sample = base;
+  const neutral = isNeutralVenue(f, isHome);
+  const sample = neutral ? 'neutral' : base;
   const label = tone === 'fallback' ? `${f.label}·team` : f.label;
   const sampleText = f.games > 0 ? `, ${f.hits} of ${f.games} games` : ', no games';
   const verdict = VERDICT[tone];
-  const note = f.note && tone !== 'fallback' ? ` (${f.note})` : '';
+  const noteText = f.key === 'position' && defense ? defenseText(f.note, defense) : f.note;
+  const note = noteText && tone !== 'fallback' ? ` (${noteText})` : '';
+  // An off chip keeps its reason only when the API gives one for a filter that is off by design (venue: "neutral site").
+  const offNote = neutral ? ` (${f.note || 'neutral site'})` : f.key === 'venue' && f.note ? ` (${f.note})` : '';
   const lowText = tone === 'low' ? `: ${f.games} of ${f.min_games} needed (min ${f.min_games})` : '';
   const ariaLabel = off
-    ? `${f.label} ${verdict}${note}`
+    ? `${f.label} ${verdict}${offNote}`
     : `${f.label} ${rateText}${sampleText}, ${verdict}${lowText}${note}`;
-  const title = off ? `${f.label}: ${verdict}` : `${f.label} ${rateText} · ${base} games · ${verdict}${lowText}${note}`;
+  const title = off ? `${f.label}: ${verdict}${offNote}` : `${f.label} ${rateText} · ${base} games · ${verdict}${lowText}${note}`;
   return { tone, label, value, rateText, sample, marked: tone === 'low' && f.games > 0, ariaLabel, title, icon: ICON[tone] };
 }
 
@@ -83,8 +120,11 @@ export function propLabel(pick: Pick<StreakPick, 'market' | 'market_label' | 'si
 }
 
 /** Why a near miss missed, in the pick's own words. */
-export function nearMissText(pick: Pick<StreakPick, 'near_miss_detail' | 'near_miss_reason'>): string {
-  if (pick.near_miss_detail) return pick.near_miss_detail;
+export function nearMissText(pick: Pick<StreakPick, 'near_miss_detail' | 'near_miss_reason'> & { filters?: StreakPick['filters'] }, explainLowSample = false): string {
+  if (pick.near_miss_detail) {
+    const low = explainLowSample && pick.near_miss_reason === 'low_sample' ? pick.filters?.find((f) => f.status === 'low_sample') : undefined;
+    return low ? `${pick.near_miss_detail}: below the ${low.min_games}-game minimum` : pick.near_miss_detail;
+  }
   if (pick.near_miss_reason === 'low_sample') return 'Too few games';
   if (pick.near_miss_reason === 'rate_short') return 'Hit rate just short';
   return '';
@@ -95,9 +135,12 @@ const WARNINGS: Record<string, string> = {
   doubtful: 'Doubtful — likely to miss the game',
   minutes_restriction: 'Minutes restriction expected',
   early_season: 'Early season — small sample',
+  did_not_practice: 'Did not practice (latest report)',
 };
-export function warningText(code: string): string {
-  return WARNINGS[code] ?? code.replace(/_/g, ' ');
+export function warningText(code: string, kickoffWord = 'tip'): string {
+  // Unknown codes still read as words ("limited practice", as NBA always has), never as a raw key.
+  const text = WARNINGS[code] ?? (code.replace(/_/g, ' ').trim() || 'Availability note');
+  return text.replace(' before tip', ` before ${kickoffWord}`);
 }
 
 const WITHDRAWN: Record<string, string> = {

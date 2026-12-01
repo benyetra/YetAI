@@ -239,6 +239,13 @@ celery_app.conf.beat_schedule = {
         "schedule": crontab(hour=12, minute=30, day_of_week="6"),
         "options": {"expires": 7200},
     },
+    # NFL Streak Finder board (no Odds API credits); NFL_STREAK_FINDER_ENABLED gates it
+    # inside run(), like the other NFL beat entries there is no beat-level season gate.
+    "nfl-streak-finder": {
+        "task": "app.tasks.etl_pipeline.nfl.streak_finder",
+        "schedule": crontab(hour=11, minute=30, day_of_week="2-6"),  # ET (celery tz)
+        "options": {"expires": 3600},
+    },
     # Midweek anytime-TD refresh (Tue–Fri 11:00 ET) — Odds + board without full NFL run.
     "nfl-anytime-td-pipeline-midweek": {
         "task": "app.tasks.etl_pipeline.run_nfl_anytime_td_pipeline",

@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Bar, BarChart, Cell, LabelList, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { StreakFilter, StreakGameLogEntry, StreakLadderStep, StreakPick } from '@/lib/api/streaks';
 import { PASS_RATE, fmtRate } from '@/lib/streakDisplay';
+import { useStreakLeague } from '@/lib/streakLeague';
 import ChartFrame, { Legend, ScrollRegion, usePrefersReducedMotion } from './ChartFrame';
 import {
-  MIN_BAR_PX, TONE_FILL, seasonFilterOptions, seasonSummary, barFill, highlightCount, ladderRows, last10Rows, seasonRows,
+  MIN_BAR_PX, tdTitle, TONE_FILL, seasonFilterOptions, seasonSummary, barFill, highlightCount, ladderRows, last10Rows, seasonRows,
   type GameRow, type SeasonFilterKey,
 } from './chartData';
 
@@ -89,7 +90,7 @@ function GameBars({
   rows: GameRow[]; line: number; width?: number | string; yAxis?: boolean; height?: number; readoutSet: (text: string) => void; animate: boolean;
   tickKey?: 'tick' | 'date'; tickEvery?: number; top?: number;
 }) {
-  const ticks = new Map(rows.map((r) => [r.key, r[tickKey]]));
+  const ticks = new Map(rows.map((r) => [r.key, (tickKey === 'date' ? r.wk : null) ?? r[tickKey]]));
   // Contiguous runs of one season: each gets a labelled span, the edge between two is the season boundary.
   const runs = rows.reduce<{ season: string; first: string; last: string }[]>((acc, r) => {
     const t = acc[acc.length - 1];
@@ -154,7 +155,8 @@ const HIT_LEGEND = [
   { color: LINE_COLOR, label: 'Line', line: true },
 ];
 
-export function Last10Chart({ log, line, side = 'over', filter }: { log: StreakGameLogEntry[]; line: number; side?: 'over' | 'under'; filter?: Pick<StreakFilter, 'hits' | 'games' | 'note'> }) {
+export function Last10Chart({ log, line, side = 'over', filter, market }: { log: StreakGameLogEntry[]; line: number; side?: 'over' | 'under'; market?: string; filter?: Pick<StreakFilter, 'hits' | 'games' | 'note'> }) {
+  const league = useStreakLeague();
   const rows = last10Rows(log);
   const [sel, setSel] = useState<string | null>(null);
   const reduced = usePrefersReducedMotion();
@@ -163,9 +165,9 @@ export function Last10Chart({ log, line, side = 'over', filter }: { log: StreakG
   const games = filter && filter.games > 0 ? filter.games : counted.length;
   const hits = filter && filter.games > 0 ? filter.hits : counted.filter((r) => r.result === 'hit').length;
   const pushes = rows.filter((r) => r.result === 'push').length;
-  const legend = [...HIT_LEGEND.slice(0, 2), ...(pushes ? [{ color: 'var(--text-2)', label: 'Push (not counted)', outline: true }] : []), ...(rows.some((r) => r.underMin) ? [{ color: 'var(--text-4)', label: 'Under 10 min (not counted)', hatch: true }] : []), { color: LINE_COLOR, label: `Line ${line}`, line: true }];
+  const legend = [...HIT_LEGEND.slice(0, 2), ...(pushes ? [{ color: 'var(--text-2)', label: 'Push (not counted)', outline: true }] : []), ...(rows.some((r) => r.underMin) ? [{ color: 'var(--text-4)', label: league.copy.excludedLabel, hatch: true }] : []), lineLegend(line, market)];
   return (
-    <ChartFrame title={`Last ${games || 10} · ${hits} of ${games || 10} ${side} ${line}${pushes ? `, ${pushes} ${pushes === 1 ? 'push' : 'pushes'} not counted` : ''}`} note={filter?.note} testId="streak-last10" readout={sel}
+    <ChartFrame title={market === 'anytime_td' ? tdTitle(hits, games || 10) : `Last ${games || 10} · ${hits} of ${games || 10} ${side} ${line}${pushes ? `, ${pushes} ${pushes === 1 ? 'push' : 'pushes'} not counted` : ''}`} note={filter?.note} testId="streak-last10" readout={sel}
       legend={<Legend items={legend} />} rows={rows.map((r) => ({ label: r.date, text: r.text }))}>
       {rows.length ? (
         <>
@@ -181,7 +183,8 @@ export function Last10Chart({ log, line, side = 'over', filter }: { log: StreakG
 
 const BAR_PX = 22;
 
-export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[]; line: number; pick: Pick<StreakPick, 'filters' | 'matchup_player'> }) {
+export function SeasonLogChart({ log, line, pick, market }: { log: StreakGameLogEntry[]; line: number; pick: Pick<StreakPick, 'filters' | 'matchup_player'>; market?: string }) {
+  const league = useStreakLeague();
   const options = seasonFilterOptions(pick, log);
   const [filter, setFilter] = useState<SeasonFilterKey>('all');
   const [sel, setSel] = useState<string | null>(null);
@@ -194,7 +197,7 @@ export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[];
   const seasons = Array.from(new Set(rows.map((r) => r.season)));
   return (
     <ChartFrame title="Season game log" note={seasons.length > 1 ? seasons.join(' + ') : seasons[0]} testId="streak-season" readout={sel}
-      legend={<Legend items={[...HIT_LEGEND.slice(0, 2), { color: LINE_COLOR, label: `Line ${line}`, line: true }, { color: 'var(--text-2)', label: 'Push', outline: true }, { color: 'var(--text-4)', label: 'Under 10 min (not counted)', hatch: true }]} />}
+      legend={<Legend items={[...HIT_LEGEND.slice(0, 2), lineLegend(line, market), { color: 'var(--text-2)', label: 'Push', outline: true }, { color: 'var(--text-4)', label: league.copy.excludedLabel, hatch: true }]} />}
       controls={
         <div style={{ marginBottom: 8 }}>
           <ScrollRegion testId="streak-season-pills" label="Highlight filters (scrolls sideways)" scrollToEnd={false}>
@@ -211,7 +214,7 @@ export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[];
           </div>
           </ScrollRegion>
           <div className="mono" style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 6 }}>
-            <span data-testid="streak-season-summary">{seasonSummary(rows)}{filter === 'all' ? '' : ` · ${behind} highlighted`}</span>
+            <span data-testid="streak-season-summary">{seasonSummary(rows, league.copy.excludedSummary)}{filter === 'all' ? '' : ` · ${behind} highlighted`}</span>
           </div>
         </div>
       }
@@ -222,7 +225,7 @@ export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[];
           <div style={{ flex: 1, minWidth: 0 }}>
             <ScrollRegion testId="streak-season-scroll" label="Season game log (scrolls sideways)" endKey={`${filter}-${rows.length}`} startFraction={firstHighlight}>
               {/* Fills the card when the bars fit; keeps BAR_PX per bar (and scrolls) when they don't. */}
-              <GameBars rows={rows} line={line} yAxis={false} width={`max(100%, ${Math.max(rows.length * BAR_PX, 200)}px)`} height={220} readoutSet={setSel} animate={!reduced} top={seasons.length > 1 ? 26 : 14} tickKey="date" tickEvery={seasons.length > 1 ? 5 : 3} />
+              <GameBars rows={rows} line={line} yAxis={false} width={`max(100%, ${Math.max(rows.length * BAR_PX, 200)}px)`} height={220} readoutSet={setSel} animate={!reduced} top={seasons.length > 1 ? 26 : 14} tickKey="date" tickEvery={league.logTickEvery ?? (seasons.length > 1 ? 5 : 3)} />
               {seasons.length > 1 ? <span className="sr-only">Season boundary {seasons.join(' | ')}</span> : null}
             </ScrollRegion>
           </div>
@@ -234,14 +237,18 @@ export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[];
   );
 }
 
-/** "Today" above the current rung's bar. */
-function TodayTag({ x, y, width, index, today }: { x?: number | string; y?: number | string; width?: number | string; index?: number; today: boolean[] }) {
+/** Anytime TD has no real line (0.5 is "scored"), so its legend says "Scored" instead of "Line 0.5". */
+const lineLegend = (line: number, market?: string) => ({ color: LINE_COLOR, label: market === 'anytime_td' ? 'Scored' : `Line ${line}`, line: true });
+
+/** "Today" / "This week" (league copy) above the current rung's bar. */
+function TodayTag({ x, y, width, index, today, label }: { x?: number | string; y?: number | string; width?: number | string; index?: number; today: boolean[]; label: string }) {
   if (index == null || !today[index] || !fin(x, y, width)) return null;
-  return <text x={Number(x) + Number(width) / 2} y={Number(y) - 5} textAnchor="middle" data-testid="streak-ladder-today" style={{ ...AXIS, fill: 'var(--text)', fontWeight: 600 }}>Today</text>;
+  return <text x={Number(x) + Number(width) / 2} y={Number(y) - 5} textAnchor="middle" data-testid="streak-ladder-today" style={{ ...AXIS, fill: 'var(--text)', fontWeight: 600 }}>{label}</text>;
 }
 
-export function LadderChart({ ladder, side = 'over' }: { ladder: StreakLadderStep[]; side?: 'over' | 'under' }) {
-  const rows = ladderRows(ladder);
+export function LadderChart({ ladder, side = 'over', market }: { ladder: StreakLadderStep[]; side?: 'over' | 'under'; market?: string }) {
+  const league = useStreakLeague();
+  const rows = ladderRows(ladder, market, league.copy.ladderNow);
   const [sel, setSel] = useState<string | null>(null);
   const reduced = usePrefersReducedMotion();
   const anyPrice = rows.some((r) => r.priceOnly != null);
@@ -249,7 +256,7 @@ export function LadderChart({ ladder, side = 'over' }: { ladder: StreakLadderSte
   return (
     <ChartFrame title={side === 'under' ? `Line ladder · hit rate Under X · this season, counted games` : 'Line ladder · this season, counted games'} testId="streak-ladder" readout={sel}
       legend={<Legend items={[{ color: 'var(--win)', label: '≥ 90%' }, { color: 'var(--warn)', label: '80–90%' }, { color: 'var(--text-3)', label: '< 80%' }, { color: LINE_COLOR, label: '90% bar', line: true }]} />}
-      rows={rows.map((r) => ({ label: String(r.line), text: r.text }))}>
+      rows={rows.map((r) => ({ label: r.label, text: r.text }))}>
       {rows.length ? (
         <div>
           <div style={{ height: 190 }}>
@@ -259,16 +266,23 @@ export function LadderChart({ ladder, side = 'over' }: { ladder: StreakLadderSte
               <YAxis tick={AXIS} tickLine={false} axisLine={false} domain={[0, 100]} ticks={[0, 50, 90, 100]} unit="%" />
               <Tooltip content={<Tip onActive={setSel} />} cursor={{ fill: 'rgba(255,255,255,0.05)' }} isAnimationActive={false} />
               <ReferenceLine y={PASS_RATE * 100} stroke={LINE_COLOR} strokeDasharray="4 3" strokeOpacity={0.8} />
-              <Bar dataKey="pct" isAnimationActive={!reduced} radius={[2, 2, 0, 0]} onClick={(_d, i) => setSel(rows[i].text)} cursor="pointer">
+              <Bar dataKey="pct" maxBarSize={rows.length <= 3 ? 56 : undefined} isAnimationActive={!reduced} radius={[2, 2, 0, 0]} onClick={(_d, i) => setSel(rows[i].text)} cursor="pointer">
                 {data.map((r) => (
                   <Cell key={r.key} fill={TONE_FILL[r.tone]} stroke={r.today ? 'var(--text)' : 'none'} strokeWidth={r.today ? 2 : 0} />
                 ))}
-                <LabelList dataKey="pct" content={<TodayTag today={data.map((r) => r.today)} />} />
+                <LabelList dataKey="pct" content={<TodayTag today={data.map((r) => r.today)} label={league.copy.ladderNow} />} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
           </div>
-          <div className="mono" aria-hidden data-testid="streak-ladder-caption" style={{ marginLeft: 26, marginRight: 8, textAlign: 'center', fontSize: 10, color: 'var(--text-3)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Line</div>
+          {rows.length <= 3 && rows.some((r) => r.today) ? (
+            // Few rungs: the caption sits on today's rung, not between them.
+            <div className="mono" aria-hidden data-testid="streak-ladder-caption" style={{ display: 'flex', marginLeft: 26, marginRight: 8, fontSize: 10, color: 'var(--text-3)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+              {rows.map((r) => <span key={r.key} style={{ flex: 1, textAlign: 'center' }}>{r.today ? 'Line' : ''}</span>)}
+            </div>
+          ) : (
+            <div className="mono" aria-hidden data-testid="streak-ladder-caption" style={{ marginLeft: 26, marginRight: 8, textAlign: 'center', fontSize: 10, color: 'var(--text-3)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Line</div>
+          )}
           <div className="mono" aria-hidden style={{ display: 'flex', marginLeft: 26, marginRight: 8, fontSize: 10, color: 'var(--text-3)' }}>
             {rows.map((r) => (
               <span key={r.key} style={{ flex: 1, minWidth: 0, textAlign: 'center', lineHeight: 1.35, color: r.today ? 'var(--text)' : undefined }}>

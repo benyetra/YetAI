@@ -77,6 +77,7 @@ const ROUTE_LABELS: Record<string, string> = {
   '/predictions/nba/streaks': 'Streak Finder',
   '/predictions/wnba': 'WNBA Stats',
   '/predictions/nfl': 'NFL Stats',
+  '/predictions/nfl/streaks': 'Streak Finder',
   '/predictions/nhl': 'NHL Stats',
 };
 

@@ -1,6 +1,6 @@
 import type { StreakGameLogEntry, StreakLadderStep, StreakPick, StreakResult } from '@/lib/api/streaks';
 import { fmtOdds } from '@/lib/yetai-format';
-import { bookLabel, fmtRate, fmtShortDate, rateTone, type RateTone } from '@/lib/streakDisplay';
+import { bookLabel, defenseText, fmtRate, fmtShortDate, rateTone, type RateTone } from '@/lib/streakDisplay';
 
 export type SeasonFilterKey = 'all' | 'position' | 'venue' | 'rest' | 'l10';
 
@@ -10,12 +10,14 @@ export interface GameRow {
   tick: string;
   /** Second tick line, e.g. "11/2". */
   date: string;
+  /** NFL only: week tick "W7"; replaces the date on the season-log axis. */
+  wk: string | null;
   opponent: string;
   value: number;
   result: StreakResult | null;
   excluded: boolean;
   minutes: number | null;
-  home: boolean;
+  home: boolean | null;
   /** "2026-27"; used for boundaries and year-bearing ticks when more than one season is shown. */
   season: string;
   /** Push or under-minutes game shown in the chart but not counted by the filter. */
@@ -34,26 +36,29 @@ function mdate(iso: string): string {
 }
 
 function toRow(g: StreakGameLogEntry, highlighted = true): GameRow {
-  const where = g.is_home ? 'vs' : '@';
-  const excluded = g.excluded_reason === 'under_minutes' || !g.counted;
-  const res = g.excluded_reason === 'under_minutes' ? 'under 10 min, not counted' : excluded ? 'not counted' : g.result === 'push' ? 'push, not counted' : (g.result ?? 'no result');
-  const min = g.minutes != null ? ` (${Math.round(g.minutes)} min)` : '';
+  const where = g.is_home === false ? '@' : 'vs';
+  const under = g.excluded_reason === 'under_minutes' || g.excluded_reason === 'under_snaps';
+  const excluded = under || !g.counted;
+  const res = g.excluded_reason === 'under_minutes' ? 'under 10 min, not counted' : g.excluded_reason === 'under_snaps' ? 'under 25% snaps, not counted' : excluded ? 'not counted' : g.result === 'push' ? 'push, not counted' : (g.result ?? 'no result');
+  const wk = g.week != null ? `W${g.week}` : null;
+  const min = g.minutes != null ? ` (${Math.round(g.minutes)} min)` : g.snap_pct != null ? ` (${Math.round(g.snap_pct * 100)}% snaps)` : '';
   return {
     key: `${g.game_id}`,
     tick: g.opponent_abbr,
     date: mdate(g.date),
+    wk,
     opponent: g.opponent_abbr,
     value: g.value,
     result: g.result,
     excluded,
     season: g.season,
     notCounted: excluded || g.result === 'push',
-    underMin: g.excluded_reason === 'under_minutes',
+    underMin: under,
     isPush: g.result === 'push',
     minutes: g.minutes,
     home: g.is_home,
     highlighted,
-    text: `${mdate(g.date)} ${where} ${g.opponent_abbr}: ${g.value} — ${res}${min}`,
+    text: `${wk ?? mdate(g.date)} ${where} ${g.opponent_abbr}: ${g.value} — ${res}${min}`,
   };
 }
 
@@ -70,7 +75,7 @@ function withYears(rows: GameRow[], log: StreakGameLogEntry[]): GameRow[] {
     const g = byKey.get(r.key);
     if (!g) return r;
     const d = fmtShortDate(g.date);
-    return { ...r, date: d, text: r.text.replace(mdate(g.date), d) };
+    return { ...r, date: d, text: g.week != null ? r.text.replace(`W${g.week}`, `${g.season} W${g.week}`) : r.text.replace(mdate(g.date), d) };
   });
 }
 
@@ -84,7 +89,7 @@ export function last10Rows(log: StreakGameLogEntry[]): GameRow[] {
   const [first, last] = [idx[0], idx[idx.length - 1]];
   const rows = log
     .slice(first, last + 1)
-    .filter((g) => g.in?.l10 === true || g.result === 'push' || g.excluded_reason === 'under_minutes' || !g.counted)
+    .filter((g) => g.in?.l10 === true || g.result === 'push' || g.excluded_reason === 'under_minutes' || g.excluded_reason === 'under_snaps' || !g.counted)
     .map((g) => toRow(g));
   return withYears(rows, log);
 }
@@ -123,24 +128,25 @@ export function seasonFilterOptions(pick: Pick<StreakPick, 'filters' | 'matchup_
     return { count: hl.length, seasons: new Set(hl.map((r) => r.season)).size };
   };
   const opt = (key: SeasonFilterKey, label: string): SeasonFilterOption => ({ key, label, ...stat(key) });
+  // A filter that is off for this pick (neutral-site venue) has nothing to highlight: no pill.
   return [
     opt('all', 'All'),
     opt('position', vs),
     opt('venue', f('venue')?.label ?? 'Home/Away'),
     opt('rest', f('rest')?.label ?? 'Rested'),
     opt('l10', f('l10')?.label ?? 'L10'),
-  ];
+  ].filter((o) => o.key === 'all' || f(o.key)?.status !== 'off');
 }
 
 /** "20 games · 18 counted · 2 under 10 min · 1 push": what is drawn and what the filters count (zero parts omitted). */
-export function seasonSummary(rows: GameRow[]): string {
+export function seasonSummary(rows: GameRow[], underLabel = 'under 10 min'): string {
   const under = rows.filter((r) => r.underMin).length;
   const push = rows.filter((r) => r.isPush && !r.excluded).length;
   const other = rows.filter((r) => r.excluded && !r.underMin).length;
   return [
     `${rows.length} games`,
     `${rows.filter((r) => !r.notCounted).length} counted`,
-    under ? `${under} under 10 min` : '',
+    under ? `${under} ${underLabel}` : '',
     push ? `${push} ${push === 1 ? 'push' : 'pushes'}` : '',
     other ? `${other} not counted` : '',
   ].filter(Boolean).join(' · ');
@@ -178,7 +184,14 @@ export interface LadderRow {
   text: string;
 }
 
-export function ladderRows(ladder: StreakLadderStep[]): LadderRow[] {
+/** Anytime-TD rungs read "1+ TD" / "2+ TDs" (line 0.5 / 1.5); other markets show the line itself. */
+export const ladderLabel = (line: number, market?: string): string => {
+  if (market !== 'anytime_td') return String(line);
+  const n = Math.ceil(line);
+  return `${n}+ ${n === 1 ? 'TD' : 'TDs'}`;
+};
+
+export function ladderRows(ladder: StreakLadderStep[], market?: string, nowLabel = 'Today'): LadderRow[] {
   return [...ladder]
     .sort((a, b) => a.offset - b.offset)
     .map((s) => {
@@ -187,7 +200,7 @@ export function ladderRows(ladder: StreakLadderStep[]): LadderRow[] {
       const sample = `${s.hits}/${s.games}`;
       return {
         key: `${s.offset}`,
-        label: String(s.line),
+        label: ladderLabel(s.line, market),
         line: s.line,
         rate,
         tone: rateTone(s.rate),
@@ -196,7 +209,7 @@ export function ladderRows(ladder: StreakLadderStep[]): LadderRow[] {
         priceOnly: s.price != null ? fmtOdds(s.price) : null,
         bookText: s.price != null && s.book ? bookLabel(s.book) : null,
         sample,
-        text: `Line ${s.line}${s.offset === 0 ? ' (today)' : ''}: ${fmtRate(rate)} · ${sample}${price ? ` · ${price}` : ' · no price'}`,
+        text: `${market === 'anytime_td' ? ladderLabel(s.line, market) : `Line ${s.line}`}${s.offset === 0 ? ` (${nowLabel.toLowerCase()})` : ''}: ${fmtRate(rate)} · ${sample}${price ? ` · ${price}` : ' · no price'}`,
       };
     });
 }
@@ -221,3 +234,11 @@ export const TONE_FILL: Record<RateTone, string> = {
   near: 'var(--warn)',
   neutral: 'var(--text-3)',
 };
+
+/** Card header defense-tier line (see `defenseText`); empty without a `defense` object. */
+export function defenseLine(pick: Pick<StreakPick, 'filters' | 'defense'>): string {
+  return pick.defense ? defenseText(pick.filters.find((f) => f.key === 'position')?.note ?? null, pick.defense) : '';
+}
+
+/** Anytime-TD Last 10 title: bars are TDs scored, so the count is "scored in" and no line is named. */
+export const tdTitle = (hits: number, games: number): string => `Last ${games} · scored in ${hits} of ${games}`;

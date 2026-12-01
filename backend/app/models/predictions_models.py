@@ -4223,3 +4223,145 @@ class FairPriceWeights(Base):
     __table_args__ = (
         UniqueConstraint("version", "sport", "market", name="uq_fair_price_weights"),
     )
+
+
+class NFLPlayerGame(Base):
+    """One NFL player's stat line for one game, from nflverse weekly stats + schedules + snaps.
+
+    The stored history the NFL Streak Finder scores against (nothing else persists NFL box
+    scores). Written by app/services/etl/nfl/update_player_games.py. ``player_id`` is the GSIS
+    id; ``team``/``opponent`` are nflverse abbreviations; ``kickoff`` is naive UTC.
+    """
+
+    __tablename__ = "pred_nfl_player_games"
+
+    id = Column(Integer, primary_key=True)
+    player_id = Column(String(20), nullable=False)
+    player_name = Column(String(120))
+    position = Column(String(8))
+    season = Column(Integer, nullable=False)
+    week = Column(Integer, nullable=False)
+    season_type = Column(String(8))  # REG / POST
+    game_date = Column(Date, nullable=False)
+    kickoff = Column(DateTime)
+    team = Column(String(4))
+    opponent = Column(String(4))
+    is_home = Column(Boolean)
+    days_rest = Column(SmallInteger)  # the team's days since its previous game
+    attempts = Column(Integer)
+    completions = Column(Integer)
+    passing_yards = Column(Float)
+    passing_tds = Column(Integer)
+    interceptions = Column(Integer)
+    carries = Column(Integer)
+    rushing_yards = Column(Float)
+    rushing_tds = Column(Integer)
+    targets = Column(Integer)
+    receptions = Column(Integer)
+    receiving_yards = Column(Float)
+    receiving_tds = Column(Integer)
+    offense_snaps = Column(Integer)
+    offense_pct = Column(Float)  # 0-1 share of the team's offensive snaps
+    headshot_url = Column(String(255))
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("player_id", "season", "week", name="uq_nfl_player_game"),
+        Index("ix_nfl_player_game_player_date", "player_id", "game_date"),
+        Index("ix_nfl_player_game_season_week", "season", "week"),
+        Index("ix_nfl_player_game_opp", "opponent", "season"),
+    )
+
+
+class NFLStreakPick(Base):
+    """NFL Streak Finder board row: one per (season, week, player, market, run).
+
+    The NBA ``StreakPick`` shape keyed by (season, week) with nflverse ids and team
+    abbreviations. ``defense`` is the API's defense object (null when unknown). Times: run_at /
+    graded_at are tz-aware, commence_time is naive UTC.
+    """
+
+    __tablename__ = "pred_nfl_streak_picks"
+
+    id = Column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True)
+    season = Column(Integer, nullable=False)
+    week = Column(Integer, nullable=False)
+    game_date = Column(Date, nullable=False)
+    run_at = Column(DateTime(timezone=True), nullable=False)
+    player_id = Column(String(16), nullable=False)
+    player_name = Column(Text, nullable=True)
+    position = Column(String(8), nullable=True)
+    headshot_url = Column(Text, nullable=True)
+    team = Column(String(4), nullable=True)
+    opponent = Column(String(4), nullable=True)
+    is_home = Column(Boolean, nullable=True)
+    event_id = Column(Text, nullable=True)
+    commence_time = Column(DateTime, nullable=True)
+    market = Column(Text, nullable=False)
+    side = Column(Text, nullable=False)
+    line = Column(Numeric(asdecimal=False), nullable=True)
+    price = Column(Integer, nullable=True)
+    book = Column(Text, nullable=True)
+    best_price = Column(Integer, nullable=True)
+    best_book = Column(Text, nullable=True)
+    current_line = Column(Numeric(asdecimal=False), nullable=True)
+    current_price = Column(Integer, nullable=True)
+    tier = Column(Text, nullable=False)
+    near_miss_reason = Column(Text, nullable=True)
+    filters = Column(JSON().with_variant(JSONB(), "postgresql"), nullable=True)
+    warnings = Column(JSON().with_variant(JSONB(), "postgresql"), nullable=True)
+    defense = Column(JSON().with_variant(JSONB(), "postgresql"), nullable=True)
+    matchup_note = Column(Text, nullable=True)
+    matchup_source = Column(Text, nullable=True)
+    min_rate = Column(Numeric(asdecimal=False), nullable=True)
+    implied_prob = Column(Numeric(asdecimal=False), nullable=True)
+    edge = Column(Numeric(asdecimal=False), nullable=True)
+    rank_score = Column(Numeric(asdecimal=False), nullable=True)
+    total_games = Column(Integer, nullable=True)
+    withdrawn_reason = Column(Text, nullable=True)
+    closing_line = Column(Numeric(asdecimal=False), nullable=True)
+    closing_price = Column(Integer, nullable=True)
+    line_clv = Column(Numeric(asdecimal=False), nullable=True)
+    prob_clv = Column(Numeric(asdecimal=False), nullable=True)
+    actual_value = Column(Numeric(asdecimal=False), nullable=True)
+    result = Column(Text, nullable=True)
+    graded_at = Column(DateTime(timezone=True), nullable=True)
+    config_version = Column(Text, nullable=True)
+
+    __table_args__ = (
+        # side + tier let a run hold a carried (withdrawn) row beside its own scored row.
+        UniqueConstraint(
+            "season",
+            "week",
+            "player_id",
+            "market",
+            "run_at",
+            "side",
+            "tier",
+            name="uq_nfl_streak_pick_run",
+        ),
+        Index("ix_nfl_streak_pick_board", "season", "week", "tier", rank_score.desc()),
+        Index("ix_nfl_streak_pick_player", "player_id", "season", "week"),
+        Index("ix_nfl_streak_pick_run", "season", "week", "run_at"),
+    )
+
+
+class NFLSlate(Base):
+    """The open week's games as last loaded from the schedule (the run never guesses a week).
+
+    ``games`` is a list of {home, away, gameday, kickoff (ISO UTC or null), home_rest, away_rest,
+    neutral}. ``availability`` ("reported" | "report_pending") and ``last_run_at`` are set by
+    each run for its week so the API can show them for the latest run.
+    """
+
+    __tablename__ = "pred_nfl_slates"
+
+    id = Column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True)
+    season = Column(Integer, nullable=False)
+    week = Column(Integer, nullable=False)
+    games = Column(JSON, nullable=False)
+    loaded_at = Column(DateTime(timezone=True), nullable=False)
+    availability = Column(Text, nullable=True)
+    last_run_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (UniqueConstraint("season", "week", name="uq_nfl_slate_week"),)

@@ -129,10 +129,16 @@ export type GamblyPropLeg = {
 const STREAK_MARKET: Record<string, string> = {
   points: 'points', rebounds: 'rebounds', assists: 'assists', three_pt_made: 'threes',
   pra: 'points + rebounds + assists', steals: 'steals', blocks: 'blocks',
+  passing_yards: 'passing yards', receiving_yards: 'receiving yards',
 };
 
 /** Explicit prop leg, e.g. "Jayson Tatum Over 24.5 points (-140) at FanDuel". */
 export function gamblyLegFromProp(p: GamblyPropLeg): string {
+  if (p.market === 'anytime_td') {
+    const td = withOdds(`${p.player} anytime touchdown`, p.price);
+    const tdBook = bookName(p.book);
+    return tdBook ? `${td} at ${tdBook}` : td;
+  }
   const market = STREAK_MARKET[p.market] ?? p.market.replace(/_/g, ' ');
   const bet = withOdds(`${p.player} ${p.side === 'under' ? 'Under' : 'Over'} ${p.line} ${market}`, p.price);
   const book = bookName(p.book);

@@ -4,14 +4,14 @@ import { useEffect, useState } from 'react';
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import { AlertTriangle, X } from 'lucide-react';
 import { fetchStreakPick, StreakApiError, type StreakPick, type StreakPickDetail } from '@/lib/api/streaks';
-import { fmtEtTip } from '@/lib/easternDate';
 import { fmtOdds } from '@/lib/yetai-format';
-import { gamblyLegFromProp } from '@/lib/gambly';
-import { EDGE_NOTE, EDGE_TITLE, PASS_RATE, RESULT_TEXT, bookLabel, edgeSentence, edgeWithheld, fmtShortDate, filterChip, movedLine, nearMissText, propLabel, resultText, warningText, withdrawnBanner } from '@/lib/streakDisplay';
+import { useStreakLeague } from '@/lib/streakLeague';
+import { EDGE_NOTE, EDGE_TITLE, PASS_RATE, RESULT_TEXT, bookLabel, edgeSentence, edgeWithheld, fmtShortDate, filterChip, isNeutralVenue, movedLine, nearMissText, resultText, warningText, withdrawnBanner } from '@/lib/streakDisplay';
 import BreakdownBars, { type BreakdownItem } from '@/components/yetai/BreakdownBars';
 import GambleItButton from '@/components/yetai/GambleItButton';
 import PlayerHeadshot from '@/components/yetai/PlayerHeadshot';
 import { TeamGlyph } from '@/components/yetai/primitives';
+import { defenseLine } from './card/chartData';
 import { LadderChart, Last10Chart, SeasonLogChart } from './card/Charts';
 
 export interface StreakPlayerCardProps {
@@ -31,7 +31,7 @@ function Skeleton({ h }: { h: number }) {
 
 export function scorecardItems(pick: StreakPick): BreakdownItem[] {
   const toItem = (f: StreakPick['filters'][number]): BreakdownItem => {
-    const c = filterChip(f);
+    const c = filterChip(f, pick.defense, pick.is_home);
     const off = c.tone === 'off' || f.rate == null;
     const tone = c.tone === 'pass' ? 'pass' : c.tone === 'near' ? 'near' : 'neutral';
     const sampleRate = `${c.sample} · ${c.rateText}`;
@@ -43,7 +43,7 @@ export function scorecardItems(pick: StreakPick): BreakdownItem[] {
     return {
       key: f.key,
       label: f.label,
-      sublabel: f.note ?? undefined,
+      sublabel: f.note ?? (isNeutralVenue(f, pick.is_home) ? 'neutral site' : undefined),
       profit: 0,
       value: off ? 0 : (f.rate ?? 0),
       tone,
@@ -56,9 +56,10 @@ export function scorecardItems(pick: StreakPick): BreakdownItem[] {
 }
 
 function Header({ pick, showGamble, isPast }: { pick: StreakPick; showGamble?: boolean; isPast?: boolean }) {
+  const league = useStreakLeague();
   const better = pick.best_price != null && pick.price != null && pick.best_price > pick.price;
-  const tip = pick.tip_time ? fmtEtTip(pick.tip_time) : '';
-  const miss = pick.tier === 'near_miss' ? nearMissText(pick) : '';
+  const tip = pick.tip_time ? league.fmtTip(pick.tip_time) : '';
+  const miss = pick.tier === 'near_miss' ? nearMissText(pick, league.explainLowSample) : '';
   const withdrawn = !!pick.withdrawn_reason;
   const moved = movedLine(pick);
   const canGamble = !!showGamble && !withdrawn && !pick.result && pick.price != null && moved?.kind !== 'line';
@@ -76,19 +77,19 @@ function Header({ pick, showGamble, isPast }: { pick: StreakPick; showGamble?: b
         </div>
       ) : null}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-        <PlayerHeadshot playerId={pick.player_id} name={pick.player_name} size={40} />
+        <PlayerHeadshot playerId={pick.player_id} url={league.headshot === 'url' ? pick.headshot_url ?? null : undefined} name={pick.player_name} size={40} />
         <DialogTitle as="h2" style={{ margin: 0, fontSize: 19, fontWeight: 600, color: 'var(--text)', display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pick.player_name}</span>
-          <TeamGlyph abbr={pick.team_abbr} league="NBA" size={18} />
+          <TeamGlyph abbr={pick.team_abbr} league={league.glyphLeague} size={18} />
         </DialogTitle>
         {canGamble ? (
           <div style={{ marginLeft: 'auto', flexShrink: 0 }}>
-            <GambleItButton legs={[gamblyLegFromProp({ player: pick.player_name, side: pick.side, line: pick.line, market: pick.market, price: pick.price, book: pick.book })]} />
+            <GambleItButton legs={[league.gamble(pick)]} />
           </div>
         ) : null}
       </div>
       <div className="mono" style={{ fontSize: 14, color: 'var(--text-2)' }}>
-        <span data-testid="streak-card-prop" style={{ fontSize: 18, fontWeight: 600, color: withdrawn ? 'var(--text-3)' : 'var(--text)', textDecoration: withdrawn ? 'line-through' : undefined }}>{propLabel(pick)}</span>
+        <span data-testid="streak-card-prop" style={{ fontSize: 18, fontWeight: 600, color: withdrawn ? 'var(--text-3)' : 'var(--text)', textDecoration: withdrawn ? 'line-through' : undefined }}>{league.propText(pick)}</span>
         {' · '}
         {pick.price != null ? `${fmtOdds(pick.price)}${pick.book ? ` ${bookLabel(pick.book)}` : ''}` : <span data-testid="streak-card-noprice">No price</span>}
         {moved ? <> · <span data-testid="streak-card-moved" className={moved.kind === 'line' ? 'sb-moved is-line' : undefined} style={moved.kind === 'line' ? { display: 'inline-block', marginTop: 0, fontSize: 13 } : { color: 'var(--text-3)', whiteSpace: 'nowrap' }} title="The line and price have moved since this pick was published">{moved.text}</span></> : null}
@@ -99,13 +100,14 @@ function Header({ pick, showGamble, isPast }: { pick: StreakPick; showGamble?: b
           {withdrawn ? `was ${pick.tier === 'qualified' ? 'Qualified' : 'Near miss'}` : pick.tier === 'qualified' ? 'Qualified' : pick.tier === 'none' ? 'Below the bar' : 'Near miss'}
         </span>
         {miss ? <span style={warn}><AlertTriangle size={13} aria-hidden />{miss}</span> : null}
-        {pick.warnings.map((w) => <span key={w} style={warn}><AlertTriangle size={13} aria-hidden />{warningText(w)}</span>)}
+        {pick.warnings.map((w) => <span key={w} style={warn}><AlertTriangle size={13} aria-hidden />{warningText(w, league.copy.startWord)}</span>)}
         {pick.result ? <span data-testid="streak-card-result" className={`badge ${pick.result === 'hit' ? 'badge-win' : pick.result === 'miss' ? 'badge-loss' : 'badge-pending'}`}>{resultText(pick)}</span> : isPast ? <span data-testid="streak-card-result" className="badge badge-pending">Pending</span> : null}
         {pick.matchup_player ? (
           <span>vs {pick.matchup_player.name}{pick.matchup_player.source === 'projected' ? <span style={{ color: 'var(--text-3)' }}> · projected</span> : null}</span>
         ) : null}
-        <span className="mono" style={{ color: 'var(--text-3)' }}>{pick.matchup}{tip ? ` · ${tip}` : ''}</span>
+        <span className="mono" style={{ color: 'var(--text-3)' }}>{pick.position ? `${pick.position} · ` : ''}{pick.matchup}{tip ? ` · ${tip}` : ''}</span>
       </div>
+      {defenseLine(pick) ? <div data-testid="streak-card-defense" className="mono" style={{ fontSize: 12.5, color: 'var(--text-2)' }}>{defenseLine(pick)}</div> : null}
       {edge ? (
         <div data-testid="streak-card-edge" title={EDGE_TITLE} style={{ fontSize: 12.5, color: withdrawn ? 'var(--text-3)' : 'var(--text-2)' }}>
           <span className="mono">{edge}</span>
@@ -116,14 +118,46 @@ function Header({ pick, showGamble, isPast }: { pick: StreakPick; showGamble?: b
   );
 }
 
+/** Week-league head-to-head: "Games vs PHI" with season/week, value, snap share and result; no minutes columns. */
+function OpponentGamesTable({ detail }: { detail: StreakPickDetail }) {
+  const league = useStreakLeague();
+  const opp = detail.pick.opponent_abbr;
+  const rows = detail.matchup_games;
+  return (
+    <section data-testid="streak-matchup" aria-label={`Games vs ${opp}`}>
+      <h3 style={{ ...label, margin: '0 0 8px' }}>{league.copy.matchupTitle.replace('opponent', opp)}</h3>
+      {rows.length ? (
+        <div className="data-table-wrap">
+          <table className="data-table sb-matchup sb-matchup-opp">
+            <thead><tr><th>Game</th><th className="text-right" style={{ whiteSpace: 'nowrap' }}>{league.marketShort[detail.pick.market] ?? detail.pick.market_label}</th><th className="text-right">Snap %</th><th>Result</th></tr></thead>
+            <tbody>
+              {rows.map((g) => (
+                <tr key={`${g.date}-${g.opponent_abbr}`}>
+                  <td className="mono">{fmtShortDate(g.date)} · {g.season}{g.week != null ? ` W${g.week}` : ''}</td>
+                  <td className="mono text-right">{g.value}</td>
+                  <td className="mono text-right">{g.snap_pct != null ? `${Math.round(g.snap_pct * 100)}%` : '—'}</td>
+                  <td>{g.result ? <span className={`badge ${g.result === 'hit' ? 'badge-ai' : 'badge-pending'}`}>{RESULT_TEXT[g.result]}</span> : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="dim" data-testid="streak-matchup-empty" style={{ fontSize: 13 }}>No previous games against {opp}</p>
+      )}
+    </section>
+  );
+}
+
 function MatchupTable({ detail }: { detail: StreakPickDetail }) {
+  const league = useStreakLeague();
   const rows = detail.matchup_games;
   const pos = detail.pick.filters.find((f) => f.key === 'position');
   const fallback = pos?.status === 'fallback';
   const starter = detail.pick.matchup_player?.name;
   return (
     <section data-testid="streak-matchup" aria-label="Matchup games">
-      <h3 style={{ ...label, margin: '0 0 8px' }}>Matchup games</h3>
+      <h3 style={{ ...label, margin: '0 0 8px' }}>{league.copy.matchupTitle}</h3>
       {fallback ? (
         <p data-testid="streak-matchup-fallback" style={{ fontSize: 12.5, color: 'var(--text-2)', margin: '0 0 8px' }}>
           {rows.length} game{rows.length === 1 ? '' : 's'} vs {starter ?? 'the projected starter'}, so the position filter used {pos?.games} games vs {detail.pick.opponent_abbr}.
@@ -134,7 +168,7 @@ function MatchupTable({ detail }: { detail: StreakPickDetail }) {
         <div className="data-table-wrap">
           <table className="data-table sb-matchup">
             <thead>
-              <tr><th>Date</th><th>Opp</th><th className="text-right">{detail.pick.market_label}</th><th className="text-right">Min</th><th className="text-right">Opp min</th><th>Result</th></tr>
+              <tr><th>Date</th><th>Opp</th><th className="text-right">{detail.pick.market_label}</th>{league.logColumns.minutes ? <><th className="text-right">Min</th><th className="text-right">Opp min</th></> : null}{league.logColumns.snapPct ? <th className="text-right">Snap %</th> : null}<th>Result</th></tr>
             </thead>
             <tbody>
               {rows.map((g) => (
@@ -142,8 +176,9 @@ function MatchupTable({ detail }: { detail: StreakPickDetail }) {
                   <td className="mono">{fmtShortDate(g.date)}</td>
                   <td>{g.opponent_abbr}</td>
                   <td className="mono text-right">{g.value}</td>
-                  <td className="mono text-right">{g.minutes != null ? Math.round(g.minutes) : '—'}</td>
-                  <td className="mono text-right">{g.opponent_player_minutes != null ? Math.round(g.opponent_player_minutes) : '—'}</td>
+                  {league.logColumns.minutes ? <><td className="mono text-right">{g.minutes != null ? Math.round(g.minutes) : '—'}</td>
+                  <td className="mono text-right">{g.opponent_player_minutes != null ? Math.round(g.opponent_player_minutes) : '—'}</td></> : null}
+                  {league.logColumns.snapPct ? <td className="mono text-right">{g.snap_pct != null ? `${Math.round(g.snap_pct * 100)}%` : '—'}</td> : null}
                   <td>{g.result ? <span className={`badge ${g.result === 'hit' ? 'badge-ai' : 'badge-pending'}`}>{RESULT_TEXT[g.result]}</span> : '—'}</td>
                 </tr>
               ))}
@@ -158,6 +193,7 @@ function MatchupTable({ detail }: { detail: StreakPickDetail }) {
 }
 
 export default function StreakPlayerCard({ pickId, initialPick, onClose, showGamble, isPast }: StreakPlayerCardProps) {
+  const league = useStreakLeague();
   const [detail, setDetail] = useState<StreakPickDetail | null>(null);
   const [error, setError] = useState<StreakApiError | Error | null>(null);
 
@@ -166,11 +202,11 @@ export default function StreakPlayerCard({ pickId, initialPick, onClose, showGam
     let cancelled = false;
     setDetail(null);
     setError(null);
-    fetchStreakPick(pickId)
+    fetchStreakPick(pickId, league.apiBase)
       .then((d) => { if (!cancelled) setDetail(d); })
       .catch((e: Error) => { if (!cancelled) setError(e); });
     return () => { cancelled = true; };
-  }, [pickId]);
+  }, [pickId, league.apiBase]);
 
   if (pickId == null) return null;
   const pick = detail?.pick ?? initialPick ?? null;
@@ -205,14 +241,14 @@ export default function StreakPlayerCard({ pickId, initialPick, onClose, showGam
           ) : (
             <div data-testid="streak-card-body" data-muted={pick?.withdrawn_reason ? 'true' : undefined}
               style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 22, marginTop: 14, ...(pick?.withdrawn_reason ? { opacity: 0.5, filter: 'saturate(0.25)' } : null) }}>
-              <Last10Chart log={detail.game_log} line={detail.pick.line} side={detail.pick.side} filter={detail.pick.filters.find((f) => f.key === 'l10')} />
+              <Last10Chart log={detail.game_log} line={detail.pick.line} side={detail.pick.side} filter={detail.pick.filters.find((f) => f.key === 'l10')} market={detail.pick.market} />
               <section data-testid="streak-scorecard" aria-label="Five-filter scorecard">
                 <h3 style={{ ...label, margin: '0 0 8px' }}>Five filters <span className="mono" style={{ textTransform: 'none', letterSpacing: 0 }}>· bar at {Math.round(PASS_RATE * 100)}%</span></h3>
                 <BreakdownBars items={scorecardItems(detail.pick)} scale={{ max: 1 }} threshold={{ value: PASS_RATE, label: '90% bar' }} />
               </section>
-              <SeasonLogChart log={detail.game_log} line={detail.pick.line} pick={detail.pick} />
-              <LadderChart ladder={detail.ladder} side={detail.pick.side} />
-              <MatchupTable detail={detail} />
+              <SeasonLogChart log={detail.game_log} line={detail.pick.line} pick={detail.pick} market={detail.pick.market} />
+              <LadderChart ladder={detail.ladder} side={detail.pick.side} market={detail.pick.market} />
+              {league.logColumns.minutes ? <MatchupTable detail={detail} /> : <OpponentGamesTable detail={detail} />}
             </div>
           )}
         </DialogPanel>

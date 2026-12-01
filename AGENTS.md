@@ -95,6 +95,17 @@ DATABASE_URL=<local db> PYTHONPATH=. .venv/bin/python scripts/nba_streak_backtes
 
 Rules, config, flags, runbook: `backend/docs/NBA_STREAK_FINDER.md`. Backtest: `docs/streak-finder-backtest-2026-11-30.md`.
 
+## NFL Streak Finder (no deploy)
+
+Rules-based historical-evidence board for NFL props (not a proven edge): Pass Yds, Rec Yds, Anytime TD; one board per week. Off by default: `NFL_STREAK_FINDER_ENABLED` = `0` / `admin` / `1`.
+
+```bash
+cd backend
+DATABASE_URL=<local db> PYTHONPATH=. .venv/bin/python scripts/nfl_streak_backtest.py --start 2025-09-01 --end 2026-11-30 --synthetic-lines
+```
+
+Rules, config, flags, runbook (migrate, `scripts/nfl_streak_backfill.py`, flag `admin`): `backend/docs/NFL_STREAK_FINDER.md`. Backtest: `docs/nfl-streak-finder-backtest-2026-12-01.md`.
+
 ## NFL backtest (no deploy)
 
 ```bash

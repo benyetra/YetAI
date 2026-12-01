@@ -64,6 +64,7 @@ ADMIN_FIREABLE_TASKS: dict[str, float] = {
     "app.tasks.etl_pipeline.nhl.collect_player_shots_actuals": 600.0,
     "app.tasks.etl_pipeline.nhl.collect_team_totals_actuals": 300.0,
     "app.tasks.etl_pipeline.nfl.collect_qb_actuals": 600.0,
+    "app.tasks.etl_pipeline.nfl.player_games": 900.0,
     "app.tasks.etl_pipeline.nfl.collect_kicker_actuals": 300.0,
     "app.tasks.etl_pipeline.nfl.qb_dynamic": 600.0,
     "app.tasks.etl_pipeline.nfl.qb_betting": 300.0,
@@ -73,6 +74,7 @@ ADMIN_FIREABLE_TASKS: dict[str, float] = {
     "app.tasks.etl_pipeline.nfl.anytime_td_projector": 900.0,
     "app.tasks.etl_pipeline.nfl.anytime_td_betting": 300.0,
     "app.tasks.etl_pipeline.nfl.anytime_td_actuals": 600.0,
+    "app.tasks.etl_pipeline.nfl.streak_finder": 600.0,
     "app.tasks.etl_pipeline.nfl.update_game_lines": 300.0,
     "app.tasks.etl_pipeline.nfl.spread_projector": 300.0,
     "app.tasks.etl_pipeline.nfl.totals_projector": 300.0,
@@ -120,6 +122,16 @@ PIPELINE_ENQUEUE_CATALOG: list[dict[str, str]] = [
         "description": (
             "Builds, re-scores, withdraws and grades the Streak Finder board. "
             "No Odds API credits; behind NBA_STREAK_FINDER_ENABLED."
+        ),
+    },
+    {
+        "task_name": "app.tasks.etl_pipeline.nfl.streak_finder",
+        "label": "NFL Streak Finder",
+        "sport": "nfl",
+        "timeout_s": ADMIN_FIREABLE_TASKS["app.tasks.etl_pipeline.nfl.streak_finder"],
+        "description": (
+            "Builds, re-scores, withdraws and grades the NFL Streak Finder board. "
+            "No Odds API credits; behind NFL_STREAK_FINDER_ENABLED."
         ),
     },
     {

@@ -87,6 +87,7 @@ def test_gameday_availability_beat_and_catalog():
         "game_lines",
         "game_projections",
         "anytime_td",
+        "streak_finder",
     ]
     qb = flat.index("app.tasks.etl_pipeline.nfl.qb_weekly")
     spread = flat.index("app.tasks.etl_pipeline.nfl.spread_projector")

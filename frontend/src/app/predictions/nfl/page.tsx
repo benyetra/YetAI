@@ -1,5 +1,8 @@
 'use client';
 
+import Link from 'next/link';
+import { useAuth } from '@/components/Auth';
+import { isNflStreakFinderUiEnabled } from '@/lib/streakDisplay';
 import AccuracySummary from '@/components/yetai/AccuracySummary';
 import GameProjectionsSection from '@/components/yetai/GameProjectionsSection';
 import SportPredictionsPage, {
@@ -68,6 +71,8 @@ const NFL_SUBTITLE = isAnytimeTdUiEnabled()
   : 'Game slate projections plus quarterback passing, receiving yards, and kicker field goal predictions.';
 
 export default function NFLPredictionsPage() {
+  const { user } = useAuth();
+  const showStreaks = isNflStreakFinderUiEnabled() || !!user?.is_admin;
   return (
     <SportPredictionsPage
       sport="nfl"
@@ -83,6 +88,13 @@ export default function NFLPredictionsPage() {
         />
       )}
       accuracySummary={({ date }) => <AccuracySummary sport="nfl" date={date} />}
+      headerExtra={
+        showStreaks ? (
+          <Link href="/predictions/nfl/streaks" className="btn btn-sm">
+            Streak Finder
+          </Link>
+        ) : null
+      }
       groups={buildNflPropGroups()}
     />
   );

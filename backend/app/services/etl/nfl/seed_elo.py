@@ -14,6 +14,7 @@ from app.services.etl._spread_model import (
     SpreadLeagueConfig,
     load_elos_from_actuals,
 )
+from app.services.etl.nfl.schedule_source import load_schedules_or_raise
 from app.services.etl.nfl.team_names import normalize_team_name
 
 DEFAULT_SEED_SEASONS: tuple[int, ...] = (2023, 2024, 2025)
@@ -61,7 +62,7 @@ def fetch_reg_games_nflverse(seasons: list[int] | None = None) -> list[SimpleNam
     if not resolved:
         return []
 
-    schedules = nfl.import_schedules(resolved)
+    schedules = load_schedules_or_raise(resolved)
     if schedules.empty:
         return []
 

@@ -398,13 +398,12 @@ def open_slate_week(
 
 
 def load_schedule_rows(season: int) -> list[dict[str, Any]] | None:
-    """nflverse schedule rows, or None when the schedule is down."""
-    try:
-        import nfl_data_py as nfl
+    """nflverse schedule rows, or None when the schedule is down (library, then the
+    nflverse release file; see schedule_source)."""
+    from app.services.etl.nfl.schedule_source import load_schedules
 
-        return nfl.import_schedules([int(season)]).to_dict(orient="records")
-    except Exception:
-        return None
+    frame = load_schedules([int(season)])
+    return None if frame is None else frame.to_dict(orient="records")
 
 
 def load_schedule_by_team(season: int, week: int) -> dict[str, dict[str, Any]] | None:

@@ -431,6 +431,7 @@ app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
 
 from app.api.v1.predictions import router as predictions_router
 from app.api.v1.nba_streaks import router as nba_streaks_router
+from app.api.v1.nfl_streaks import router as nfl_streaks_router
 from app.api.v1.tools import router as tools_router
 from app.api.v1.tools import admin_router as tools_admin_router
 from app.api.admin_celery_ops import router as admin_celery_ops_router
@@ -445,6 +446,7 @@ from app.api.vault import router as vault_router
 
 app.include_router(predictions_router)
 app.include_router(nba_streaks_router)
+app.include_router(nfl_streaks_router)
 app.include_router(tools_router)
 app.include_router(tools_admin_router)
 app.include_router(admin_celery_ops_router)

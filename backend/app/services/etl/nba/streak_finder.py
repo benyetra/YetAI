@@ -8,7 +8,6 @@ Never raises into the pipeline (``{"status": "error"}``); off unless NBA_STREAK_
 from __future__ import annotations
 
 import logging
-import statistics
 import time
 from collections import Counter, defaultdict
 from datetime import date, datetime, timezone
@@ -27,7 +26,8 @@ from app.models.predictions_models import (
     TeamRoster,
     TodayActivePlayers,
 )
-from app.services import odds_math
+from app.services.streaks import core, lines as ln, publish as pub
+from app.services.streaks.api_common import iso as _iso, utc as _utc
 from app.services import odds_snapshots as snaps
 from app.services.etl.grading_window import grading_dates
 from app.services.etl.nba import _game_context, _positions
@@ -63,19 +63,6 @@ _GAME_COLS = (
 
 
 # ----------------------------------------------------------------------------- small helpers
-
-
-def _utc(dt: datetime) -> datetime:
-    """Tz-aware UTC (naive input is taken as UTC)."""
-    return (
-        dt.replace(tzinfo=timezone.utc)
-        if dt.tzinfo is None
-        else dt.astimezone(timezone.utc)
-    )
-
-
-def _iso(dt: Optional[datetime]) -> Optional[str]:
-    return None if dt is None else dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _load_player_keys(db) -> dict[str, int]:
@@ -261,66 +248,7 @@ class _Cand:
         self.first = obs[0]
 
 
-def _gap(r) -> float:
-    if r.over_price and r.under_price:
-        return abs(
-            odds_math.american_to_prob(r.over_price)
-            - odds_math.american_to_prob(r.under_price)
-        )
-    return float("inf")
-
-
-def _offerable(obs):
-    skip = odds_math.REFERENCE_ONLY_BOOKS | odds_math.consensus_only_books()
-    return [r for r in obs if r.book not in skip and r.line is not None]
-
-
-def line_of_record(obs, default_book: str):
-    """-> (line, the default book's row or None); None line when nothing is offerable."""
-    fd = [r for r in obs if r.book == default_book and r.line is not None]
-    if fd:
-        row = min(fd, key=lambda r: (_gap(r), r.line))
-        return row.line, row
-    off = _offerable(obs)
-    if not off:
-        return None, None
-    counts = Counter(r.line for r in off)
-    top = max(counts.values())
-    med = statistics.median(r.line for r in off)
-    line = min(
-        (ln for ln, n in counts.items() if n == top), key=lambda ln: (abs(ln - med), ln)
-    )
-    return line, None
-
-
-def _price_for(row, side: str) -> Optional[int]:
-    return row.over_price if side == "over" else row.under_price
-
-
-def _current_price(c: _Cand, book: Optional[str], side: str) -> Optional[int]:
-    """Newest price on the published side at the published book (its current line)."""
-    rows = [r for r in c.obs if r.book == book and r.line is not None]
-    if not rows:
-        return None
-    r = min(rows, key=lambda r: (r.line != c.line, _gap(r), r.line))
-    return _price_for(r, side) or None
-
-
-def _book_of_record(c: _Cand, side: str):
-    """-> (book, price) of record for the kept side."""
-    if c.fd_row is not None:
-        return c.fd_row.book, _price_for(c.fd_row, side) or None
-    priced = [r for r in _offerable(c.obs) if r.line == c.line and _price_for(r, side)]
-    if not priced:
-        return None, None
-    best = max(
-        priced,
-        key=lambda r: (
-            odds_math.american_to_decimal(_price_for(r, side)),
-            tuple(-ord(ch) for ch in r.book),
-        ),
-    )
-    return best.book, _price_for(best, side)
+line_of_record = ln.line_of_record  # shared with the NFL finder
 
 
 def _candidates(db, today: date, now_naive: datetime, cfg) -> list[_Cand]:
@@ -351,7 +279,7 @@ def _candidates(db, today: date, now_naive: datetime, cfg) -> list[_Cand]:
         ):
             continue
         obs = snaps.rows_at(rows, now_naive)
-        line, fd_row = line_of_record(obs, cfg.default_book) if obs else (None, None)
+        line, fd_row = ln.line_of_record(obs, cfg.default_book) if obs else (None, None)
         if line is not None:
             out.append(_Cand(key, market, obs, line, fd_row))
     return out
@@ -648,23 +576,15 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
         tonight, matchup_pid = tn
         res = sc.score_prop(hist.get(pid, []), c.market, c.line, None, tonight, cfg)
         side = res["side"]
-        book, price = _book_of_record(c, side)
+        book, price = ln.book_of_record(c.obs, c.line, c.fd_row, side)
         if price:
-            imp = round(odds_math.american_to_prob(price), 4)
-            edge = res["min_rate"] - imp
+            imp, edge = core.price_edge(res["min_rate"], price)
             res.update(
                 implied_prob=imp,
                 edge=edge,
                 rank_score=sc.rank_score(res["min_rate"], edge, res["total_games"]),
             )
-        best = odds_math.best_quote(
-            [
-                odds_math.Quote(r.book, r.line, r.over_price, r.under_price)
-                for r in c.obs
-                if r.line == c.line
-            ],
-            "o" if side == "over" else "u",
-        )
+        best = ln.best_at_line(c.obs, c.line, side)
         tier, reason, flt = res["tier"], res["near_miss_reason"], res["filters"]
         if not price and tier in SHOWN:
             # A5: nothing to bet or rank on edge at the book of record -> scored, never published
@@ -740,68 +660,26 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
                 (p.player_id, p.market), p
             )  # the first live row = as published
     cols = [c.name for c in StreakPick.__table__.columns if c.name != "id"]
-    reset = (
-        "closing_line",
-        "closing_price",
-        "line_clv",
-        "prob_clv",
-        "actual_value",
-        "result",
-        "graded_at",
+    carried, sticky, replaced = pub.carry_published(
+        earlier,
+        now_rows,
+        cols=cols,
+        now_naive=now_naive,
+        run_at=run_at,
+        lines_now=lines_now,
+        current_price=lambda key, p: (
+            ln.current_price(cand_by[key].obs, cand_by[key].line, p.book, p.side)
+            if key in cand_by
+            else None
+        ),
+        gone=lambda p: inactive(p.player_id),
+        stale_ids=stale,
     )
-    carried, sticky, replaced = [], [], set()
-    for key, p in earlier.items():
-        if p.commence_time is not None and p.commence_time <= now_naive:
-            continue  # game started
-        cur = now_rows.get(key)
-        c = cand_by.get(key)
-        line_now = lines_now.get(key)
-        gone = inactive(p.player_id)
-        shown = cur is not None and cur["tier"] in SHOWN
-        flipped = shown and cur["side"] != p.side
-        row = {c_: getattr(p, c_) for c_ in cols}
-        row.update({c_: None for c_ in reset})
-        row.update(
-            run_at=run_at,
-            current_line=line_now,
-            current_price=(
-                None if c is None or gone else _current_price(c, p.book, p.side)
-            ),
-        )
-        if cur is not None:
-            row["warnings"] = cur[
-                "warnings"
-            ]  # warnings track today's injury report, nothing else
-        if shown and not flipped:
-            row["withdrawn_reason"] = None
-            sticky.append(row)
-            if cur["line"] == p.line:
-                replaced.add(key)  # identical to the published row: no second copy
-        else:
-            if gone:
-                reason = "ruled_out"
-            elif line_now is None:
-                reason = "no_line"
-            elif p.player_id in stale:
-                reason = "stale_history"
-            elif flipped:
-                reason = "no_longer_qualifies"  # the published side is gone
-            elif p.line is None or abs(line_now - p.line) > 1e-9:
-                reason = "line_moved"
-            else:
-                reason = "no_longer_qualifies"
-            row["withdrawn_reason"] = reason
-            carried.append(row)
-        if cur is not None and key not in replaced and cur["tier"] in SHOWN:
-            # the run's own re-score stays for backtesting, but only the published row is shown
-            cur.update(
-                tier="none", near_miss_reason=None, filters=_slim(cur["filters"])
-            )
     out["withdrawn"] = len(carried)
 
     # Carried/sticky rows go in with this run's own scored rows (tier none when a published row
     # exists, so the API and record only ever see the published one); the key includes tier.
-    final = carried + sticky + [r for k, r in now_rows.items() if k not in replaced]
+    final = pub.final_rows(carried, sticky, now_rows, replaced)
     out["qualified"] = sum(
         r["tier"] == "qualified" and r["withdrawn_reason"] is None for r in final
     )
@@ -809,18 +687,16 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
         r["tier"] == "near_miss" and r["withdrawn_reason"] is None for r in final
     )
     db.bulk_insert_mappings(StreakPick, final)
-    # Only the newest run of a date keeps its unshown 'none' rows (earlier ones are dead weight).
-    db.query(StreakPick).filter(
-        StreakPick.game_date == today,
-        StreakPick.run_at < run_at,
-        StreakPick.tier == "none",
-    ).delete(synchronize_session=False)
+    # Older unshown rows go only where this run re-scored the same prop.
+    pub.prune_unshown(
+        db,
+        StreakPick,
+        [StreakPick.game_date == today],
+        run_at,
+        final,
+        {(pid_of[c.key], c.market) for c in cands if inactive(pid_of[c.key])},
+    )
     db.commit()
-
-
-def _slim(filters: list[dict]) -> list[dict]:
-    """Filter summaries without the per-game ids (what an unshown ``none`` row stores)."""
-    return [{k: v for k, v in f.items() if k != "game_ids"} for f in filters]
 
 
 def _out(inj: dict, pid: int) -> bool:
