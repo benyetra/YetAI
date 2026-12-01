@@ -54,7 +54,8 @@ def assign_lineup_slots(
     players: [{'player_id', 'position', 'minutes', 'assists', 'rebounds'}] for one team.
     Order: overrides, then exact-position players, then the rest (guards by assists per
     minute, forwards/bigs by rebounds per minute; the bigger rate takes the bigger slot).
-    Only the first 5 players by minutes are considered.
+    Only the first 5 players by minutes are considered; pass one team's five starters.
+    Clashing positions (three 'C') still get distinct slots, nearest first.
     """
     top = sorted(players, key=lambda p: (-(p.get("minutes") or 0), p["player_id"]))[:5]
     by_id = {p["player_id"]: p for p in top}

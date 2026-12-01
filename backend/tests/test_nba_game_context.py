@@ -26,7 +26,13 @@ def db():
     session.close()
 
 
+_gid = count(50_000)
+
+
 def add(db, player, day, opp, home, **kw):
+    if kw.get("team_id") is not None:
+        # A stored team comes from the payload, which always carries the game id.
+        kw.setdefault("api_game_id", next(_gid))
     row = RecentGames(
         player_id=player,
         game_date=day,
@@ -287,11 +293,32 @@ def test_opening_night_two_games_use_last_season_rows_for_votes(db):
 
 def test_started_splits_a_side_holding_a_shifted_second_game(db):
     # Side (D0, opp C, home) holds six team-A rows and six team-B rows (B's game against C
-    # the night before, filed a day late). Each team gets its own five starters.
-    a = [add(db, 9100 + i, D0, C, True, minutes=40 - i, team_id=A) for i in range(6)]
-    b = [add(db, 9200 + i, D0, C, True, minutes=35 - i, team_id=B) for i in range(6)]
+    # the night before, filed a day late). Each player's payload rows elsewhere give his team,
+    # and each team gets its own five starters.
+    a = [add(db, 9100 + i, D0, C, True, minutes=40 - i) for i in range(6)]
+    b = [add(db, 9200 + i, D0, C, True, minutes=35 - i) for i in range(6)]
+    for rows, team in ((a, A), (b, B)):
+        for r in rows:
+            add(db, r.player_id, D0 - timedelta(days=5), D, True, team_id=team)
     db.commit()
     fill_game_context(db)
     a, b = refresh(db, *a), refresh(db, *b)
+    assert {r.team_id for r in a} == {A} and {r.team_id for r in b} == {B}
     assert [r.started for r in a] == [True] * 5 + [False]
     assert [r.started for r in b] == [True] * 5 + [False]
+
+
+def test_derived_team_is_recomputed_but_payload_team_is_kept(db):
+    home, away = game(db, D0, A, B)  # single game that date: sides pair
+    home[0].team_id = D  # a wrong team stored by an earlier derivation (no api_game_id)
+    db.commit()
+    fill_game_context(db)
+    assert refresh(db, home[0])[0].team_id == A
+
+
+def test_unmapped_opponent_zero_is_not_a_team(db):
+    r1 = add(db, 1, D0, 0, True, api_game_id=7)
+    r2 = add(db, 2, D0, A, False, api_game_id=7)
+    fill_game_context(db)
+    assert refresh(db, r2)[0].team_id is None
+    assert refresh(db, r1)[0].team_id == A

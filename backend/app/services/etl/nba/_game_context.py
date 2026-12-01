@@ -96,14 +96,15 @@ def _resolve_teams(rows: list[dict]) -> dict[Any, int]:
     for group in by_game.values():
         opponents = {r["opponent_team_id"] for r in group}
         for r in group:
-            other = opponents - {r["opponent_team_id"]}
+            # 0 = opponent the ETL could not map; it is not a team.
+            other = opponents - {r["opponent_team_id"], 0}
             if r["id"] not in resolved and len(other) == 1:
                 resolved[r["id"]] = next(iter(other))
 
     # (b)/(c) sides of the same date: (date, opponent, home).
     sides: dict[Side, list[dict]] = defaultdict(list)
     for r in rows:
-        if r["home_game"] is not None:
+        if r["home_game"] is not None and r["opponent_team_id"]:
             sides[(r["game_date"], r["opponent_team_id"], r["home_game"])].append(r)
     by_date: dict[date, list[Side]] = defaultdict(list)
     for side in sides:
@@ -224,12 +225,14 @@ def compute_context(rows: Iterable[dict]) -> dict[Any, dict]:
     """{row id: {"team_id", "started", "days_rest"}} for every row, from the rows alone.
 
     Rows need: id, player_id, game_date, opponent_team_id, home_game, api_game_id, team_id,
-    minutes, position. ``team_id`` holds only payload anchors; the result is the full answer.
+    minutes, position. Only a stored ``team_id`` on a row with an api_game_id (written from
+    the payload, or from the other side of that game) is an anchor; a team derived for an older
+    row is worked out again each run, so the answer depends on the payload rows alone and a
+    wrong pairing can be corrected by later data.
     """
-    rows = list(rows)
+    rows = [r if r["api_game_id"] is not None else {**r, "team_id": None} for r in rows]
     teams = _resolve_teams(rows)
-    # Derived teams act as anchors on the next run, so iterate until a second pass changes
-    # nothing; that is what makes fill_game_context idempotent.
+    # Derived teams can anchor more pairings: repeat until a pass changes nothing.
     for _ in range(MAX_PASSES):
         again = _resolve_teams([{**r, "team_id": teams.get(r["id"])} for r in rows])
         if again == teams:
@@ -273,8 +276,11 @@ def _changes(rows: list[dict], computed: dict[Any, dict], since: date | None):
         if since is not None and r["game_date"] < since:
             continue
         new, upd = computed[r["id"]], {}
-        if r["team_id"] is None and new["team_id"] is not None:
-            upd["team_id"] = new["team_id"]
+        # Never erase a team (a run with ``since`` sees less history than a full one), and
+        # never replace one that came with the game's api_game_id.
+        if new["team_id"] is not None and new["team_id"] != r["team_id"]:
+            if r["team_id"] is None or r["api_game_id"] is None:
+                upd["team_id"] = new["team_id"]
         for col in ("started", "days_rest"):
             if new[col] != r[col]:
                 upd[col] = new[col]

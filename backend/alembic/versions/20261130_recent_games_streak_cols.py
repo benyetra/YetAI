@@ -42,6 +42,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     bind = op.get_bind()
     if bind.dialect.name == "postgresql":
+        op.execute("SET LOCAL lock_timeout = '5s'")
         for name, _, _ in COLUMNS:
             op.execute(f"ALTER TABLE {TABLE} DROP COLUMN IF EXISTS {name}")
         return
