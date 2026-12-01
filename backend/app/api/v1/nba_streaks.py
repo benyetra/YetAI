@@ -220,6 +220,7 @@ def _pick_out(row: StreakPick, names: dict[int, str], rank: Optional[int]) -> di
         "best_price": row.best_price,
         "best_book": row.best_book,
         "current_line": row.current_line,
+        "current_price": row.current_price,
         "tier": row.tier,
         "near_miss_reason": row.near_miss_reason,
         "near_miss_detail": detail,

@@ -547,30 +547,97 @@ def test_withdrawn_line_moved_when_it_no_longer_qualifies_at_the_new_line(w):
         "Ann Alpha", line=30.0, over=-110, under=-110, seen=SEEN + timedelta(minutes=10)
     )
     p = _withdrawn(w)
-    assert (p.withdrawn_reason, p.line, p.current_line, p.tier) == (
+    assert (p.withdrawn_reason, p.line, p.current_line, p.tier, p.price) == (
         "line_moved",
         20.5,
         30.0,
         "qualified",
+        -120,
     )
+    assert p.current_price == -110
 
 
-def test_line_moved_but_still_qualifies_is_republished_not_withdrawn(w):
+def _shown(w, at):
+    """The one shown row (qualified/near_miss, live or withdrawn) of player 1 at that run."""
+    (row,) = [
+        p
+        for p in w.picks(at.replace(second=0))
+        if p.player_id == 1 and p.market == "points" and p.tier != "none"
+    ]
+    return row
+
+
+def test_line_moved_but_still_qualifies_stays_live_at_the_published_line(w):  # A1
     _basic(w)
     w.run(grade=False)
     w.line(
         "Ann Alpha", line=21.5, over=-130, under=110, seen=SEEN + timedelta(minutes=10)
     )
     r = w.run(LATER, grade=False)
-    p = w.pick(1, run_at=LATER.replace(second=0))
-    assert (p.withdrawn_reason, p.line, p.price, p.current_line, p.tier) == (
+    at = LATER.replace(second=0)
+    p = _shown(w, LATER)
+    assert (p.withdrawn_reason, p.line, p.price, p.tier) == (
         None,
-        21.5,
-        -130,
-        21.5,
+        20.5,
+        -120,
         "qualified",
     )
+    assert (p.current_line, p.current_price) == (21.5, -130)
     assert r["withdrawn"] == 0 and r["qualified"] == 1
+    # the run's own re-score at 21.5 is kept for backtesting as tier none, never shown
+    assert sorted((x.line, x.tier) for x in w.picks(at)) == [
+        (20.5, "qualified"),
+        (21.5, "none"),
+    ]
+
+
+def test_unchanged_line_stays_as_published_and_only_the_quote_updates(w):
+    _basic(w)
+    w.run(grade=False)
+    w.line(
+        "Ann Alpha", line=20.5, over=-140, under=120, seen=SEEN + timedelta(minutes=10)
+    )
+    w.run(LATER, grade=False)
+    rows = w.picks(LATER.replace(second=0))
+    (p,) = rows
+    assert (p.line, p.price, p.current_line, p.current_price, p.tier) == (
+        20.5,
+        -120,
+        20.5,
+        -140,
+        "qualified",
+    )
+
+
+def test_a_withdrawn_prop_that_qualifies_again_is_live_at_the_published_line(w):
+    _basic(w)
+    w.run(grade=False)
+    w.db.query(OddsLineSnapshot).delete()
+    w.db.commit()
+    w.line(
+        "Ann Alpha", line=30.0, over=-110, under=-110, seen=SEEN + timedelta(minutes=10)
+    )
+    w.run(LATER, grade=False)
+    assert _shown(w, LATER).withdrawn_reason == "line_moved"
+    w.line(
+        "Ann Alpha", line=22.5, over=-125, under=105, seen=SEEN + timedelta(minutes=20)
+    )
+    w.run(LATER + timedelta(minutes=10), grade=False)
+    p = _shown(w, LATER + timedelta(minutes=10))
+    assert (p.withdrawn_reason, p.line, p.current_line, p.current_price) == (
+        None,
+        20.5,
+        22.5,
+        -125,
+    )
+
+
+def test_unpriced_pick_is_scored_but_never_published(w):  # A5
+    _basic(w, over=0)  # nothing to bet on the Over at the book of record
+    r = w.run(grade=False)
+    p = w.pick(1)
+    assert (p.tier, p.price, p.near_miss_reason) == ("none", None, None)
+    assert r["scored"] == 1 and r["qualified"] == 0 and r["near_miss"] == 0
 
 
 def test_withdrawn_no_longer_qualifies_at_an_unchanged_line(w):
@@ -1145,6 +1212,7 @@ def test_a_flipped_side_withdraws_the_published_side(w):  # M3
     w.run(grade=False)
     w.db.query(OddsLineSnapshot).delete()
     w.db.commit()
+    w.db.expunge_all()  # sqlite reuses the deleted ids
     w.line(
         "Ann Alpha", line=40.5, over=120, under=-140, seen=SEEN + timedelta(minutes=10)
     )
@@ -1153,12 +1221,11 @@ def test_a_flipped_side_withdraws_the_published_side(w):  # M3
     got = {
         (p.side, p.withdrawn_reason): p.tier for p in w.picks(at) if p.player_id == 1
     }
+    # the published side is withdrawn; the flipped re-score is backtest-only (tier none)
     assert got == {
         ("over", "no_longer_qualifies"): "qualified",
-        ("under", None): "qualified",
+        ("under", None): "none",
     }
-    # the new side is the later row: the board's newest-per-prop pick is the live one
-    assert w.picks(at)[-1].withdrawn_reason is None
 
 
 def test_stale_history_is_its_own_withdrawal_reason(w):  # M4
@@ -1193,3 +1260,48 @@ def test_snapshots_are_stored_under_odds_api_keys_and_read_back(w):
     _basic(w)
     assert {r.market for r in w.db.query(OddsLineSnapshot)} == {"player_points"}
     assert w.run(grade=False)["scored"] == 1
+
+
+def test_grade_board_and_record_all_use_the_published_line(w, monkeypatch):  # A1
+    from app.api.v1 import nba_streaks as api
+
+    monkeypatch.setattr(api, "eastern_today", lambda: TODAY)
+    api._CACHE.clear()
+    for pid, name in ((1, "Ann Alpha"), (2, "Bob Beta"), (3, "Cy Gamma")):
+        w.player(pid, name)
+        w.line(name)
+    w.run(grade=False)
+    w.db.query(OddsLineSnapshot).delete()
+    w.db.commit()
+    w.db.expunge_all()  # sqlite reuses the deleted ids
+    seen = SEEN + timedelta(minutes=10)
+    w.line(
+        "Ann Alpha", line=22.5, over=-130, under=110, seen=seen
+    )  # moves, still qualifies
+    w.line("Bob Beta", line=30.0, over=-110, under=-110, seen=seen)  # moves, drops out
+    w.line("Cy Gamma", line=20.5, over=-120, under=100, seen=seen)  # unmoved
+    w.run(LATER, grade=False)
+    for pid, pts in ((1, 21.0), (2, 25.0), (3, 21.0)):  # 21 beats 20.5, misses 22.5
+        w.games(pid, 10, 20, 1, {"points": pts}, first=TODAY)
+    sf.grade(w.db, today=TODAY + timedelta(days=1))
+    board = {
+        r.player_id: r
+        for r in api._newest(w.db.query(StreakPick), TODAY, LATER.replace(second=0))
+    }
+    rec = {r.player_id: r for r in api._record_entries(w.db, TODAY, TODAY)}
+    assert set(board) == set(rec) == {1, 2, 3}
+    assert (board[1].line, board[1].result) == (20.5, "hit")  # 22.5 would have missed
+    assert board[2].withdrawn_reason == "line_moved" and board[2].line == 20.5
+    for pid in board:
+        b, r = board[pid], rec[pid]
+        assert (b.tier, b.line, b.price, b.result) == (
+            r.tier,
+            r.line,
+            r.price,
+            r.result,
+        )
+    live = {
+        t: sum(r.tier == t and r.withdrawn_reason is None for r in board.values())
+        for t in api.TIERS
+    }
+    assert live["qualified"] == 2

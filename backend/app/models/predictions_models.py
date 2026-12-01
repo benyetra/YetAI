@@ -4090,6 +4090,7 @@ class StreakPick(Base):
     best_price = Column(Integer, nullable=True)
     best_book = Column(Text, nullable=True)
     current_line = Column(Numeric(asdecimal=False), nullable=True)
+    current_price = Column(Integer, nullable=True)
     tier = Column(Text, nullable=False)
     near_miss_reason = Column(Text, nullable=True)
     filters = Column(JSON().with_variant(JSONB(), "postgresql"), nullable=True)

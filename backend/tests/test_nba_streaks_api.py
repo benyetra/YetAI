@@ -39,7 +39,7 @@ BOARD_KEYS = {
 PICK_KEYS = {
     "id", "player_id", "player_name", "team_abbr", "opponent_abbr", "is_home", "event_id",
     "matchup", "tip_time", "market", "market_label", "side", "line", "price", "book",
-    "best_price", "best_book", "current_line", "tier", "near_miss_reason", "near_miss_detail",
+    "best_price", "best_book", "current_line", "current_price", "tier", "near_miss_reason", "near_miss_detail",
     "filters", "info_filters", "min_rate", "implied_prob", "edge", "total_games", "rank",
     "matchup_player", "warnings", "withdrawn_reason", "result", "actual_value",
 }  # fmt: skip

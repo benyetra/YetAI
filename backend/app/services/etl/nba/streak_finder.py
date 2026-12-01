@@ -297,6 +297,15 @@ def _price_for(row, side: str) -> Optional[int]:
     return row.over_price if side == "over" else row.under_price
 
 
+def _current_price(c: _Cand, book: Optional[str], side: str) -> Optional[int]:
+    """Newest price on the published side at the published book (its current line)."""
+    rows = [r for r in c.obs if r.book == book and r.line is not None]
+    if not rows:
+        return None
+    r = min(rows, key=lambda r: (r.line != c.line, _gap(r), r.line))
+    return _price_for(r, side) or None
+
+
 def _book_of_record(c: _Cand, side: str):
     """-> (book, price) of record for the kept side."""
     if c.fd_row is not None:
@@ -711,6 +720,12 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
             ],
             "o" if side == "over" else "u",
         )
+        tier, reason, flt = res["tier"], res["near_miss_reason"], res["filters"]
+        if not price and tier in SHOWN:
+            # A5: nothing to bet or rank on edge at the book of record -> scored, never published
+            tier, reason = "none", None
+        if tier == "none":
+            flt = _slim(flt)
         i = inj.get(pid)
         extra = []
         if i is not None and i.status in ("questionable", "doubtful"):
@@ -737,11 +752,10 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
                 best_price=best.price if best else None,
                 best_book=best.book if best else None,
                 current_line=c.line,
-                tier=res["tier"],
-                near_miss_reason=res["near_miss_reason"],
-                filters=(
-                    _slim(res["filters"]) if res["tier"] == "none" else res["filters"]
-                ),
+                current_price=price,
+                tier=tier,
+                near_miss_reason=reason,
+                filters=flt,
                 warnings=extra + res["warnings"],
                 matchup_player_id=matchup_pid,
                 matchup_source="projected" if matchup_pid is not None else None,
@@ -762,11 +776,12 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
             sorted(stale.values()),
         )
     out["scored"] = len(rows)
-    out["qualified"] = sum(r["tier"] == "qualified" for r in rows)
-    out["near_miss"] = sum(r["tier"] == "near_miss" for r in rows)
 
-    # ---- withdrawals: shown earlier today, not shown now -> a carried row with a reason
+    # ---- published line is sticky: a prop first shown today keeps its side/line/price/tier all day.
+    # Each run re-scores at the current line; it stays live (a copy of the published row) while
+    # that still shows on the same side, else a withdrawn copy is carried with the reason.
     now_rows = {(r["player_id"], r["market"]): r for r in rows}
+    cand_by = {(pid_of[c.key], c.market): c for c in cands}
     earlier = {}
     for p in (
         db.query(StreakPick)
@@ -777,7 +792,10 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
         )
         .order_by(StreakPick.run_at, StreakPick.id)
     ):
-        earlier[(p.player_id, p.market)] = p
+        if p.withdrawn_reason is None:
+            earlier.setdefault(
+                (p.player_id, p.market), p
+            )  # the first live row = as published
     cols = [c.name for c in StreakPick.__table__.columns if c.name != "id"]
     reset = (
         "closing_line",
@@ -788,39 +806,62 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
         "result",
         "graded_at",
     )
-    carried = []
+    carried, sticky, replaced = [], [], set()
     for key, p in earlier.items():
-        cur = now_rows.get(key)
-        shown = cur is not None and cur["tier"] in SHOWN
-        flipped = shown and cur["side"] != p.side and p.withdrawn_reason is None
-        if shown and not flipped:
-            continue  # still shown (a moved line is simply re-published)
         if p.commence_time is not None and p.commence_time <= now_naive:
             continue  # game started
+        cur = now_rows.get(key)
+        c = cand_by.get(key)
         line_now = lines_now.get(key)
-        if inactive(p.player_id):
-            reason = "ruled_out"
-        elif line_now is None:
-            reason = "no_line"
-        elif p.player_id in stale:
-            reason = "stale_history"
-        elif flipped:
-            reason = (
-                "no_longer_qualifies"  # the published side is gone, the other side won
-            )
-        elif p.line is None or abs(line_now - p.line) > 1e-9:
-            reason = "line_moved"
+        gone = inactive(p.player_id)
+        shown = cur is not None and cur["tier"] in SHOWN
+        flipped = shown and cur["side"] != p.side
+        row = {c_: getattr(p, c_) for c_ in cols}
+        row.update({c_: None for c_ in reset})
+        row.update(
+            run_at=run_at,
+            current_line=line_now,
+            current_price=(
+                None if c is None or gone else _current_price(c, p.book, p.side)
+            ),
+        )
+        if shown and not flipped:
+            row["withdrawn_reason"] = None
+            sticky.append(row)
+            if cur["line"] == p.line:
+                replaced.add(key)  # identical to the published row: no second copy
         else:
-            reason = "no_longer_qualifies"
-        row = {c: getattr(p, c) for c in cols}
-        row.update({c: None for c in reset})
-        row.update(run_at=run_at, withdrawn_reason=reason, current_line=line_now)
-        carried.append(row)
+            if gone:
+                reason = "ruled_out"
+            elif line_now is None:
+                reason = "no_line"
+            elif p.player_id in stale:
+                reason = "stale_history"
+            elif flipped:
+                reason = "no_longer_qualifies"  # the published side is gone
+            elif p.line is None or abs(line_now - p.line) > 1e-9:
+                reason = "line_moved"
+            else:
+                reason = "no_longer_qualifies"
+            row["withdrawn_reason"] = reason
+            carried.append(row)
+        if cur is not None and key not in replaced and cur["tier"] in SHOWN:
+            # the run's own re-score stays for backtesting, but only the published row is shown
+            cur.update(
+                tier="none", near_miss_reason=None, filters=_slim(cur["filters"])
+            )
     out["withdrawn"] = len(carried)
 
-    # Carried rows go in first so a re-published prop's new row has the higher id; a carried row
-    # and this run's own scored row for the same prop coexist (the key includes side and tier).
-    db.bulk_insert_mappings(StreakPick, carried + list(now_rows.values()))
+    # Carried/sticky rows go in with this run's own scored rows (tier none when a published row
+    # exists, so the API and record only ever see the published one); the key includes tier.
+    final = carried + sticky + [r for k, r in now_rows.items() if k not in replaced]
+    out["qualified"] = sum(
+        r["tier"] == "qualified" and r["withdrawn_reason"] is None for r in final
+    )
+    out["near_miss"] = sum(
+        r["tier"] == "near_miss" and r["withdrawn_reason"] is None for r in final
+    )
+    db.bulk_insert_mappings(StreakPick, final)
     # Only the newest run of a date keeps its unshown 'none' rows (earlier ones are dead weight).
     db.query(StreakPick).filter(
         StreakPick.game_date == today,
