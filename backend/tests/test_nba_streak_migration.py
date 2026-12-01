@@ -9,7 +9,7 @@ from alembic.operations import Operations
 
 PATH = (
     Path(__file__).resolve().parents[1]
-    / "alembic/versions/20261130_recent_games_streak_cols.py"
+    / "alembic/versions/20261130_recent_games_streak.py"
 )
 NEW = {"team_id", "started", "days_rest", "position"}
 

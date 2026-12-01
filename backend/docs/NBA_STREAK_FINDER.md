@@ -109,7 +109,7 @@ Full shapes: `docs/api/openapi*.json`.
 
 **Deploy order (read first).** `RecentGames` maps four new columns, so every query on
 `pred_recent_games` (box-score ETL, every NBA projector, grading) fails until migration
-`20261130_recent_games_streak_cols` has run. In this repo migrations reach production through
+`20261130_recent_games_streak` has run. In this repo migrations reach production through
 `.github/workflows/railway-production-deploy.yml`: on a push to `main` touching `backend/**` (or
 `workflow_dispatch`) its `migrate` job runs `alembic upgrade head` against the Railway database, and
 `deploy-api` (API + celery-worker `railway up`) has `needs: migrate`, so the new code is only deployed
