@@ -7,7 +7,6 @@ import type { BoardState } from '@/lib/streakBoardState';
 import type { WeekKey } from '@/lib/streakBoardState';
 import { hasActiveFilters } from '@/lib/streakBoardState';
 import { useStreakLeague } from '@/lib/streakLeague';
-import { fmtKickoff } from '@/lib/streakDisplay';
 import StreakWeekPicker from './StreakWeekPicker';
 
 
@@ -70,7 +69,7 @@ export default function StreakFilters({
       <select className="select" aria-label="Game" value={state.game} onChange={(e) => onChange({ game: e.target.value })}>
         <option value="">All games</option>
         {(board?.games ?? []).map((g) => (
-          <option key={g.event_id} value={g.event_id}>{league.slateUnit === 'week' && g.tip_time ? `${g.matchup} · ${fmtKickoff(g.tip_time)}` : g.matchup}</option>
+          <option key={g.event_id} value={g.event_id}>{league.slateUnit === 'week' && g.tip_time ? `${g.matchup} · ${league.fmtTip(g.tip_time)}` : g.matchup}</option>
         ))}
       </select>
       <select

@@ -2,9 +2,8 @@
 
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import type { StreakPick } from '@/lib/api/streaks';
-import { EDGE_TITLE, bookLabel, edgeBreakdown, filterChip, fmtEdge, fmtKickoff, movedLine, nearMissText, resultText, warningText, withdrawnBanner } from '@/lib/streakDisplay';
+import { EDGE_TITLE, bookLabel, edgeBreakdown, filterChip, fmtEdge, movedLine, nearMissText, resultText, warningText, withdrawnBanner } from '@/lib/streakDisplay';
 import { fmtOdds } from '@/lib/yetai-format';
-import { fmtEtTip } from '@/lib/easternDate';
 import { useStreakLeague } from '@/lib/streakLeague';
 import PlayerHeadshot from '@/components/yetai/PlayerHeadshot';
 import GambleItButton from '@/components/yetai/GambleItButton';
@@ -46,10 +45,10 @@ export default function StreakRow({
           <button type="button" className="sb-open" data-pick-open={pick.id} onClick={() => onOpen(pick)} aria-label={`Open ${pick.player_name}, ${propText}`} aria-describedby={summaryId}>
             <span className="sb-name" title={pick.player_name}>{pick.player_name}</span>
           </button>
-          <div className="sb-sub" title={`${pick.position ? `${pick.position} · ` : ''}${pick.matchup}${pick.tip_time ? ` · ${league.slateUnit === 'week' ? fmtKickoff(pick.tip_time) : fmtEtTip(pick.tip_time)}` : ''}`}>
+          <div className={`sb-sub${league.slateUnit === 'week' ? ' sb-sub-wrap' : ''}`} title={`${pick.position ? `${pick.position} · ` : ''}${pick.matchup}${pick.tip_time ? ` · ${league.fmtTip(pick.tip_time)}` : ''}`}>
             <TeamGlyph abbr={pick.team_abbr} league={league.glyphLeague} size={16} />
             <span className="mono">{pick.position ? `${pick.position} · ` : ''}{pick.matchup}</span>
-            {pick.tip_time ? <span className="mono">· {league.slateUnit === 'week' ? fmtKickoff(pick.tip_time) : fmtEtTip(pick.tip_time)}</span> : null}
+            {pick.tip_time ? <span className="mono">· {league.fmtTip(pick.tip_time)}</span> : null}
           </div>
         </div>
       </div>

@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import { AlertTriangle, X } from 'lucide-react';
 import { fetchStreakPick, StreakApiError, type StreakPick, type StreakPickDetail } from '@/lib/api/streaks';
-import { fmtEtTip } from '@/lib/easternDate';
 import { fmtOdds } from '@/lib/yetai-format';
 import { useStreakLeague } from '@/lib/streakLeague';
 import { EDGE_NOTE, EDGE_TITLE, PASS_RATE, RESULT_TEXT, bookLabel, edgeSentence, edgeWithheld, fmtShortDate, filterChip, movedLine, nearMissText, resultText, warningText, withdrawnBanner } from '@/lib/streakDisplay';
@@ -59,7 +58,7 @@ export function scorecardItems(pick: StreakPick): BreakdownItem[] {
 function Header({ pick, showGamble, isPast }: { pick: StreakPick; showGamble?: boolean; isPast?: boolean }) {
   const league = useStreakLeague();
   const better = pick.best_price != null && pick.price != null && pick.best_price > pick.price;
-  const tip = pick.tip_time ? fmtEtTip(pick.tip_time) : '';
+  const tip = pick.tip_time ? league.fmtTip(pick.tip_time) : '';
   const miss = pick.tier === 'near_miss' ? nearMissText(pick) : '';
   const withdrawn = !!pick.withdrawn_reason;
   const moved = movedLine(pick);

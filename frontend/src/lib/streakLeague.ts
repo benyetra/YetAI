@@ -2,7 +2,8 @@ import { createElement, createContext, useContext, type ReactNode } from 'react'
 import type { StreakPick } from '@/lib/api/streaks';
 import { NBA_STREAKS_API } from '@/lib/api/streaks';
 import { gamblyLegFromProp } from '@/lib/gambly';
-import { isNflStreakFinderUiEnabled, isStreakFinderUiEnabled, propLabel } from '@/lib/streakDisplay';
+import { fmtEtTip } from '@/lib/easternDate';
+import { fmtKickoff, isNflStreakFinderUiEnabled, isStreakFinderUiEnabled, propLabel } from '@/lib/streakDisplay';
 
 /** Everything that differs between the NBA and NFL Streak Finder. Components read fields off this; they never branch on `key`. */
 export interface StreakLeague {
@@ -25,6 +26,8 @@ export interface StreakLeague {
   slateUnit: 'day' | 'week';
   /** Which extra columns the card's game tables show. */
   logColumns: { minutes: boolean; snapPct: boolean };
+  /** Game time text: NBA "7:30 PM ET", NFL "Sun 1:00 PM ET". */
+  fmtTip: (iso: string | null | undefined) => string;
   /** Whether a link to the page is on (env flag). */
   uiFlag: () => boolean;
   copy: {
@@ -60,6 +63,7 @@ export const NBA_STREAK_LEAGUE: StreakLeague = {
   gamble: (p) => gamblyLegFromProp({ player: p.player_name, side: p.side, line: p.line, market: p.market, price: p.price, book: p.book }),
   slateUnit: 'day',
   logColumns: { minutes: true, snapPct: false },
+  fmtTip: fmtEtTip,
   uiFlag: () => isStreakFinderUiEnabled(),
   copy: {
     paywallTitle: 'Streak Finder is a PRO feature',
@@ -89,6 +93,7 @@ export const NFL_STREAK_LEAGUE: StreakLeague = {
   gamble: NBA_STREAK_LEAGUE.gamble,
   slateUnit: 'week',
   logColumns: { minutes: false, snapPct: true },
+  fmtTip: fmtKickoff,
   uiFlag: () => isNflStreakFinderUiEnabled(),
   copy: {
     paywallTitle: 'Streak Finder is a PRO feature',

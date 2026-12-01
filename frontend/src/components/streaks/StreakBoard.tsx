@@ -146,7 +146,7 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
           </ul>
         ) : picks.length === 0 ? (
           <div style={{ padding: 24 }}>
-            {empty === 'board' && league.slateUnit === 'week' && !isPast && board?.games.length === 0 && board.previous_week && (state.week == null || sameWeek(defaultWeek, { season: state.season ?? 0, week: state.week })) ? (
+            {empty === 'board' && league.slateUnit === 'week' && !isPast && counts?.qualified === 0 && counts.near_miss === 0 && !board?.picks.length && board?.previous_week && (state.week == null || sameWeek(defaultWeek, { season: state.season ?? 0, week: state.week })) ? (
               <EmptyState
                 title={`Lines for ${board.week_label ?? `Week ${board.week}`} aren't posted yet`}
                 body="Props appear here once sportsbooks post lines."

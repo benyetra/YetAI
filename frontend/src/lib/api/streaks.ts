@@ -47,7 +47,8 @@ export interface StreakPick {
   player_name: string;
   team_abbr: string;
   opponent_abbr: string;
-  is_home: boolean;
+  /** null: neutral-site game (NFL), matchup reads "DAL vs PHI". */
+  is_home: boolean | null;
   event_id: string;
   matchup: string;
   tip_time: string | null;
@@ -141,7 +142,7 @@ export interface StreakGameLogEntry {
   date: string;
   season: string;
   opponent_abbr: string;
-  is_home: boolean;
+  is_home: boolean | null;
   days_rest: number | null;
   minutes: number | null;
   /** NFL only. */
@@ -261,7 +262,7 @@ function normalizePick(raw: Raw): StreakPick {
     player_name: str(raw.player_name),
     team_abbr: str(raw.team_abbr),
     opponent_abbr: str(raw.opponent_abbr),
-    is_home: Boolean(raw.is_home),
+    is_home: raw.is_home === null ? null : Boolean(raw.is_home),
     event_id: str(raw.event_id),
     matchup: str(raw.matchup),
     tip_time: strOrNull(raw.tip_time),
@@ -405,7 +406,7 @@ export function normalizeStreakPickDetail(raw: unknown): StreakPickDetail {
       date: str(g.date),
       season: str(g.season),
       opponent_abbr: str(g.opponent_abbr),
-      is_home: Boolean(g.is_home),
+      is_home: g.is_home === null ? null : Boolean(g.is_home),
       days_rest: numOrNull(g.days_rest),
       minutes: numOrNull(g.minutes),
       ...('week' in g ? { week: numOrNull(g.week) } : {}),

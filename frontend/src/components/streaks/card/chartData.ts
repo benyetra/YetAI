@@ -1,6 +1,6 @@
 import type { StreakGameLogEntry, StreakLadderStep, StreakPick, StreakResult } from '@/lib/api/streaks';
 import { fmtOdds } from '@/lib/yetai-format';
-import { bookLabel, fmtRate, fmtShortDate, rateTone, type RateTone } from '@/lib/streakDisplay';
+import { bookLabel, defenseText, fmtRate, fmtShortDate, rateTone, type RateTone } from '@/lib/streakDisplay';
 
 export type SeasonFilterKey = 'all' | 'position' | 'venue' | 'rest' | 'l10';
 
@@ -17,7 +17,7 @@ export interface GameRow {
   result: StreakResult | null;
   excluded: boolean;
   minutes: number | null;
-  home: boolean;
+  home: boolean | null;
   /** "2026-27"; used for boundaries and year-bearing ticks when more than one season is shown. */
   season: string;
   /** Push or under-minutes game shown in the chart but not counted by the filter. */
@@ -36,7 +36,7 @@ function mdate(iso: string): string {
 }
 
 function toRow(g: StreakGameLogEntry, highlighted = true): GameRow {
-  const where = g.is_home ? 'vs' : '@';
+  const where = g.is_home === false ? '@' : 'vs';
   const under = g.excluded_reason === 'under_minutes' || g.excluded_reason === 'under_snaps';
   const excluded = under || !g.counted;
   const res = g.excluded_reason === 'under_minutes' ? 'under 10 min, not counted' : g.excluded_reason === 'under_snaps' ? 'under 25% snaps, not counted' : excluded ? 'not counted' : g.result === 'push' ? 'push, not counted' : (g.result ?? 'no result');
@@ -234,14 +234,9 @@ export const TONE_FILL: Record<RateTone, string> = {
   neutral: 'var(--text-3)',
 };
 
-const ordinal = (n: number) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
-
-/** Card header defense-tier line: the Def filter's tier note plus the defense object ("vs soft pass D · PHI 28th of 32 · 251.3 pass yds allowed/g · 2026 to date"). */
+/** Card header defense-tier line (see `defenseText`); empty without a `defense` object. */
 export function defenseLine(pick: Pick<StreakPick, 'filters' | 'defense'>): string {
-  const d = pick.defense;
-  if (!d) return '';
-  const note = pick.filters.find((f) => f.key === 'position')?.note?.replace(/\s*\([^)]*\)\s*$/, '') ?? '';
-  return [note, `${d.abbr} ${ordinal(d.rank)} of ${d.of}`, `${d.value} ${d.stat_label}`, d.basis].filter(Boolean).join(' · ');
+  return pick.defense ? defenseText(pick.filters.find((f) => f.key === 'position')?.note ?? null, pick.defense) : '';
 }
 
 /** Anytime-TD Last 10 title: bars are TDs scored, so the count is "scored in" and no line is named. */

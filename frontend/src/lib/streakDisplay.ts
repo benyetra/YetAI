@@ -95,11 +95,13 @@ export function filterChip(f: StreakFilter, defense?: StreakDefense | null): Fil
   const verdict = VERDICT[tone];
   const noteText = f.key === 'position' && defense ? defenseText(f.note, defense) : f.note;
   const note = noteText && tone !== 'fallback' ? ` (${noteText})` : '';
+  // An off chip keeps its reason only when the API gives one for a filter that is off by design (venue: "neutral site").
+  const offNote = f.key === 'venue' && f.note ? ` (${f.note})` : '';
   const lowText = tone === 'low' ? `: ${f.games} of ${f.min_games} needed (min ${f.min_games})` : '';
   const ariaLabel = off
-    ? `${f.label} ${verdict}${note}`
+    ? `${f.label} ${verdict}${offNote}`
     : `${f.label} ${rateText}${sampleText}, ${verdict}${lowText}${note}`;
-  const title = off ? `${f.label}: ${verdict}` : `${f.label} ${rateText} · ${base} games · ${verdict}${lowText}${note}`;
+  const title = off ? `${f.label}: ${verdict}${offNote}` : `${f.label} ${rateText} · ${base} games · ${verdict}${lowText}${note}`;
   return { tone, label, value, rateText, sample, marked: tone === 'low' && f.games > 0, ariaLabel, title, icon: ICON[tone] };
 }
 
