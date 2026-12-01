@@ -125,3 +125,14 @@ describe('chartData', () => {
     expect(rows.filter((r) => r.value === 0 && !r.excluded).every((r) => !r.underMin)).toBe(true);
   });
 });
+
+describe('NFL excluded games', () => {
+  it('under_snaps rows are excluded, flagged, and read in snaps', () => {
+    const g = { ...log[0], excluded_reason: 'under_snaps', counted: false, minutes: null, snap_pct: 0.18 } as typeof log[0];
+    const [r] = seasonRows([g], 'all');
+    expect(r).toMatchObject({ excluded: true, underMin: true, notCounted: true });
+    expect(r.text).toContain('under 25% snaps, not counted');
+    expect(r.text).toContain('(18% snaps)');
+    expect(seasonSummary([r], 'under 25% snaps')).toBe('1 games · 0 counted · 1 under 25% snaps');
+  });
+});

@@ -2,10 +2,10 @@
 
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import type { StreakPick } from '@/lib/api/streaks';
-import { EDGE_TITLE, bookLabel, edgeBreakdown, filterChip, fmtEdge, movedLine, nearMissText, propLabel, resultText, warningText, withdrawnBanner } from '@/lib/streakDisplay';
+import { EDGE_TITLE, bookLabel, edgeBreakdown, filterChip, fmtEdge, movedLine, nearMissText, resultText, warningText, withdrawnBanner } from '@/lib/streakDisplay';
 import { fmtOdds } from '@/lib/yetai-format';
 import { fmtEtTip } from '@/lib/easternDate';
-import { gamblyLegFromProp } from '@/lib/gambly';
+import { useStreakLeague } from '@/lib/streakLeague';
 import PlayerHeadshot from '@/components/yetai/PlayerHeadshot';
 import GambleItButton from '@/components/yetai/GambleItButton';
 import { TeamGlyph } from '@/components/yetai/primitives';
@@ -19,6 +19,8 @@ export default function StreakRow({
   isPast: boolean;
   onOpen: (pick: StreakPick) => void;
 }) {
+  const league = useStreakLeague();
+  const propText = league.propText(pick);
   const withdrawn = !!pick.withdrawn_reason;
   const moved = movedLine(pick);
   const hasPrice = pick.price != null;
@@ -39,20 +41,20 @@ export default function StreakRow({
       onClick={(e) => { if (!(e.target as HTMLElement).closest('a,button')) onOpen(pick); }}
     >
       <div className="sb-who">
-        <PlayerHeadshot playerId={pick.player_id} name={pick.player_name} size={40} />
+        <PlayerHeadshot playerId={pick.player_id} url={league.headshot === 'url' ? pick.headshot_url ?? null : undefined} name={pick.player_name} size={40} />
         <div style={{ minWidth: 0 }}>
-          <button type="button" className="sb-open" data-pick-open={pick.id} onClick={() => onOpen(pick)} aria-label={`Open ${pick.player_name}, ${propLabel(pick)}`} aria-describedby={summaryId}>
+          <button type="button" className="sb-open" data-pick-open={pick.id} onClick={() => onOpen(pick)} aria-label={`Open ${pick.player_name}, ${propText}`} aria-describedby={summaryId}>
             <span className="sb-name" title={pick.player_name}>{pick.player_name}</span>
           </button>
           <div className="sb-sub">
-            <TeamGlyph abbr={pick.team_abbr} league="NBA" size={16} />
-            <span className="mono">{pick.matchup}</span>
+            <TeamGlyph abbr={pick.team_abbr} league={league.glyphLeague} size={16} />
+            <span className="mono">{pick.position ? `${pick.position} · ` : ''}{pick.matchup}</span>
             {pick.tip_time ? <span className="mono">· {fmtEtTip(pick.tip_time)}</span> : null}
           </div>
         </div>
       </div>
       <div className="sb-prop">
-        <span className="sb-prop-old">{propLabel(pick)}</span>
+        <span className="sb-prop-old">{propText}</span>
         {moved ? <span className={`sb-moved${moved.kind === 'line' ? ' is-line' : ''}`} data-testid="streak-row-moved" title="The line and price have moved since this pick was published">{moved.text}</span> : null}
       </div>
       <div className="sb-pricebox">
@@ -94,7 +96,7 @@ export default function StreakRow({
         ) : null}
         {!isPast && !withdrawn && hasPrice && moved?.kind !== 'line' ? (
           <GambleItButton
-            legs={[gamblyLegFromProp({ player: pick.player_name, side: pick.side, line: pick.line, market: pick.market, price: pick.price, book: pick.book })]}
+            legs={[league.gamble(pick)]}
           />
         ) : null}
         <ChevronRight size={18} className="sb-chev" aria-hidden />

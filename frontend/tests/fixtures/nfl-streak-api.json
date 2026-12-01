@@ -1,0 +1,2970 @@
+{
+  "board": {
+    "date": "2026-12-07",
+    "season": 2026,
+    "week": 13,
+    "week_label": "Week 13",
+    "previous_week": {
+      "season": 2026,
+      "week": 12
+    },
+    "weeks": [
+      {
+        "season": 2026,
+        "week": 13,
+        "label": "Week 13"
+      },
+      {
+        "season": 2026,
+        "week": 12,
+        "label": "Week 12"
+      },
+      {
+        "season": 2026,
+        "week": 11,
+        "label": "Week 11"
+      },
+      {
+        "season": 2026,
+        "week": 10,
+        "label": "Week 10"
+      },
+      {
+        "season": 2026,
+        "week": 9,
+        "label": "Week 9"
+      },
+      {
+        "season": 2026,
+        "week": 8,
+        "label": "Week 8"
+      },
+      {
+        "season": 2026,
+        "week": 7,
+        "label": "Week 7"
+      },
+      {
+        "season": 2026,
+        "week": 6,
+        "label": "Week 6"
+      },
+      {
+        "season": 2026,
+        "week": 5,
+        "label": "Week 5"
+      },
+      {
+        "season": 2026,
+        "week": 4,
+        "label": "Week 4"
+      },
+      {
+        "season": 2026,
+        "week": 3,
+        "label": "Week 3"
+      },
+      {
+        "season": 2026,
+        "week": 2,
+        "label": "Week 2"
+      },
+      {
+        "season": 2026,
+        "week": 1,
+        "label": "Week 1"
+      }
+    ],
+    "run_at": "2026-12-03T15:02:11Z",
+    "lines_as_of": "2026-12-03T14:40:00Z",
+    "starters": null,
+    "position_filter_enabled": true,
+    "counts": {
+      "qualified": 5,
+      "near_miss": 3
+    },
+    "markets": [
+      "passing_yards",
+      "receiving_yards",
+      "anytime_td"
+    ],
+    "games": [
+      {
+        "event_id": "g_dal_phi",
+        "matchup": "DAL @ PHI",
+        "away_abbr": "DAL",
+        "home_abbr": "PHI",
+        "tip_time": "2026-12-07T18:00:00Z"
+      },
+      {
+        "event_id": "g_kc_buf",
+        "matchup": "KC @ BUF",
+        "away_abbr": "KC",
+        "home_abbr": "BUF",
+        "tip_time": "2026-12-07T21:25:00Z"
+      },
+      {
+        "event_id": "g_sf_sea",
+        "matchup": "SF @ SEA",
+        "away_abbr": "SF",
+        "home_abbr": "SEA",
+        "tip_time": "2026-12-07T21:25:00Z"
+      },
+      {
+        "event_id": "g_det_gb",
+        "matchup": "DET @ GB",
+        "away_abbr": "DET",
+        "home_abbr": "GB",
+        "tip_time": "2026-12-08T01:20:00Z"
+      },
+      {
+        "event_id": "g_bal_cin",
+        "matchup": "BAL @ CIN",
+        "away_abbr": "BAL",
+        "home_abbr": "CIN",
+        "tip_time": "2026-12-09T01:15:00Z"
+      },
+      {
+        "event_id": "g_chi_min",
+        "matchup": "MIN @ CHI",
+        "away_abbr": "MIN",
+        "home_abbr": "CHI",
+        "tip_time": "2026-12-07T18:00:00Z"
+      }
+    ],
+    "record": {
+      "days": 30,
+      "qualified": {
+        "picks": 24,
+        "hits": 17,
+        "misses": 6,
+        "pushes": 1,
+        "hit_rate": 0.739,
+        "units": 2.8,
+        "roi": 0.117,
+        "avg_line_clv": null
+      },
+      "near_miss": {
+        "picks": 31,
+        "hits": 19,
+        "misses": 12,
+        "pushes": 0,
+        "hit_rate": 0.613,
+        "units": -1.6,
+        "roi": -0.052,
+        "avg_line_clv": null
+      }
+    },
+    "picks": [
+      {
+        "id": 301,
+        "player_id": "00-0033873",
+        "player_name": "Dak Prescott",
+        "position": "QB",
+        "headshot_url": "https://static.www.nfl.com/image/private/t_headshot_desktop/league/api/players/000033873.png",
+        "team_abbr": "DAL",
+        "opponent_abbr": "PHI",
+        "is_home": false,
+        "event_id": "g_dal_phi",
+        "matchup": "DAL @ PHI",
+        "tip_time": "2026-12-07T18:00:00Z",
+        "week": 13,
+        "game_date": "2026-12-07",
+        "market": "passing_yards",
+        "market_label": "Pass Yds",
+        "side": "over",
+        "line": 245.5,
+        "price": -115,
+        "book": "fanduel",
+        "best_price": -110,
+        "best_book": "draftkings",
+        "current_line": 245.5,
+        "current_price": -115,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 10,
+            "games": 10,
+            "rate": 1.0,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": "vs soft pass D (PHI 28th)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 11,
+            "games": 12,
+            "rate": 0.917,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Normal",
+            "hits": 9,
+            "games": 9,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.917,
+        "implied_prob": 0.535,
+        "edge": 0.365,
+        "total_games": 30,
+        "rank": 1,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null,
+        "defense": {
+          "abbr": "PHI",
+          "tier": "soft",
+          "rank": 28,
+          "of": 32,
+          "stat_label": "pass yds allowed/g",
+          "value": 251.3,
+          "basis": "2026 to date"
+        }
+      },
+      {
+        "id": 302,
+        "player_id": "00-0036322",
+        "player_name": "CeeDee Lamb",
+        "position": "WR",
+        "headshot_url": "https://static.www.nfl.com/image/private/t_headshot_desktop/league/api/players/000036322.png",
+        "team_abbr": "DAL",
+        "opponent_abbr": "PHI",
+        "is_home": false,
+        "event_id": "g_dal_phi",
+        "matchup": "DAL @ PHI",
+        "tip_time": "2026-12-07T18:00:00Z",
+        "week": 13,
+        "game_date": "2026-12-07",
+        "market": "receiving_yards",
+        "market_label": "Rec Yds",
+        "side": "over",
+        "line": 74.5,
+        "price": -120,
+        "book": "fanduel",
+        "best_price": -120,
+        "best_book": "fanduel",
+        "current_line": 74.5,
+        "current_price": -120,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": "vs soft WR D (PHI 27th)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 10,
+            "games": 11,
+            "rate": 0.909,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Normal",
+            "hits": 8,
+            "games": 9,
+            "rate": 0.889,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.889,
+        "implied_prob": 0.545,
+        "edge": 0.355,
+        "total_games": 30,
+        "rank": 2,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null,
+        "defense": {
+          "abbr": "PHI",
+          "tier": "soft",
+          "rank": 27,
+          "of": 32,
+          "stat_label": "rec yds allowed to WR/g",
+          "value": 171.8,
+          "basis": "2026 to date"
+        }
+      },
+      {
+        "id": 303,
+        "player_id": "00-0036389",
+        "player_name": "Jalen Hurts",
+        "position": "QB",
+        "headshot_url": "https://static.www.nfl.com/image/private/t_headshot_desktop/league/api/players/000036389.png",
+        "team_abbr": "PHI",
+        "opponent_abbr": "DAL",
+        "is_home": true,
+        "event_id": "g_dal_phi",
+        "matchup": "DAL @ PHI",
+        "tip_time": "2026-12-07T18:00:00Z",
+        "week": 13,
+        "game_date": "2026-12-07",
+        "market": "passing_yards",
+        "market_label": "Pass Yds",
+        "side": "over",
+        "line": 221.5,
+        "price": -110,
+        "book": "draftkings",
+        "best_price": -110,
+        "best_book": "draftkings",
+        "current_line": 221.5,
+        "current_price": -110,
+        "tier": "near_miss",
+        "near_miss_reason": "rate_short",
+        "near_miss_detail": "Def 3/4 (75%)",
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 3,
+            "games": 4,
+            "rate": 0.75,
+            "min_games": 4,
+            "status": "near",
+            "note": "vs average pass D (DAL 15th)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 10,
+            "games": 12,
+            "rate": 0.833,
+            "min_games": 5,
+            "status": "near",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Home",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Normal",
+            "hits": 7,
+            "games": 8,
+            "rate": 0.875,
+            "min_games": 5,
+            "status": "near",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.75,
+        "implied_prob": 0.524,
+        "edge": 0.276,
+        "total_games": 30,
+        "rank": 3,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null,
+        "defense": {
+          "abbr": "DAL",
+          "tier": "average",
+          "rank": 15,
+          "of": 32,
+          "stat_label": "pass yds allowed/g",
+          "value": 228.4,
+          "basis": "2026 to date"
+        }
+      },
+      {
+        "id": 304,
+        "player_id": "00-0034857",
+        "player_name": "Josh Allen",
+        "position": "QB",
+        "headshot_url": "https://static.www.nfl.com/image/private/t_headshot_desktop/league/api/players/000034857.png",
+        "team_abbr": "BUF",
+        "opponent_abbr": "KC",
+        "is_home": true,
+        "event_id": "g_kc_buf",
+        "matchup": "KC @ BUF",
+        "tip_time": "2026-12-07T21:25:00Z",
+        "week": 13,
+        "game_date": "2026-12-07",
+        "market": "passing_yards",
+        "market_label": "Pass Yds",
+        "side": "over",
+        "line": 249.5,
+        "price": -110,
+        "book": "fanduel",
+        "best_price": -110,
+        "best_book": "fanduel",
+        "current_line": 249.5,
+        "current_price": -110,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 10,
+            "games": 10,
+            "rate": 1.0,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 4,
+            "games": 4,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": "vs average pass D (KC 14th)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 10,
+            "games": 11,
+            "rate": 0.909,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Home",
+            "hits": 6,
+            "games": 6,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Long",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.909,
+        "implied_prob": 0.524,
+        "edge": 0.376,
+        "total_games": 30,
+        "rank": 4,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null,
+        "defense": {
+          "abbr": "KC",
+          "tier": "average",
+          "rank": 14,
+          "of": 32,
+          "stat_label": "pass yds allowed/g",
+          "value": 226.9,
+          "basis": "2026 to date"
+        }
+      },
+      {
+        "id": 305,
+        "player_id": "00-0030564",
+        "player_name": "Travis Kelce",
+        "position": "TE",
+        "headshot_url": "https://static.www.nfl.com/image/private/t_headshot_desktop/league/api/players/000030564.png",
+        "team_abbr": "KC",
+        "opponent_abbr": "BUF",
+        "is_home": false,
+        "event_id": "g_kc_buf",
+        "matchup": "KC @ BUF",
+        "tip_time": "2026-12-07T21:25:00Z",
+        "week": 13,
+        "game_date": "2026-12-07",
+        "market": "receiving_yards",
+        "market_label": "Rec Yds",
+        "side": "over",
+        "line": 58.5,
+        "price": -115,
+        "book": "fanduel",
+        "best_price": -115,
+        "best_book": "fanduel",
+        "current_line": 58.5,
+        "current_price": -115,
+        "tier": "near_miss",
+        "near_miss_reason": "rate_short",
+        "near_miss_detail": "Szn 8/12 (67%)",
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 8,
+            "games": 10,
+            "rate": 0.8,
+            "min_games": 10,
+            "status": "near",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 4,
+            "games": 4,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": "vs tough TE D (BUF 3rd)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 8,
+            "games": 12,
+            "rate": 0.667,
+            "min_games": 5,
+            "status": "fail",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 4,
+            "games": 5,
+            "rate": 0.8,
+            "min_games": 4,
+            "status": "near",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Normal",
+            "hits": 6,
+            "games": 7,
+            "rate": 0.857,
+            "min_games": 5,
+            "status": "near",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.667,
+        "implied_prob": 0.535,
+        "edge": 0.265,
+        "total_games": 30,
+        "rank": 5,
+        "matchup_player": null,
+        "warnings": [
+          "questionable"
+        ],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null,
+        "defense": {
+          "abbr": "BUF",
+          "tier": "tough",
+          "rank": 3,
+          "of": 32,
+          "stat_label": "rec yds allowed to TE/g",
+          "value": 34.1,
+          "basis": "2026 to date"
+        }
+      },
+      {
+        "id": 306,
+        "player_id": "00-0033280",
+        "player_name": "Christian McCaffrey",
+        "position": "RB",
+        "headshot_url": "https://static.www.nfl.com/image/private/t_headshot_desktop/league/api/players/000033280.png",
+        "team_abbr": "SF",
+        "opponent_abbr": "SEA",
+        "is_home": false,
+        "event_id": "g_sf_sea",
+        "matchup": "SF @ SEA",
+        "tip_time": "2026-12-07T21:25:00Z",
+        "week": 13,
+        "game_date": "2026-12-07",
+        "market": "anytime_td",
+        "market_label": "Anytime TD",
+        "side": "over",
+        "line": 0.5,
+        "price": -165,
+        "book": "fanduel",
+        "best_price": -150,
+        "best_book": "betmgm",
+        "current_line": 0.5,
+        "current_price": -165,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 4,
+            "games": 4,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": "vs average RB TD D (SEA 17th)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 10,
+            "games": 11,
+            "rate": 0.909,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Normal",
+            "hits": 8,
+            "games": 8,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.9,
+        "implied_prob": 0.623,
+        "edge": 0.277,
+        "total_games": 30,
+        "rank": 6,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null,
+        "defense": {
+          "abbr": "SEA",
+          "tier": "average",
+          "rank": 17,
+          "of": 32,
+          "stat_label": "rushing+receiving TDs allowed to RB/g",
+          "value": 0.71,
+          "basis": "2026 to date"
+        }
+      },
+      {
+        "id": 307,
+        "player_id": "00-0036900",
+        "player_name": "Amon-Ra St. Brown",
+        "position": "WR",
+        "headshot_url": "https://static.www.nfl.com/image/private/t_headshot_desktop/league/api/players/000036900.png",
+        "team_abbr": "DET",
+        "opponent_abbr": "GB",
+        "is_home": false,
+        "event_id": "g_det_gb",
+        "matchup": "DET @ GB",
+        "tip_time": "2026-12-08T01:20:00Z",
+        "week": 13,
+        "game_date": "2026-12-07",
+        "market": "anytime_td",
+        "market_label": "Anytime TD",
+        "side": "over",
+        "line": 0.5,
+        "price": 100,
+        "book": "fanduel",
+        "best_price": 100,
+        "best_book": "fanduel",
+        "current_line": 0.5,
+        "current_price": 100,
+        "tier": "near_miss",
+        "near_miss_reason": "low_sample",
+        "near_miss_detail": "Def 3 of 4 games needed",
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 7,
+            "games": 10,
+            "rate": 0.7,
+            "min_games": 10,
+            "status": "near",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 3,
+            "games": 4,
+            "rate": 0.75,
+            "min_games": 4,
+            "status": "near",
+            "note": "vs soft WR TD D (GB 26th)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 9,
+            "games": 12,
+            "rate": 0.75,
+            "min_games": 5,
+            "status": "fail",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 4,
+            "games": 5,
+            "rate": 0.8,
+            "min_games": 4,
+            "status": "near",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Normal",
+            "hits": 5,
+            "games": 6,
+            "rate": 0.833,
+            "min_games": 5,
+            "status": "near",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.7,
+        "implied_prob": 0.5,
+        "edge": 0.2,
+        "total_games": 30,
+        "rank": 7,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null,
+        "defense": {
+          "abbr": "GB",
+          "tier": "soft",
+          "rank": 26,
+          "of": 32,
+          "stat_label": "receiving TDs allowed to WR/g",
+          "value": 0.62,
+          "basis": "2026 to date"
+        }
+      },
+      {
+        "id": 308,
+        "player_id": "00-0035228",
+        "player_name": "Lamar Jackson",
+        "position": "QB",
+        "headshot_url": null,
+        "team_abbr": "BAL",
+        "opponent_abbr": "CIN",
+        "is_home": false,
+        "event_id": "g_bal_cin",
+        "matchup": "BAL @ CIN",
+        "tip_time": "2026-12-09T01:15:00Z",
+        "week": 13,
+        "game_date": "2026-12-08",
+        "market": "passing_yards",
+        "market_label": "Pass Yds",
+        "side": "over",
+        "line": 233.5,
+        "price": -105,
+        "book": "fanduel",
+        "best_price": -105,
+        "best_book": "fanduel",
+        "current_line": 233.5,
+        "current_price": -105,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 10,
+            "games": 10,
+            "rate": 1.0,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 4,
+            "games": 4,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": "vs soft pass D (CIN 29th)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 10,
+            "games": 11,
+            "rate": 0.909,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Normal",
+            "hits": 6,
+            "games": 6,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.909,
+        "implied_prob": 0.512,
+        "edge": 0.388,
+        "total_games": 30,
+        "rank": 8,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": "ruled_out",
+        "result": null,
+        "actual_value": null,
+        "defense": {
+          "abbr": "CIN",
+          "tier": "soft",
+          "rank": 29,
+          "of": 32,
+          "stat_label": "pass yds allowed/g",
+          "value": 255.6,
+          "basis": "2026 to date"
+        }
+      },
+      {
+        "id": 309,
+        "player_id": "00-0037834",
+        "player_name": "Rome Odunze",
+        "position": "WR",
+        "headshot_url": "https://static.www.nfl.com/image/private/t_headshot_desktop/league/api/players/000037834.png",
+        "team_abbr": "CHI",
+        "opponent_abbr": "MIN",
+        "is_home": true,
+        "event_id": "g_chi_min",
+        "matchup": "MIN @ CHI",
+        "tip_time": "2026-12-07T18:00:00Z",
+        "week": 13,
+        "game_date": "2026-12-07",
+        "market": "receiving_yards",
+        "market_label": "Rec Yds",
+        "side": "over",
+        "line": 51.5,
+        "price": -110,
+        "book": "fanduel",
+        "best_price": -110,
+        "best_book": "fanduel",
+        "current_line": 51.5,
+        "current_price": -110,
+        "tier": "none",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 6,
+            "games": 10,
+            "rate": 0.6,
+            "min_games": 10,
+            "status": "fail",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 2,
+            "games": 3,
+            "rate": 0.667,
+            "min_games": 4,
+            "status": "low_sample",
+            "note": "vs average WR D (MIN 18th)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 7,
+            "games": 12,
+            "rate": 0.583,
+            "min_games": 5,
+            "status": "fail",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Home",
+            "hits": 3,
+            "games": 5,
+            "rate": 0.6,
+            "min_games": 4,
+            "status": "low_sample",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Normal",
+            "hits": 4,
+            "games": 6,
+            "rate": 0.667,
+            "min_games": 5,
+            "status": "fail",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.583,
+        "implied_prob": 0.524,
+        "edge": null,
+        "total_games": 30,
+        "rank": null,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null,
+        "defense": null
+      },
+      {
+        "id": 310,
+        "player_id": "00-0038011",
+        "player_name": "Brock Purdy",
+        "position": "QB",
+        "headshot_url": "https://static.www.nfl.com/image/private/t_headshot_desktop/league/api/players/000038011.png",
+        "team_abbr": "SF",
+        "opponent_abbr": "SEA",
+        "is_home": false,
+        "event_id": "g_sf_sea",
+        "matchup": "SF @ SEA",
+        "tip_time": "2026-12-07T21:25:00Z",
+        "week": 13,
+        "game_date": "2026-12-07",
+        "market": "passing_yards",
+        "market_label": "Pass Yds",
+        "side": "over",
+        "line": 241.5,
+        "price": -110,
+        "book": "fanduel",
+        "best_price": -110,
+        "best_book": "fanduel",
+        "current_line": 241.5,
+        "current_price": -110,
+        "tier": "none",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 7,
+            "games": 10,
+            "rate": 0.7,
+            "min_games": 10,
+            "status": "fail",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 3,
+            "games": 4,
+            "rate": 0.75,
+            "min_games": 4,
+            "status": "near",
+            "note": "vs average pass D (SEA 16th)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 8,
+            "games": 12,
+            "rate": 0.667,
+            "min_games": 5,
+            "status": "fail",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 4,
+            "games": 5,
+            "rate": 0.8,
+            "min_games": 4,
+            "status": "near",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Normal",
+            "hits": 5,
+            "games": 7,
+            "rate": 0.714,
+            "min_games": 5,
+            "status": "fail",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.667,
+        "implied_prob": 0.524,
+        "edge": null,
+        "total_games": 30,
+        "rank": null,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null,
+        "defense": {
+          "abbr": "SEA",
+          "tier": "average",
+          "rank": 16,
+          "of": 32,
+          "stat_label": "pass yds allowed/g",
+          "value": 231.0,
+          "basis": "2026 to date"
+        }
+      }
+    ]
+  },
+  "board_empty_current": {
+    "date": "2026-12-14",
+    "season": 2026,
+    "week": 14,
+    "week_label": "Week 14",
+    "previous_week": {
+      "season": 2026,
+      "week": 13
+    },
+    "weeks": [
+      {
+        "season": 2026,
+        "week": 13,
+        "label": "Week 13"
+      },
+      {
+        "season": 2026,
+        "week": 12,
+        "label": "Week 12"
+      },
+      {
+        "season": 2026,
+        "week": 11,
+        "label": "Week 11"
+      },
+      {
+        "season": 2026,
+        "week": 10,
+        "label": "Week 10"
+      },
+      {
+        "season": 2026,
+        "week": 9,
+        "label": "Week 9"
+      },
+      {
+        "season": 2026,
+        "week": 8,
+        "label": "Week 8"
+      },
+      {
+        "season": 2026,
+        "week": 7,
+        "label": "Week 7"
+      },
+      {
+        "season": 2026,
+        "week": 6,
+        "label": "Week 6"
+      },
+      {
+        "season": 2026,
+        "week": 5,
+        "label": "Week 5"
+      },
+      {
+        "season": 2026,
+        "week": 4,
+        "label": "Week 4"
+      },
+      {
+        "season": 2026,
+        "week": 3,
+        "label": "Week 3"
+      },
+      {
+        "season": 2026,
+        "week": 2,
+        "label": "Week 2"
+      },
+      {
+        "season": 2026,
+        "week": 1,
+        "label": "Week 1"
+      }
+    ],
+    "run_at": null,
+    "lines_as_of": null,
+    "starters": null,
+    "position_filter_enabled": true,
+    "counts": {
+      "qualified": 0,
+      "near_miss": 0
+    },
+    "markets": [
+      "passing_yards",
+      "receiving_yards",
+      "anytime_td"
+    ],
+    "games": [],
+    "record": {
+      "days": 30,
+      "qualified": {
+        "picks": 24,
+        "hits": 17,
+        "misses": 6,
+        "pushes": 1,
+        "hit_rate": 0.739,
+        "units": 2.8,
+        "roi": 0.117,
+        "avg_line_clv": null
+      },
+      "near_miss": {
+        "picks": 31,
+        "hits": 19,
+        "misses": 12,
+        "pushes": 0,
+        "hit_rate": 0.613,
+        "units": -1.6,
+        "roi": -0.052,
+        "avg_line_clv": null
+      }
+    },
+    "picks": []
+  },
+  "board_past": {
+    "date": "2026-11-30",
+    "season": 2026,
+    "week": 12,
+    "week_label": "Week 12",
+    "previous_week": {
+      "season": 2026,
+      "week": 11
+    },
+    "weeks": [
+      {
+        "season": 2026,
+        "week": 13,
+        "label": "Week 13"
+      },
+      {
+        "season": 2026,
+        "week": 12,
+        "label": "Week 12"
+      },
+      {
+        "season": 2026,
+        "week": 11,
+        "label": "Week 11"
+      },
+      {
+        "season": 2026,
+        "week": 10,
+        "label": "Week 10"
+      },
+      {
+        "season": 2026,
+        "week": 9,
+        "label": "Week 9"
+      },
+      {
+        "season": 2026,
+        "week": 8,
+        "label": "Week 8"
+      },
+      {
+        "season": 2026,
+        "week": 7,
+        "label": "Week 7"
+      },
+      {
+        "season": 2026,
+        "week": 6,
+        "label": "Week 6"
+      },
+      {
+        "season": 2026,
+        "week": 5,
+        "label": "Week 5"
+      },
+      {
+        "season": 2026,
+        "week": 4,
+        "label": "Week 4"
+      },
+      {
+        "season": 2026,
+        "week": 3,
+        "label": "Week 3"
+      },
+      {
+        "season": 2026,
+        "week": 2,
+        "label": "Week 2"
+      },
+      {
+        "season": 2026,
+        "week": 1,
+        "label": "Week 1"
+      }
+    ],
+    "run_at": "2026-12-03T15:02:11Z",
+    "lines_as_of": "2026-12-03T14:40:00Z",
+    "starters": null,
+    "position_filter_enabled": true,
+    "counts": {
+      "qualified": 3,
+      "near_miss": 1
+    },
+    "markets": [
+      "passing_yards",
+      "receiving_yards",
+      "anytime_td"
+    ],
+    "games": [
+      {
+        "event_id": "g_dal_phi",
+        "matchup": "DAL @ PHI",
+        "away_abbr": "DAL",
+        "home_abbr": "PHI",
+        "tip_time": "2026-12-07T18:00:00Z"
+      },
+      {
+        "event_id": "g_kc_buf",
+        "matchup": "KC @ BUF",
+        "away_abbr": "KC",
+        "home_abbr": "BUF",
+        "tip_time": "2026-12-07T21:25:00Z"
+      },
+      {
+        "event_id": "g_sf_sea",
+        "matchup": "SF @ SEA",
+        "away_abbr": "SF",
+        "home_abbr": "SEA",
+        "tip_time": "2026-12-07T21:25:00Z"
+      }
+    ],
+    "record": {
+      "days": 30,
+      "qualified": {
+        "picks": 24,
+        "hits": 17,
+        "misses": 6,
+        "pushes": 1,
+        "hit_rate": 0.739,
+        "units": 2.8,
+        "roi": 0.117,
+        "avg_line_clv": null
+      },
+      "near_miss": {
+        "picks": 31,
+        "hits": 19,
+        "misses": 12,
+        "pushes": 0,
+        "hit_rate": 0.613,
+        "units": -1.6,
+        "roi": -0.052,
+        "avg_line_clv": null
+      }
+    },
+    "picks": [
+      {
+        "id": 201,
+        "player_id": "00-0033873",
+        "player_name": "Dak Prescott",
+        "position": "QB",
+        "headshot_url": "https://static.www.nfl.com/image/private/t_headshot_desktop/league/api/players/000033873.png",
+        "team_abbr": "DAL",
+        "opponent_abbr": "PHI",
+        "is_home": false,
+        "event_id": "g_dal_phi",
+        "matchup": "DAL @ PHI",
+        "tip_time": "2026-12-07T18:00:00Z",
+        "week": 12,
+        "game_date": "2026-11-30",
+        "market": "passing_yards",
+        "market_label": "Pass Yds",
+        "side": "over",
+        "line": 245.5,
+        "price": -115,
+        "book": "fanduel",
+        "best_price": -110,
+        "best_book": "draftkings",
+        "current_line": 245.5,
+        "current_price": -115,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 10,
+            "games": 10,
+            "rate": 1.0,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": "vs soft pass D (PHI 28th)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 11,
+            "games": 12,
+            "rate": 0.917,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Normal",
+            "hits": 9,
+            "games": 9,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.917,
+        "implied_prob": 0.535,
+        "edge": 0.365,
+        "total_games": 30,
+        "rank": 1,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": "hit",
+        "actual_value": 281,
+        "defense": {
+          "abbr": "PHI",
+          "tier": "soft",
+          "rank": 28,
+          "of": 32,
+          "stat_label": "pass yds allowed/g",
+          "value": 251.3,
+          "basis": "2026 to date"
+        }
+      },
+      {
+        "id": 202,
+        "player_id": "00-0036322",
+        "player_name": "CeeDee Lamb",
+        "position": "WR",
+        "headshot_url": "https://static.www.nfl.com/image/private/t_headshot_desktop/league/api/players/000036322.png",
+        "team_abbr": "DAL",
+        "opponent_abbr": "PHI",
+        "is_home": false,
+        "event_id": "g_dal_phi",
+        "matchup": "DAL @ PHI",
+        "tip_time": "2026-12-07T18:00:00Z",
+        "week": 12,
+        "game_date": "2026-11-30",
+        "market": "receiving_yards",
+        "market_label": "Rec Yds",
+        "side": "over",
+        "line": 74.5,
+        "price": -120,
+        "book": "fanduel",
+        "best_price": -120,
+        "best_book": "fanduel",
+        "current_line": 74.5,
+        "current_price": -120,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": "vs soft WR D (PHI 27th)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 10,
+            "games": 11,
+            "rate": 0.909,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Normal",
+            "hits": 8,
+            "games": 9,
+            "rate": 0.889,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.889,
+        "implied_prob": 0.545,
+        "edge": 0.355,
+        "total_games": 30,
+        "rank": 2,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": "miss",
+        "actual_value": 61,
+        "defense": {
+          "abbr": "PHI",
+          "tier": "soft",
+          "rank": 27,
+          "of": 32,
+          "stat_label": "rec yds allowed to WR/g",
+          "value": 171.8,
+          "basis": "2026 to date"
+        }
+      },
+      {
+        "id": 203,
+        "player_id": "00-0034857",
+        "player_name": "Josh Allen",
+        "position": "QB",
+        "headshot_url": "https://static.www.nfl.com/image/private/t_headshot_desktop/league/api/players/000034857.png",
+        "team_abbr": "BUF",
+        "opponent_abbr": "KC",
+        "is_home": true,
+        "event_id": "g_kc_buf",
+        "matchup": "KC @ BUF",
+        "tip_time": "2026-12-07T21:25:00Z",
+        "week": 12,
+        "game_date": "2026-11-30",
+        "market": "passing_yards",
+        "market_label": "Pass Yds",
+        "side": "over",
+        "line": 249.5,
+        "price": -110,
+        "book": "fanduel",
+        "best_price": -110,
+        "best_book": "fanduel",
+        "current_line": 249.5,
+        "current_price": -110,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 10,
+            "games": 10,
+            "rate": 1.0,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 4,
+            "games": 4,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": "vs average pass D (KC 14th)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 10,
+            "games": 11,
+            "rate": 0.909,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Home",
+            "hits": 6,
+            "games": 6,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Long",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 3,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.909,
+        "implied_prob": 0.524,
+        "edge": 0.376,
+        "total_games": 30,
+        "rank": 4,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": "hit",
+        "actual_value": 262,
+        "defense": {
+          "abbr": "KC",
+          "tier": "average",
+          "rank": 14,
+          "of": 32,
+          "stat_label": "pass yds allowed/g",
+          "value": 226.9,
+          "basis": "2026 to date"
+        }
+      },
+      {
+        "id": 204,
+        "player_id": "00-0036389",
+        "player_name": "Jalen Hurts",
+        "position": "QB",
+        "headshot_url": "https://static.www.nfl.com/image/private/t_headshot_desktop/league/api/players/000036389.png",
+        "team_abbr": "PHI",
+        "opponent_abbr": "DAL",
+        "is_home": true,
+        "event_id": "g_dal_phi",
+        "matchup": "DAL @ PHI",
+        "tip_time": "2026-12-07T18:00:00Z",
+        "week": 12,
+        "game_date": "2026-11-30",
+        "market": "passing_yards",
+        "market_label": "Pass Yds",
+        "side": "over",
+        "line": 221.5,
+        "price": -110,
+        "book": "draftkings",
+        "best_price": -110,
+        "best_book": "draftkings",
+        "current_line": 221.5,
+        "current_price": -110,
+        "tier": "near_miss",
+        "near_miss_reason": "rate_short",
+        "near_miss_detail": "Def 3/4 (75%)",
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 3,
+            "games": 4,
+            "rate": 0.75,
+            "min_games": 4,
+            "status": "near",
+            "note": "vs average pass D (DAL 15th)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 10,
+            "games": 12,
+            "rate": 0.833,
+            "min_games": 5,
+            "status": "near",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Home",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Normal",
+            "hits": 7,
+            "games": 8,
+            "rate": 0.875,
+            "min_games": 5,
+            "status": "near",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.75,
+        "implied_prob": 0.524,
+        "edge": 0.276,
+        "total_games": 30,
+        "rank": 3,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": "hit",
+        "actual_value": 239,
+        "defense": {
+          "abbr": "DAL",
+          "tier": "average",
+          "rank": 15,
+          "of": 32,
+          "stat_label": "pass yds allowed/g",
+          "value": 228.4,
+          "basis": "2026 to date"
+        }
+      }
+    ]
+  },
+  "cards": {
+    "302": {
+      "pick": {
+        "id": 302,
+        "player_id": "00-0036322",
+        "player_name": "CeeDee Lamb",
+        "position": "WR",
+        "headshot_url": "https://static.www.nfl.com/image/private/t_headshot_desktop/league/api/players/000036322.png",
+        "team_abbr": "DAL",
+        "opponent_abbr": "PHI",
+        "is_home": false,
+        "event_id": "g_dal_phi",
+        "matchup": "DAL @ PHI",
+        "tip_time": "2026-12-07T18:00:00Z",
+        "week": 13,
+        "game_date": "2026-12-07",
+        "market": "receiving_yards",
+        "market_label": "Rec Yds",
+        "side": "over",
+        "line": 74.5,
+        "price": -120,
+        "book": "fanduel",
+        "best_price": -120,
+        "best_book": "fanduel",
+        "current_line": 74.5,
+        "current_price": -120,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": "vs soft WR D (PHI 27th)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 10,
+            "games": 11,
+            "rate": 0.909,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Normal",
+            "hits": 8,
+            "games": 9,
+            "rate": 0.889,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.889,
+        "implied_prob": 0.545,
+        "edge": 0.355,
+        "total_games": 30,
+        "rank": 2,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null,
+        "defense": {
+          "abbr": "PHI",
+          "tier": "soft",
+          "rank": 27,
+          "of": 32,
+          "stat_label": "rec yds allowed to WR/g",
+          "value": 171.8,
+          "basis": "2026 to date"
+        }
+      },
+      "game_log": [
+        {
+          "game_id": 9001,
+          "date": "2025-11-02",
+          "season": "2025",
+          "week": 9,
+          "opponent_abbr": "HOU",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.86,
+          "value": 88,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": false,
+            "season": false,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9002,
+          "date": "2025-11-09",
+          "season": "2025",
+          "week": 10,
+          "opponent_abbr": "MIA",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.86,
+          "value": 96,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": true,
+            "season": false,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9003,
+          "date": "2025-11-16",
+          "season": "2025",
+          "week": 11,
+          "opponent_abbr": "NYG",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.86,
+          "value": 79,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": true,
+            "season": false,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9004,
+          "date": "2025-11-23",
+          "season": "2025",
+          "week": 12,
+          "opponent_abbr": "WAS",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.86,
+          "value": 104,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": true,
+            "season": false,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9005,
+          "date": "2025-11-27",
+          "season": "2025",
+          "week": 13,
+          "opponent_abbr": "PHI",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.18,
+          "value": 31,
+          "counted": false,
+          "excluded_reason": "under_snaps",
+          "result": null,
+          "in": {
+            "l10": false,
+            "position": true,
+            "season": false,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9006,
+          "date": "2025-12-07",
+          "season": "2025",
+          "week": 14,
+          "opponent_abbr": "DET",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.86,
+          "value": 112,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": false,
+            "season": false,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9007,
+          "date": "2025-12-14",
+          "season": "2025",
+          "week": 15,
+          "opponent_abbr": "MIN",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.86,
+          "value": 81,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": false,
+            "season": false,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9008,
+          "date": "2025-12-21",
+          "season": "2025",
+          "week": 16,
+          "opponent_abbr": "CAR",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.86,
+          "value": 90,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": true,
+            "season": false,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9009,
+          "date": "2025-12-28",
+          "season": "2025",
+          "week": 17,
+          "opponent_abbr": "TB",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.86,
+          "value": 77,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": false,
+            "season": false,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9010,
+          "date": "2026-01-04",
+          "season": "2025",
+          "week": 18,
+          "opponent_abbr": "NYG",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.86,
+          "value": 109,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": true,
+            "season": false,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9011,
+          "date": "2026-09-13",
+          "season": "2026",
+          "week": 1,
+          "opponent_abbr": "NYG",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.88,
+          "value": 85,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9012,
+          "date": "2026-09-20",
+          "season": "2026",
+          "week": 2,
+          "opponent_abbr": "CAR",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.88,
+          "value": 99,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9013,
+          "date": "2026-09-27",
+          "season": "2026",
+          "week": 3,
+          "opponent_abbr": "CHI",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.88,
+          "value": 76,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9014,
+          "date": "2026-10-04",
+          "season": "2026",
+          "week": 4,
+          "opponent_abbr": "PIT",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.88,
+          "value": 121,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": false,
+            "season": true,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9015,
+          "date": "2026-10-11",
+          "season": "2026",
+          "week": 5,
+          "opponent_abbr": "NO",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.21,
+          "value": 3,
+          "counted": false,
+          "excluded_reason": "under_snaps",
+          "result": null,
+          "in": {
+            "l10": false,
+            "position": true,
+            "season": false,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9016,
+          "date": "2026-10-18",
+          "season": "2026",
+          "week": 6,
+          "opponent_abbr": "LAC",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.88,
+          "value": 92,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": false,
+            "season": true,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9017,
+          "date": "2026-10-25",
+          "season": "2026",
+          "week": 7,
+          "opponent_abbr": "ATL",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.88,
+          "value": 87,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9018,
+          "date": "2026-11-01",
+          "season": "2026",
+          "week": 8,
+          "opponent_abbr": "LV",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.88,
+          "value": 101,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": false,
+            "season": true,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9019,
+          "date": "2026-11-15",
+          "season": "2026",
+          "week": 10,
+          "opponent_abbr": "MIA",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.88,
+          "value": 95,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9020,
+          "date": "2026-11-22",
+          "season": "2026",
+          "week": 11,
+          "opponent_abbr": "WAS",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.88,
+          "value": 82,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9021,
+          "date": "2026-11-26",
+          "season": "2026",
+          "week": 12,
+          "opponent_abbr": "NYG",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.88,
+          "value": 107,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        }
+      ],
+      "ladder": [
+        {
+          "offset": -2,
+          "line": 54.5,
+          "hits": 20,
+          "games": 20,
+          "rate": 1.0,
+          "price": null,
+          "book": null
+        },
+        {
+          "offset": -1,
+          "line": 64.5,
+          "hits": 19,
+          "games": 20,
+          "rate": 0.95,
+          "price": null,
+          "book": null
+        },
+        {
+          "offset": 0,
+          "line": 74.5,
+          "hits": 19,
+          "games": 20,
+          "rate": 0.95,
+          "price": -120,
+          "book": "fanduel"
+        },
+        {
+          "offset": 1,
+          "line": 84.5,
+          "hits": 15,
+          "games": 20,
+          "rate": 0.75,
+          "price": null,
+          "book": null
+        },
+        {
+          "offset": 2,
+          "line": 94.5,
+          "hits": 12,
+          "games": 20,
+          "rate": 0.6,
+          "price": null,
+          "book": null
+        }
+      ],
+      "matchup_games": [
+        {
+          "date": "2025-11-27",
+          "season": "2025",
+          "week": 13,
+          "opponent_abbr": "PHI",
+          "value": 31,
+          "snap_pct": 0.18,
+          "result": "miss"
+        },
+        {
+          "date": "2024-12-29",
+          "season": "2024",
+          "week": 17,
+          "opponent_abbr": "PHI",
+          "value": 118,
+          "snap_pct": 0.91,
+          "result": "hit"
+        }
+      ]
+    },
+    "306": {
+      "pick": {
+        "id": 306,
+        "player_id": "00-0033280",
+        "player_name": "Christian McCaffrey",
+        "position": "RB",
+        "headshot_url": "https://static.www.nfl.com/image/private/t_headshot_desktop/league/api/players/000033280.png",
+        "team_abbr": "SF",
+        "opponent_abbr": "SEA",
+        "is_home": false,
+        "event_id": "g_sf_sea",
+        "matchup": "SF @ SEA",
+        "tip_time": "2026-12-07T21:25:00Z",
+        "week": 13,
+        "game_date": "2026-12-07",
+        "market": "anytime_td",
+        "market_label": "Anytime TD",
+        "side": "over",
+        "line": 0.5,
+        "price": -165,
+        "book": "fanduel",
+        "best_price": -150,
+        "best_book": "betmgm",
+        "current_line": 0.5,
+        "current_price": -165,
+        "tier": "qualified",
+        "near_miss_reason": null,
+        "near_miss_detail": null,
+        "filters": [
+          {
+            "key": "l10",
+            "label": "L10",
+            "hits": 9,
+            "games": 10,
+            "rate": 0.9,
+            "min_games": 10,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "position",
+            "label": "Def",
+            "hits": 4,
+            "games": 4,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": "vs average RB TD D (SEA 17th)"
+          },
+          {
+            "key": "season",
+            "label": "Szn",
+            "hits": 10,
+            "games": 11,
+            "rate": 0.909,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "venue",
+            "label": "Away",
+            "hits": 5,
+            "games": 5,
+            "rate": 1.0,
+            "min_games": 4,
+            "status": "pass",
+            "note": null
+          },
+          {
+            "key": "rest",
+            "label": "Normal",
+            "hits": 8,
+            "games": 8,
+            "rate": 1.0,
+            "min_games": 5,
+            "status": "pass",
+            "note": null
+          }
+        ],
+        "info_filters": [],
+        "min_rate": 0.9,
+        "implied_prob": 0.623,
+        "edge": 0.277,
+        "total_games": 30,
+        "rank": 6,
+        "matchup_player": null,
+        "warnings": [],
+        "withdrawn_reason": null,
+        "result": null,
+        "actual_value": null,
+        "defense": {
+          "abbr": "SEA",
+          "tier": "average",
+          "rank": 17,
+          "of": 32,
+          "stat_label": "rushing+receiving TDs allowed to RB/g",
+          "value": 0.71,
+          "basis": "2026 to date"
+        }
+      },
+      "game_log": [
+        {
+          "game_id": 9512,
+          "date": "2025-11-30",
+          "season": "2025",
+          "week": 13,
+          "opponent_abbr": "LAR",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.77,
+          "value": 1,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": true,
+            "season": false,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9513,
+          "date": "2025-12-07",
+          "season": "2025",
+          "week": 14,
+          "opponent_abbr": "DET",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.77,
+          "value": 1,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": false,
+            "season": false,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9514,
+          "date": "2025-12-14",
+          "season": "2025",
+          "week": 15,
+          "opponent_abbr": "NO",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.77,
+          "value": 1,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": true,
+            "season": false,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9515,
+          "date": "2025-12-21",
+          "season": "2025",
+          "week": 16,
+          "opponent_abbr": "MIA",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.77,
+          "value": 1,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": true,
+            "season": false,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9516,
+          "date": "2025-12-28",
+          "season": "2025",
+          "week": 17,
+          "opponent_abbr": "WAS",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.77,
+          "value": 1,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": true,
+            "season": false,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9517,
+          "date": "2026-01-04",
+          "season": "2025",
+          "week": 18,
+          "opponent_abbr": "SEA",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.77,
+          "value": 0,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "miss",
+          "in": {
+            "l10": false,
+            "position": true,
+            "season": false,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9501,
+          "date": "2026-09-13",
+          "season": "2026",
+          "week": 1,
+          "opponent_abbr": "NYJ",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.74,
+          "value": 1,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": false,
+            "position": true,
+            "season": true,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9502,
+          "date": "2026-09-20",
+          "season": "2026",
+          "week": 2,
+          "opponent_abbr": "ARI",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.74,
+          "value": 2,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9503,
+          "date": "2026-09-27",
+          "season": "2026",
+          "week": 3,
+          "opponent_abbr": "LAR",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.74,
+          "value": 0,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "miss",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9504,
+          "date": "2026-10-04",
+          "season": "2026",
+          "week": 4,
+          "opponent_abbr": "NE",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.74,
+          "value": 1,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9505,
+          "date": "2026-10-11",
+          "season": "2026",
+          "week": 5,
+          "opponent_abbr": "TB",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.74,
+          "value": 1,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9506,
+          "date": "2026-10-18",
+          "season": "2026",
+          "week": 6,
+          "opponent_abbr": "DAL",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.74,
+          "value": 1,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9507,
+          "date": "2026-10-25",
+          "season": "2026",
+          "week": 7,
+          "opponent_abbr": "ATL",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.74,
+          "value": 0,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "miss",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9508,
+          "date": "2026-11-01",
+          "season": "2026",
+          "week": 8,
+          "opponent_abbr": "NYG",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.74,
+          "value": 1,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9509,
+          "date": "2026-11-15",
+          "season": "2026",
+          "week": 10,
+          "opponent_abbr": "SEA",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.74,
+          "value": 1,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": false,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9510,
+          "date": "2026-11-22",
+          "season": "2026",
+          "week": 11,
+          "opponent_abbr": "LAR",
+          "is_home": false,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.74,
+          "value": 1,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": true,
+            "rest": true
+          }
+        },
+        {
+          "game_id": 9511,
+          "date": "2026-11-29",
+          "season": "2026",
+          "week": 12,
+          "opponent_abbr": "ARI",
+          "is_home": true,
+          "days_rest": 7,
+          "minutes": null,
+          "snap_pct": 0.74,
+          "value": 1,
+          "counted": true,
+          "excluded_reason": null,
+          "result": "hit",
+          "in": {
+            "l10": true,
+            "position": true,
+            "season": true,
+            "venue": false,
+            "rest": true
+          }
+        }
+      ],
+      "ladder": [
+        {
+          "offset": 0,
+          "line": 0.5,
+          "hits": 14,
+          "games": 17,
+          "rate": 0.824,
+          "price": -165,
+          "book": "fanduel"
+        },
+        {
+          "offset": 1,
+          "line": 1.5,
+          "hits": 1,
+          "games": 17,
+          "rate": 0.059,
+          "price": null,
+          "book": null
+        }
+      ],
+      "matchup_games": []
+    }
+  },
+  "record": {
+    "days": 30,
+    "to": "2026-11-30",
+    "tiers": {
+      "qualified": {
+        "picks": 24,
+        "hits": 17,
+        "misses": 6,
+        "pushes": 1,
+        "hit_rate": 0.739,
+        "units": 2.8,
+        "roi": 0.117,
+        "avg_line_clv": null
+      },
+      "near_miss": {
+        "picks": 31,
+        "hits": 19,
+        "misses": 12,
+        "pushes": 0,
+        "hit_rate": 0.613,
+        "units": -1.6,
+        "roi": -0.052,
+        "avg_line_clv": null
+      }
+    },
+    "by_market": [],
+    "from": "2026-11-02"
+  }
+}

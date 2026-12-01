@@ -11,6 +11,13 @@ export function isStreakFinderUiEnabled(
   return TRUTHY_ENV.has((value ?? '').trim().toLowerCase());
 }
 
+/** Client gate for the NFL Streak Finder link (`NEXT_PUBLIC_NFL_STREAK_FINDER_UI`). Default off. */
+export function isNflStreakFinderUiEnabled(
+  value: string | undefined = process.env.NEXT_PUBLIC_NFL_STREAK_FINDER_UI,
+): boolean {
+  return TRUTHY_ENV.has((value ?? '').trim().toLowerCase());
+}
+
 /** Qualifying bar and the "near" floor for a filter's hit rate. */
 export const PASS_RATE = 0.9;
 export const NEAR_RATE = 0.8;

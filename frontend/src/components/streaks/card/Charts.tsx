@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bar, BarChart, Cell, LabelList, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { StreakFilter, StreakGameLogEntry, StreakLadderStep, StreakPick } from '@/lib/api/streaks';
 import { PASS_RATE, fmtRate } from '@/lib/streakDisplay';
+import { useStreakLeague } from '@/lib/streakLeague';
 import ChartFrame, { Legend, ScrollRegion, usePrefersReducedMotion } from './ChartFrame';
 import {
   MIN_BAR_PX, TONE_FILL, seasonFilterOptions, seasonSummary, barFill, highlightCount, ladderRows, last10Rows, seasonRows,
@@ -155,6 +156,7 @@ const HIT_LEGEND = [
 ];
 
 export function Last10Chart({ log, line, side = 'over', filter }: { log: StreakGameLogEntry[]; line: number; side?: 'over' | 'under'; filter?: Pick<StreakFilter, 'hits' | 'games' | 'note'> }) {
+  const league = useStreakLeague();
   const rows = last10Rows(log);
   const [sel, setSel] = useState<string | null>(null);
   const reduced = usePrefersReducedMotion();
@@ -163,7 +165,7 @@ export function Last10Chart({ log, line, side = 'over', filter }: { log: StreakG
   const games = filter && filter.games > 0 ? filter.games : counted.length;
   const hits = filter && filter.games > 0 ? filter.hits : counted.filter((r) => r.result === 'hit').length;
   const pushes = rows.filter((r) => r.result === 'push').length;
-  const legend = [...HIT_LEGEND.slice(0, 2), ...(pushes ? [{ color: 'var(--text-2)', label: 'Push (not counted)', outline: true }] : []), ...(rows.some((r) => r.underMin) ? [{ color: 'var(--text-4)', label: 'Under 10 min (not counted)', hatch: true }] : []), { color: LINE_COLOR, label: `Line ${line}`, line: true }];
+  const legend = [...HIT_LEGEND.slice(0, 2), ...(pushes ? [{ color: 'var(--text-2)', label: 'Push (not counted)', outline: true }] : []), ...(rows.some((r) => r.underMin) ? [{ color: 'var(--text-4)', label: league.copy.excludedLabel, hatch: true }] : []), { color: LINE_COLOR, label: `Line ${line}`, line: true }];
   return (
     <ChartFrame title={`Last ${games || 10} · ${hits} of ${games || 10} ${side} ${line}${pushes ? `, ${pushes} ${pushes === 1 ? 'push' : 'pushes'} not counted` : ''}`} note={filter?.note} testId="streak-last10" readout={sel}
       legend={<Legend items={legend} />} rows={rows.map((r) => ({ label: r.date, text: r.text }))}>
@@ -182,6 +184,7 @@ export function Last10Chart({ log, line, side = 'over', filter }: { log: StreakG
 const BAR_PX = 22;
 
 export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[]; line: number; pick: Pick<StreakPick, 'filters' | 'matchup_player'> }) {
+  const league = useStreakLeague();
   const options = seasonFilterOptions(pick, log);
   const [filter, setFilter] = useState<SeasonFilterKey>('all');
   const [sel, setSel] = useState<string | null>(null);
@@ -194,7 +197,7 @@ export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[];
   const seasons = Array.from(new Set(rows.map((r) => r.season)));
   return (
     <ChartFrame title="Season game log" note={seasons.length > 1 ? seasons.join(' + ') : seasons[0]} testId="streak-season" readout={sel}
-      legend={<Legend items={[...HIT_LEGEND.slice(0, 2), { color: LINE_COLOR, label: `Line ${line}`, line: true }, { color: 'var(--text-2)', label: 'Push', outline: true }, { color: 'var(--text-4)', label: 'Under 10 min (not counted)', hatch: true }]} />}
+      legend={<Legend items={[...HIT_LEGEND.slice(0, 2), { color: LINE_COLOR, label: `Line ${line}`, line: true }, { color: 'var(--text-2)', label: 'Push', outline: true }, { color: 'var(--text-4)', label: league.copy.excludedLabel, hatch: true }]} />}
       controls={
         <div style={{ marginBottom: 8 }}>
           <ScrollRegion testId="streak-season-pills" label="Highlight filters (scrolls sideways)" scrollToEnd={false}>
@@ -211,7 +214,7 @@ export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[];
           </div>
           </ScrollRegion>
           <div className="mono" style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 6 }}>
-            <span data-testid="streak-season-summary">{seasonSummary(rows)}{filter === 'all' ? '' : ` · ${behind} highlighted`}</span>
+            <span data-testid="streak-season-summary">{seasonSummary(rows, league.copy.excludedSummary)}{filter === 'all' ? '' : ` · ${behind} highlighted`}</span>
           </div>
         </div>
       }

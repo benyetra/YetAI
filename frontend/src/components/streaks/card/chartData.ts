@@ -35,9 +35,10 @@ function mdate(iso: string): string {
 
 function toRow(g: StreakGameLogEntry, highlighted = true): GameRow {
   const where = g.is_home ? 'vs' : '@';
-  const excluded = g.excluded_reason === 'under_minutes' || !g.counted;
-  const res = g.excluded_reason === 'under_minutes' ? 'under 10 min, not counted' : excluded ? 'not counted' : g.result === 'push' ? 'push, not counted' : (g.result ?? 'no result');
-  const min = g.minutes != null ? ` (${Math.round(g.minutes)} min)` : '';
+  const under = g.excluded_reason === 'under_minutes' || g.excluded_reason === 'under_snaps';
+  const excluded = under || !g.counted;
+  const res = g.excluded_reason === 'under_minutes' ? 'under 10 min, not counted' : g.excluded_reason === 'under_snaps' ? 'under 25% snaps, not counted' : excluded ? 'not counted' : g.result === 'push' ? 'push, not counted' : (g.result ?? 'no result');
+  const min = g.minutes != null ? ` (${Math.round(g.minutes)} min)` : g.snap_pct != null ? ` (${Math.round(g.snap_pct * 100)}% snaps)` : '';
   return {
     key: `${g.game_id}`,
     tick: g.opponent_abbr,
@@ -48,7 +49,7 @@ function toRow(g: StreakGameLogEntry, highlighted = true): GameRow {
     excluded,
     season: g.season,
     notCounted: excluded || g.result === 'push',
-    underMin: g.excluded_reason === 'under_minutes',
+    underMin: under,
     isPush: g.result === 'push',
     minutes: g.minutes,
     home: g.is_home,
@@ -84,7 +85,7 @@ export function last10Rows(log: StreakGameLogEntry[]): GameRow[] {
   const [first, last] = [idx[0], idx[idx.length - 1]];
   const rows = log
     .slice(first, last + 1)
-    .filter((g) => g.in?.l10 === true || g.result === 'push' || g.excluded_reason === 'under_minutes' || !g.counted)
+    .filter((g) => g.in?.l10 === true || g.result === 'push' || g.excluded_reason === 'under_minutes' || g.excluded_reason === 'under_snaps' || !g.counted)
     .map((g) => toRow(g));
   return withYears(rows, log);
 }
@@ -133,14 +134,14 @@ export function seasonFilterOptions(pick: Pick<StreakPick, 'filters' | 'matchup_
 }
 
 /** "20 games · 18 counted · 2 under 10 min · 1 push": what is drawn and what the filters count (zero parts omitted). */
-export function seasonSummary(rows: GameRow[]): string {
+export function seasonSummary(rows: GameRow[], underLabel = 'under 10 min'): string {
   const under = rows.filter((r) => r.underMin).length;
   const push = rows.filter((r) => r.isPush && !r.excluded).length;
   const other = rows.filter((r) => r.excluded && !r.underMin).length;
   return [
     `${rows.length} games`,
     `${rows.filter((r) => !r.notCounted).length} counted`,
-    under ? `${under} under 10 min` : '',
+    under ? `${under} ${underLabel}` : '',
     push ? `${push} ${push === 1 ? 'push' : 'pushes'}` : '',
     other ? `${other} not counted` : '',
   ].filter(Boolean).join(' · ');

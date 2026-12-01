@@ -29,9 +29,21 @@ export interface StreakMatchupPlayer {
   source: string;
 }
 
+/** Opponent-defense context on an NFL pick (the Def chip's source). */
+export interface StreakDefense {
+  abbr: string;
+  tier: 'soft' | 'average' | 'tough';
+  rank: number;
+  of: number;
+  stat_label: string;
+  value: number;
+  basis: string;
+}
+
 export interface StreakPick {
   id: number;
-  player_id: number;
+  /** NBA: numeric id. NFL: GSIS string such as "00-0033873". */
+  player_id: number | string;
   player_name: string;
   team_abbr: string;
   opponent_abbr: string;
@@ -65,6 +77,12 @@ export interface StreakPick {
   withdrawn_reason: string | null;
   result: StreakResult | null;
   actual_value: number | null;
+  // NFL only: absent on NBA payloads.
+  position?: string | null;
+  headshot_url?: string | null;
+  week?: number | null;
+  game_date?: string | null;
+  defense?: StreakDefense | null;
 }
 
 export interface StreakGame {
@@ -92,17 +110,30 @@ export interface StreakBoardRecord {
   near_miss: StreakTierRecord;
 }
 
+export interface StreakWeek {
+  season: number;
+  week: number;
+  label: string;
+}
+
 export interface StreakBoard {
   date: string;
   run_at: string | null;
   lines_as_of: string | null;
-  starters: string;
+  /** NBA: "projected"/"confirmed" or ''. NFL: null. */
+  starters: string | null;
   position_filter_enabled: boolean;
   counts: { qualified: number; near_miss: number };
   markets: string[];
   games: StreakGame[];
   record: StreakBoardRecord | null;
   picks: StreakPick[];
+  // NFL only: absent on NBA payloads.
+  season?: number;
+  week?: number;
+  week_label?: string;
+  previous_week?: { season: number; week: number } | null;
+  weeks?: StreakWeek[];
 }
 
 export interface StreakGameLogEntry {
@@ -113,6 +144,10 @@ export interface StreakGameLogEntry {
   is_home: boolean;
   days_rest: number | null;
   minutes: number | null;
+  /** NFL only. */
+  week?: number | null;
+  /** NFL only: share of the team's offensive snaps (0-1). */
+  snap_pct?: number | null;
   value: number;
   counted: boolean;
   excluded_reason: string | null;
@@ -137,6 +172,10 @@ export interface StreakMatchupGame {
   minutes: number | null;
   opponent_player_minutes: number | null;
   result: StreakResult | null;
+  // NFL only.
+  season?: string;
+  week?: number | null;
+  snap_pct?: number | null;
 }
 
 export interface StreakPickDetail {
@@ -218,7 +257,7 @@ function normalizePick(raw: Raw): StreakPick {
   const mp = raw.matchup_player ? rec(raw.matchup_player) : null;
   return {
     id: num(raw.id),
-    player_id: num(raw.player_id),
+    player_id: playerId(raw.player_id),
     player_name: str(raw.player_name),
     team_abbr: str(raw.team_abbr),
     opponent_abbr: str(raw.opponent_abbr),
@@ -252,7 +291,31 @@ function normalizePick(raw: Raw): StreakPick {
     withdrawn_reason: strOrNull(raw.withdrawn_reason),
     result: result(raw.result),
     actual_value: numOrNull(raw.actual_value),
+    ...nflPickFields(raw),
   };
+}
+
+/** NBA ids are numbers; an NFL GSIS id ("00-0033873") stays a string. */
+function playerId(v: unknown): number | string {
+  return typeof v === 'string' && v !== '' && !Number.isFinite(Number(v)) ? v : num(v);
+}
+
+function normalizeDefense(v: unknown): StreakDefense | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const d = rec(v);
+  const tier = d.tier === 'soft' || d.tier === 'tough' ? d.tier : 'average';
+  return { abbr: str(d.abbr), tier, rank: num(d.rank), of: num(d.of, 32), stat_label: str(d.stat_label), value: num(d.value), basis: str(d.basis) };
+}
+
+/** Only keys the payload carries, so NBA picks stay byte-identical. */
+function nflPickFields(raw: Raw): Partial<StreakPick> {
+  const out: Partial<StreakPick> = {};
+  if ('position' in raw) out.position = strOrNull(raw.position);
+  if ('headshot_url' in raw) out.headshot_url = strOrNull(raw.headshot_url);
+  if ('week' in raw) out.week = numOrNull(raw.week);
+  if ('game_date' in raw) out.game_date = strOrNull(raw.game_date);
+  if ('defense' in raw) out.defense = normalizeDefense(raw.defense);
+  return out;
 }
 
 function normalizeTierRecord(raw: unknown): StreakTierRecord {
@@ -277,7 +340,7 @@ export function normalizeStreakBoard(raw: unknown): StreakBoard {
     date: str(r.date),
     run_at: strOrNull(r.run_at),
     lines_as_of: strOrNull(r.lines_as_of),
-    starters: str(r.starters),
+    starters: r.starters === null ? null : str(r.starters),
     position_filter_enabled: r.position_filter_enabled !== false,
     counts: { qualified: num(counts.qualified), near_miss: num(counts.near_miss) },
     markets: Array.isArray(r.markets) ? r.markets.map(String) : [],
@@ -297,7 +360,21 @@ export function normalizeStreakBoard(raw: unknown): StreakBoard {
       : null,
     // Drop malformed picks (no id/name/market, unknown side or tier) rather than coerce them into fake ones.
     picks: arr(r.picks).filter(isValidPick).map(normalizePick),
+    ...nflBoardFields(r),
   };
+}
+
+function nflBoardFields(r: Raw): Partial<StreakBoard> {
+  const out: Partial<StreakBoard> = {};
+  if ('season' in r) out.season = num(r.season);
+  if ('week' in r) out.week = num(r.week);
+  if ('week_label' in r) out.week_label = str(r.week_label);
+  if ('previous_week' in r) {
+    const pw = r.previous_week ? rec(r.previous_week) : null;
+    out.previous_week = pw ? { season: num(pw.season), week: num(pw.week) } : null;
+  }
+  if ('weeks' in r) out.weeks = arr(r.weeks).map((w) => ({ season: num(w.season), week: num(w.week), label: str(w.label, `Week ${num(w.week)}`) }));
+  return out;
 }
 
 function isValidPick(r: Raw): boolean {
@@ -331,6 +408,8 @@ export function normalizeStreakPickDetail(raw: unknown): StreakPickDetail {
       is_home: Boolean(g.is_home),
       days_rest: numOrNull(g.days_rest),
       minutes: numOrNull(g.minutes),
+      ...('week' in g ? { week: numOrNull(g.week) } : {}),
+      ...('snap_pct' in g ? { snap_pct: numOrNull(g.snap_pct) } : {}),
       value: num(g.value),
       counted: g.counted !== false,
       excluded_reason: strOrNull(g.excluded_reason),
@@ -355,6 +434,9 @@ export function normalizeStreakPickDetail(raw: unknown): StreakPickDetail {
       minutes: numOrNull(m.minutes),
       opponent_player_minutes: numOrNull(m.opponent_player_minutes),
       result: result(m.result),
+      ...('season' in m ? { season: str(m.season) } : {}),
+      ...('week' in m ? { week: numOrNull(m.week) } : {}),
+      ...('snap_pct' in m ? { snap_pct: numOrNull(m.snap_pct) } : {}),
     })),
   };
 }
@@ -387,6 +469,9 @@ export function normalizeStreakRecord(raw: unknown): StreakRecord {
 
 export interface StreakBoardParams {
   date?: string;
+  /** Week leagues (NFL): season + week replace `date`. */
+  season?: number;
+  week?: number;
   tier?: StreakTier | 'all';
   market?: string;
   side?: StreakSide;
@@ -396,6 +481,8 @@ export interface StreakBoardParams {
 export function streakBoardQuery(params: StreakBoardParams = {}): string {
   const q = new URLSearchParams();
   if (params.date) q.set('date', params.date);
+  if (params.season != null) q.set('season', String(params.season));
+  if (params.week != null) q.set('week', String(params.week));
   if (params.tier) q.set('tier', params.tier);
   if (params.market) q.set('market', params.market);
   if (params.side) q.set('side', params.side);
@@ -422,14 +509,16 @@ async function getJson(path: string): Promise<unknown> {
   return res.json();
 }
 
-export async function fetchStreakBoard(params: StreakBoardParams = {}): Promise<StreakBoard> {
-  return normalizeStreakBoard(await getJson(`/api/v1/nba/streaks${streakBoardQuery(params)}`));
+export const NBA_STREAKS_API = '/api/v1/nba/streaks';
+
+export async function fetchStreakBoard(params: StreakBoardParams = {}, apiBase: string = NBA_STREAKS_API): Promise<StreakBoard> {
+  return normalizeStreakBoard(await getJson(`${apiBase}${streakBoardQuery(params)}`));
 }
 
-export async function fetchStreakPick(id: number): Promise<StreakPickDetail> {
-  return normalizeStreakPickDetail(await getJson(`/api/v1/nba/streaks/${encodeURIComponent(String(id))}`));
+export async function fetchStreakPick(id: number, apiBase: string = NBA_STREAKS_API): Promise<StreakPickDetail> {
+  return normalizeStreakPickDetail(await getJson(`${apiBase}/${encodeURIComponent(String(id))}`));
 }
 
-export async function fetchStreakRecord(days = 30): Promise<StreakRecord> {
-  return normalizeStreakRecord(await getJson(`/api/v1/nba/streaks/record?days=${encodeURIComponent(String(days))}`));
+export async function fetchStreakRecord(days = 30, apiBase: string = NBA_STREAKS_API): Promise<StreakRecord> {
+  return normalizeStreakRecord(await getJson(`${apiBase}/record?days=${encodeURIComponent(String(days))}`));
 }

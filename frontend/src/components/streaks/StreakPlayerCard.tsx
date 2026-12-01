@@ -6,8 +6,8 @@ import { AlertTriangle, X } from 'lucide-react';
 import { fetchStreakPick, StreakApiError, type StreakPick, type StreakPickDetail } from '@/lib/api/streaks';
 import { fmtEtTip } from '@/lib/easternDate';
 import { fmtOdds } from '@/lib/yetai-format';
-import { gamblyLegFromProp } from '@/lib/gambly';
-import { EDGE_NOTE, EDGE_TITLE, PASS_RATE, RESULT_TEXT, bookLabel, edgeSentence, edgeWithheld, fmtShortDate, filterChip, movedLine, nearMissText, propLabel, resultText, warningText, withdrawnBanner } from '@/lib/streakDisplay';
+import { useStreakLeague } from '@/lib/streakLeague';
+import { EDGE_NOTE, EDGE_TITLE, PASS_RATE, RESULT_TEXT, bookLabel, edgeSentence, edgeWithheld, fmtShortDate, filterChip, movedLine, nearMissText, resultText, warningText, withdrawnBanner } from '@/lib/streakDisplay';
 import BreakdownBars, { type BreakdownItem } from '@/components/yetai/BreakdownBars';
 import GambleItButton from '@/components/yetai/GambleItButton';
 import PlayerHeadshot from '@/components/yetai/PlayerHeadshot';
@@ -56,6 +56,7 @@ export function scorecardItems(pick: StreakPick): BreakdownItem[] {
 }
 
 function Header({ pick, showGamble, isPast }: { pick: StreakPick; showGamble?: boolean; isPast?: boolean }) {
+  const league = useStreakLeague();
   const better = pick.best_price != null && pick.price != null && pick.best_price > pick.price;
   const tip = pick.tip_time ? fmtEtTip(pick.tip_time) : '';
   const miss = pick.tier === 'near_miss' ? nearMissText(pick) : '';
@@ -76,19 +77,19 @@ function Header({ pick, showGamble, isPast }: { pick: StreakPick; showGamble?: b
         </div>
       ) : null}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-        <PlayerHeadshot playerId={pick.player_id} name={pick.player_name} size={40} />
+        <PlayerHeadshot playerId={pick.player_id} url={league.headshot === 'url' ? pick.headshot_url ?? null : undefined} name={pick.player_name} size={40} />
         <DialogTitle as="h2" style={{ margin: 0, fontSize: 19, fontWeight: 600, color: 'var(--text)', display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pick.player_name}</span>
-          <TeamGlyph abbr={pick.team_abbr} league="NBA" size={18} />
+          <TeamGlyph abbr={pick.team_abbr} league={league.glyphLeague} size={18} />
         </DialogTitle>
         {canGamble ? (
           <div style={{ marginLeft: 'auto', flexShrink: 0 }}>
-            <GambleItButton legs={[gamblyLegFromProp({ player: pick.player_name, side: pick.side, line: pick.line, market: pick.market, price: pick.price, book: pick.book })]} />
+            <GambleItButton legs={[league.gamble(pick)]} />
           </div>
         ) : null}
       </div>
       <div className="mono" style={{ fontSize: 14, color: 'var(--text-2)' }}>
-        <span data-testid="streak-card-prop" style={{ fontSize: 18, fontWeight: 600, color: withdrawn ? 'var(--text-3)' : 'var(--text)', textDecoration: withdrawn ? 'line-through' : undefined }}>{propLabel(pick)}</span>
+        <span data-testid="streak-card-prop" style={{ fontSize: 18, fontWeight: 600, color: withdrawn ? 'var(--text-3)' : 'var(--text)', textDecoration: withdrawn ? 'line-through' : undefined }}>{league.propText(pick)}</span>
         {' · '}
         {pick.price != null ? `${fmtOdds(pick.price)}${pick.book ? ` ${bookLabel(pick.book)}` : ''}` : <span data-testid="streak-card-noprice">No price</span>}
         {moved ? <> · <span data-testid="streak-card-moved" className={moved.kind === 'line' ? 'sb-moved is-line' : undefined} style={moved.kind === 'line' ? { display: 'inline-block', marginTop: 0, fontSize: 13 } : { color: 'var(--text-3)', whiteSpace: 'nowrap' }} title="The line and price have moved since this pick was published">{moved.text}</span></> : null}
@@ -104,7 +105,7 @@ function Header({ pick, showGamble, isPast }: { pick: StreakPick; showGamble?: b
         {pick.matchup_player ? (
           <span>vs {pick.matchup_player.name}{pick.matchup_player.source === 'projected' ? <span style={{ color: 'var(--text-3)' }}> · projected</span> : null}</span>
         ) : null}
-        <span className="mono" style={{ color: 'var(--text-3)' }}>{pick.matchup}{tip ? ` · ${tip}` : ''}</span>
+        <span className="mono" style={{ color: 'var(--text-3)' }}>{pick.position ? `${pick.position} · ` : ''}{pick.matchup}{tip ? ` · ${tip}` : ''}</span>
       </div>
       {edge ? (
         <div data-testid="streak-card-edge" title={EDGE_TITLE} style={{ fontSize: 12.5, color: withdrawn ? 'var(--text-3)' : 'var(--text-2)' }}>
@@ -117,13 +118,14 @@ function Header({ pick, showGamble, isPast }: { pick: StreakPick; showGamble?: b
 }
 
 function MatchupTable({ detail }: { detail: StreakPickDetail }) {
+  const league = useStreakLeague();
   const rows = detail.matchup_games;
   const pos = detail.pick.filters.find((f) => f.key === 'position');
   const fallback = pos?.status === 'fallback';
   const starter = detail.pick.matchup_player?.name;
   return (
     <section data-testid="streak-matchup" aria-label="Matchup games">
-      <h3 style={{ ...label, margin: '0 0 8px' }}>Matchup games</h3>
+      <h3 style={{ ...label, margin: '0 0 8px' }}>{league.copy.matchupTitle}</h3>
       {fallback ? (
         <p data-testid="streak-matchup-fallback" style={{ fontSize: 12.5, color: 'var(--text-2)', margin: '0 0 8px' }}>
           {rows.length} game{rows.length === 1 ? '' : 's'} vs {starter ?? 'the projected starter'}, so the position filter used {pos?.games} games vs {detail.pick.opponent_abbr}.
@@ -134,7 +136,7 @@ function MatchupTable({ detail }: { detail: StreakPickDetail }) {
         <div className="data-table-wrap">
           <table className="data-table sb-matchup">
             <thead>
-              <tr><th>Date</th><th>Opp</th><th className="text-right">{detail.pick.market_label}</th><th className="text-right">Min</th><th className="text-right">Opp min</th><th>Result</th></tr>
+              <tr><th>Date</th><th>Opp</th><th className="text-right">{detail.pick.market_label}</th>{league.logColumns.minutes ? <><th className="text-right">Min</th><th className="text-right">Opp min</th></> : null}{league.logColumns.snapPct ? <th className="text-right">Snap %</th> : null}<th>Result</th></tr>
             </thead>
             <tbody>
               {rows.map((g) => (
@@ -142,8 +144,9 @@ function MatchupTable({ detail }: { detail: StreakPickDetail }) {
                   <td className="mono">{fmtShortDate(g.date)}</td>
                   <td>{g.opponent_abbr}</td>
                   <td className="mono text-right">{g.value}</td>
-                  <td className="mono text-right">{g.minutes != null ? Math.round(g.minutes) : '—'}</td>
-                  <td className="mono text-right">{g.opponent_player_minutes != null ? Math.round(g.opponent_player_minutes) : '—'}</td>
+                  {league.logColumns.minutes ? <><td className="mono text-right">{g.minutes != null ? Math.round(g.minutes) : '—'}</td>
+                  <td className="mono text-right">{g.opponent_player_minutes != null ? Math.round(g.opponent_player_minutes) : '—'}</td></> : null}
+                  {league.logColumns.snapPct ? <td className="mono text-right">{g.snap_pct != null ? `${Math.round(g.snap_pct * 100)}%` : '—'}</td> : null}
                   <td>{g.result ? <span className={`badge ${g.result === 'hit' ? 'badge-ai' : 'badge-pending'}`}>{RESULT_TEXT[g.result]}</span> : '—'}</td>
                 </tr>
               ))}
@@ -158,6 +161,7 @@ function MatchupTable({ detail }: { detail: StreakPickDetail }) {
 }
 
 export default function StreakPlayerCard({ pickId, initialPick, onClose, showGamble, isPast }: StreakPlayerCardProps) {
+  const league = useStreakLeague();
   const [detail, setDetail] = useState<StreakPickDetail | null>(null);
   const [error, setError] = useState<StreakApiError | Error | null>(null);
 
@@ -166,11 +170,11 @@ export default function StreakPlayerCard({ pickId, initialPick, onClose, showGam
     let cancelled = false;
     setDetail(null);
     setError(null);
-    fetchStreakPick(pickId)
+    fetchStreakPick(pickId, league.apiBase)
       .then((d) => { if (!cancelled) setDetail(d); })
       .catch((e: Error) => { if (!cancelled) setError(e); });
     return () => { cancelled = true; };
-  }, [pickId]);
+  }, [pickId, league.apiBase]);
 
   if (pickId == null) return null;
   const pick = detail?.pick ?? initialPick ?? null;

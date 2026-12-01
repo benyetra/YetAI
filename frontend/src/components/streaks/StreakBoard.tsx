@@ -11,17 +11,23 @@ import StreakRecordLine from './StreakRecordLine';
 import StreakRow from './StreakRow';
 import { StreakApiError, fetchStreakBoard, fetchStreakRecord, type StreakBoard as Board, type StreakBoardRecord, type StreakPick } from '@/lib/api/streaks';
 import { EDGE_TITLE } from '@/lib/streakDisplay';
+import { NBA_STREAK_LEAGUE, StreakLeagueProvider, useStreakLeague, type StreakLeague } from '@/lib/streakLeague';
 import { easternIso } from '@/lib/easternDate';
 import {
   boardApiParams, buildBoardQuery, emptyKind, filterByGame, filterByPlayer, hasActiveFilters, orderPicks, parseBoardState, type BoardState,
 } from '@/lib/streakBoardState';
 
-export default function StreakBoard({ onUpgrade, showGamble = true }: { onUpgrade: () => void; showGamble?: boolean }) {
+export default function StreakBoard({ league = NBA_STREAK_LEAGUE, ...props }: { onUpgrade: () => void; showGamble?: boolean; league?: StreakLeague }) {
+  return <StreakLeagueProvider league={league}><StreakBoardInner {...props} /></StreakLeagueProvider>;
+}
+
+function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => void; showGamble?: boolean }) {
+  const league = useStreakLeague();
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
   const today = easternIso();
-  const state = useMemo(() => parseBoardState(sp, today), [sp, today]);
+  const state = useMemo(() => parseBoardState(sp, today, league.slateUnit), [sp, today, league.slateUnit]);
   const [board, setBoard] = useState<Board | null>(null);
   const [fallbackRecord, setFallbackRecord] = useState<StreakBoardRecord | null>(null);
   const [error, setError] = useState<StreakApiError | Error | null>(null);
@@ -53,28 +59,31 @@ export default function StreakBoard({ onUpgrade, showGamble = true }: { onUpgrad
     let cancelled = false;
     setLoading(true);
     setError(null);
-    fetchStreakBoard(JSON.parse(apiKey))
+    fetchStreakBoard(JSON.parse(apiKey), league.apiBase)
       .then((b) => !cancelled && setBoard(b))
       .catch((e) => !cancelled && setError(e instanceof Error ? e : new Error(String(e))))
       .finally(() => !cancelled && setLoading(false));
     return () => { cancelled = true; };
-  }, [apiKey, attempt]);
+  }, [apiKey, attempt, league.apiBase]);
 
   const record = board?.record ?? fallbackRecord;
   useEffect(() => {
     if (!board || board.record) return;
-    fetchStreakRecord(30).then((r) => setFallbackRecord({ days: r.days, qualified: r.tiers.qualified, near_miss: r.tiers.near_miss })).catch(() => {});
-  }, [board]);
+    fetchStreakRecord(30, league.apiBase).then((r) => setFallbackRecord({ days: r.days, qualified: r.tiers.qualified, near_miss: r.tiers.near_miss })).catch(() => {});
+  }, [board, league.apiBase]);
 
-  const isPast = state.date < today;
+  // Day leagues: a board dated before today. Week leagues: an explicit week whose picks are all settled.
+  const isPast = league.slateUnit === 'week'
+    ? state.week != null && !!board && board.picks.length > 0 && board.picks.every((p) => p.result != null || p.withdrawn_reason != null)
+    : state.date < today;
   const picks = useMemo(() => orderPicks(filterByPlayer(filterByGame(board?.picks ?? [], state.game), state.q)), [board, state.game, state.q]);
 
   if (error instanceof StreakApiError && error.status === 403) {
     return (
       <PredictionsPaywall
         onUpgrade={onUpgrade}
-        title="Streak Finder is a PRO feature"
-        body="Rules-based NBA props that clear 90% on five filters, with the sample behind every number. Upgrade to see today's board."
+        title={league.copy.paywallTitle}
+        body={league.copy.paywallBody}
       />
     );
   }
@@ -107,7 +116,7 @@ export default function StreakBoard({ onUpgrade, showGamble = true }: { onUpgrad
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      <StreakRecordLine record={record} linesAsOf={board?.lines_as_of ?? null} starters={board?.starters ?? ''} pastDate={isPast ? state.date : null} tier={state.tab === 'all' ? 'qualified' : state.tab} anyPrice={(board?.picks ?? []).some((p) => p.price != null)} />
+      <StreakRecordLine record={record} linesAsOf={board?.lines_as_of ?? null} starters={board?.starters ?? ''} pastDate={isPast ? (league.slateUnit === 'week' ? board?.date ?? state.date : state.date) : null} tier={state.tab === 'all' ? 'qualified' : state.tab} anyPrice={(board?.picks ?? []).some((p) => p.price != null)} />
       <StreakFilters state={state} board={board} onChange={update} />
       <div className="tabs sb-tabs" role="tablist" aria-label="Tier" style={{ justifySelf: 'start' }}>
         {tabs.map(([key, label, n]) => (
@@ -133,7 +142,7 @@ export default function StreakBoard({ onUpgrade, showGamble = true }: { onUpgrad
           <div style={{ padding: 24 }}>
             {empty === 'board' ? (
               <EmptyState
-                title={state.tab === 'all' ? 'No props with a posted line yet' : state.tab === 'near_miss' ? 'No near misses today' : nothingAtAll ? 'No props qualified or came close today' : 'No props cleared the bar today'}
+                title={state.tab === 'all' ? 'No props with a posted line yet' : state.tab === 'near_miss' ? `No near misses ${league.copy.slateWord}` : nothingAtAll ? `No props qualified or came close ${league.copy.slateWord}` : `No props cleared the bar ${league.copy.slateWord}`}
                 body={state.tab === 'qualified' && !nothingAtAll ? 'Check the Near Miss tab for props that fell just short.' : undefined}
               />
             ) : (
@@ -149,7 +158,7 @@ export default function StreakBoard({ onUpgrade, showGamble = true }: { onUpgrad
           <>
           <div className="sb-head" aria-hidden="true">
             <span>Player</span><span>Prop</span><span>Price</span>
-            <span className="sb-head-chips"><span>L10</span><span>Pos</span><span>Szn</span><span>Venue</span><span>Rest</span></span>
+            <span className="sb-head-chips"><span>L10</span><span>{league.copy.positionHeader}</span><span>Szn</span><span>Venue</span><span>Rest</span></span>
             <span className="r" title={EDGE_TITLE}>Edge</span><span />
           </div>
           <ul className="sb-list">
