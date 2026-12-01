@@ -834,3 +834,33 @@ def test_today_board_keeps_a_pick_whose_game_tipped_before_the_latest_run(env):
     q = _board(env, tier="qualified")
     assert [p["player_id"] for p in q["picks"]] == [1]
     assert q["counts"] == {"qualified": 1, "near_miss": 1}
+
+
+def test_record_units_and_roi_skip_picks_without_a_posted_price(env):
+    """An unpriced pick still counts as a hit/miss but is never booked at an assumed -110."""
+    t = lambda d: datetime(2026, 11, d, 12, 0, tzinfo=UTC)  # noqa: E731
+    env.pick(
+        game_date=date(2026, 11, 20),
+        run_at=t(20),
+        result="hit",
+        player_id=1,
+        price=-110,
+    )
+    env.pick(
+        game_date=date(2026, 11, 21),
+        run_at=t(21),
+        result="hit",
+        player_id=2,
+        price=None,
+    )
+    env.pick(
+        game_date=date(2026, 11, 22),
+        run_at=t(22),
+        result="miss",
+        player_id=3,
+        price=None,
+    )
+    q = env.get("/record").json()["tiers"]["qualified"]
+    assert (q["picks"], q["hits"], q["misses"]) == (3, 2, 1)
+    assert q["units"] == 0.91  # only the priced hit @-110
+    assert q["roi"] == 0.909  # 0.909 units / 1 priced pick

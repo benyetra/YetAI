@@ -260,7 +260,10 @@ def _tally(entries: list[StreakPick], with_clv: bool) -> dict:
     misses = sum(r.result == "miss" for r in entries)
     pushes = sum(r.result == "push" for r in entries)
     decided = hits + misses
-    raw_units = sum(units_for_result(r.result, r.price) for r in entries)
+    # Units/ROI only over picks with a posted price: units_for_result would book a missing
+    # price at an assumed -110, which is not the record of a posted price.
+    priced = [r for r in entries if r.price]
+    raw_units = sum(units_for_result(r.result, r.price) for r in priced)
     out = {
         "picks": len(entries),
         "hits": hits,
@@ -268,7 +271,7 @@ def _tally(entries: list[StreakPick], with_clv: bool) -> dict:
         "pushes": pushes,
         "hit_rate": round(hits / decided, 3) if decided else None,
         "units": round(raw_units, 2),
-        "roi": round(raw_units / len(entries), 3) if entries else None,
+        "roi": round(raw_units / len(priced), 3) if priced else None,
     }
     if with_clv:
         clv = [float(r.line_clv) for r in entries if r.line_clv is not None]
