@@ -55,7 +55,9 @@ INJURY_TIMEOUT_S = (
     15  # nflverse injuries must not stall the run; past this they are unavailable
 )
 DID_NOT_PRACTICE = "did_not_practice"
-SCHEDULE_TIMEOUT_S = 20  # the schedule download must not stall the run either
+SCHEDULE_TIMEOUT_S = (
+    50  # > library + release-file timeouts in schedule_source, so the fallback can run
+)
 _TEAM_DEFENSE = re.compile(
     r"\b(d/st|dst|defen[sc]e)\b", re.I
 )  # 'Rams D/ST', 'Chiefs Defense'
