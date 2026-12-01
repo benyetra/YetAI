@@ -58,7 +58,7 @@ export async function mockStreaks(page: Page, mode: StreakMode = {}): Promise<st
     const side = url.searchParams.get('side');
     const market = url.searchParams.get('market');
     const picks = board.picks.filter(
-      (p: Json) => (!tier || p.tier === tier) && (!side || p.side === side) && (!market || p.market === market),
+      (p: Json) => (!tier || tier === 'all' || p.tier === tier) && (!side || p.side === side) && (!market || p.market === market),
     );
     return json(route, 200, { ...board, picks });
   });

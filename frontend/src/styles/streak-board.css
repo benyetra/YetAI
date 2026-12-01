@@ -8,6 +8,7 @@
 .sb-record .mono.down { color: var(--loss); }
 .sb-toolbar { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; padding: 12px 14px; }
 .sb-toolbar .select { width: auto; min-width: 0; max-width: 100%; }
+.sb-toolbar .sb-search { width: 200px; max-width: 100%; }
 .sb-filter-controls { display: contents; }
 .sb-filters-btn { display: none; align-items: center; gap: 6px; }
 .sb-tabs button { display: inline-flex; align-items: center; gap: 6px; }

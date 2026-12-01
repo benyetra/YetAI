@@ -307,6 +307,23 @@ def test_board_shape_order_and_counts(env):
     assert 9 not in [p["player_id"] for p in body["picks"]]  # older run
 
 
+def test_tier_all_adds_the_latest_runs_unshown_props_after_the_published_ones(env):
+    _seed_board(env)
+    body = _board(env, tier="all")
+    shown = _ids(_board(env))
+    assert _ids(body)[: len(shown)] == shown
+    extra = body["picks"][len(shown) :]
+    assert [p["player_id"] for p in extra] == [7]  # not 9: older run
+    assert extra[0]["tier"] == "none" and extra[0]["rank"] is None
+    assert body["counts"] == {"qualified": 2, "near_miss": 3}
+    assert (
+        _board(
+            env, tier="all", side="over" if extra[0]["side"] == "under" else "under"
+        )["picks"].count(extra[0])
+        == 0
+    )
+
+
 def test_pick_object_exact_shape(env):
     _seed_board(env)
     body = _board(env)

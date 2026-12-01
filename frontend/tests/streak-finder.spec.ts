@@ -70,6 +70,23 @@ test.describe('Streak Finder', () => {
     expect(errors).toEqual([]);
   });
 
+  test('searching a player finds a prop below the bar and opens its breakdown', async ({ page }) => {
+    const base = fixtures.streakBoardFixture;
+    const below = { ...base.picks[0], id: 999, player_name: 'Zed Benchman', tier: 'none', rank: null, near_miss_reason: null, near_miss_detail: null };
+    const { errors, urls } = await open(page, URL, { board: { ...base, picks: [...base.picks, below] } });
+    await expect(rows(page).first()).toBeVisible();
+    await expect(page.getByText('Zed Benchman')).toHaveCount(0);
+    await page.getByLabel('Search any player').fill('zed');
+    await expect(page).toHaveURL(/tab=all/);
+    await expect(page).toHaveURL(/q=zed/);
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).first()).toContainText('Zed Benchman');
+    expect(urls.some((u) => u.includes('tier=all'))).toBe(true);
+    await rows(page).first().getByRole('button', { name: /Open Zed Benchman/ }).click();
+    await expect(page.getByRole('dialog').getByTestId('streak-card-tier')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test('card opens from a row, shows charts, Escape closes', async ({ page }) => {
     const { errors } = await open(page);
     await page.getByRole('button', { name: /^Open Jayson Tatum/ }).click();

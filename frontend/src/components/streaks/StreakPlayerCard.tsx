@@ -96,7 +96,7 @@ function Header({ pick, showGamble, isPast }: { pick: StreakPick; showGamble?: b
       </div>
       <div style={{ display: 'flex', gap: '4px 10px', flexWrap: 'wrap', alignItems: 'center', fontSize: 12.5, color: 'var(--text-2)' }}>
         <span className={`badge ${pick.tier === 'qualified' && !withdrawn ? 'badge-ai' : 'badge-pending'}`} data-testid="streak-card-tier" style={withdrawn ? { opacity: 0.7 } : undefined}>
-          {withdrawn ? `was ${pick.tier === 'qualified' ? 'Qualified' : 'Near miss'}` : pick.tier === 'qualified' ? 'Qualified' : 'Near miss'}
+          {withdrawn ? `was ${pick.tier === 'qualified' ? 'Qualified' : 'Near miss'}` : pick.tier === 'qualified' ? 'Qualified' : pick.tier === 'none' ? 'Below the bar' : 'Near miss'}
         </span>
         {miss ? <span style={warn}><AlertTriangle size={13} aria-hidden />{miss}</span> : null}
         {pick.warnings.map((w) => <span key={w} style={warn}><AlertTriangle size={13} aria-hidden />{warningText(w)}</span>)}

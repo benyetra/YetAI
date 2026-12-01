@@ -50,7 +50,8 @@ export interface StreakPick {
   current_line: number | null;
   /** Latest price at the current line; null when unknown. Only differs from `price` after a move. */
   current_price: number | null;
-  tier: StreakTier;
+  /** 'none' only appears on the All props tab (scored, below the bar). */
+  tier: StreakTier | 'none';
   near_miss_reason: string | null;
   near_miss_detail: string | null;
   filters: StreakFilter[];
@@ -301,7 +302,7 @@ export function normalizeStreakBoard(raw: unknown): StreakBoard {
 
 function isValidPick(r: Raw): boolean {
   return num(r.id) > 0 && !!str(r.player_name) && !!str(r.market)
-    && (r.side === 'over' || r.side === 'under') && (r.tier === 'qualified' || r.tier === 'near_miss');
+    && (r.side === 'over' || r.side === 'under') && (r.tier === 'qualified' || r.tier === 'near_miss' || r.tier === 'none');
 }
 
 /** A pick without an id, player and market is a malformed payload, not a pick. */
@@ -386,7 +387,7 @@ export function normalizeStreakRecord(raw: unknown): StreakRecord {
 
 export interface StreakBoardParams {
   date?: string;
-  tier?: StreakTier;
+  tier?: StreakTier | 'all';
   market?: string;
   side?: StreakSide;
   minPrice?: number;

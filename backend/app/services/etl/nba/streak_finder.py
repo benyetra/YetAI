@@ -669,8 +669,6 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
         if not price and tier in SHOWN:
             # A5: nothing to bet or rank on edge at the book of record -> scored, never published
             tier, reason = "none", None
-        if tier == "none":
-            flt = _slim(flt)
         i = inj.get(pid)
         extra = []
         if i is not None and i.status in ("questionable", "doubtful"):
