@@ -466,7 +466,7 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
             theirs = [
                 g
                 for g in games
-                if g.season >= season - 2
+                if g.season > season - cfg.history_seasons
                 and any(same_game_other_side(g, m) for m in mdates.get(g.game_date, []))
             ]
             earlier = [g for g in games if g.season < season]

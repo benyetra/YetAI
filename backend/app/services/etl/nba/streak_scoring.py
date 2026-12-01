@@ -184,7 +184,7 @@ def score_filters(
                 g
                 for g in ok
                 if g.opponent_team_id == tonight.opponent_team_id
-                and s - 2 <= g.season <= s
+                and s - (cfg.history_seasons - 1) <= g.season <= s
             ]
             fb = _build(
                 "position",

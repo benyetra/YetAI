@@ -217,6 +217,18 @@ def test_position_fallback_spans_three_seasons():
     assert p["games"] == 16
 
 
+def test_vs_team_window_follows_history_seasons_config():
+    from dataclasses import replace
+
+    gs = [G(0, 20, season=2023)] + [G(10 + i, 20) for i in range(15)]
+    two = replace(CFG, history_seasons=2)
+    four = replace(CFG, history_seasons=4)
+    run = lambda c: by(
+        ss.score_filters(gs, "points", 19.5, "over", T(), c, position_enabled=True)
+    )["position"]["games"]
+    assert run(two) == 15 and run(CFG) == 15 and run(four) == 16
+
+
 def test_fallback_qualifies_only_as_near_miss():
     gs = season_games(20, 20)
     t, r = tier_of(gs, pos=True)
