@@ -209,8 +209,17 @@ def _load_injuries(season: int, week: int) -> dict[str, str]:
     believable) -> the caller falls back. Runs in a worker thread (see _injuries)."""
     from app.services.etl.nfl import anytime_td_availability as av
 
-    recs = av.load_injury_records(season)
+    # Only the open week's report counts: nflverse lists a player just in the weeks he is on it,
+    # so an older 'Out' with no later entry means he is healthy again.
+    recs = [r for r in av.load_injury_records(season) or [] if _week_of(r) == week]
     return av.latest_injury_status_by_player(recs, week=week) if recs else {}
+
+
+def _week_of(rec) -> Optional[int]:
+    try:
+        return int(float(rec.get("week")))
+    except (TypeError, ValueError):
+        return None
 
 
 def _injuries(season: int, week: int):
@@ -433,11 +442,15 @@ def _build(db, now_utc, season, week, games, cfg, out: dict) -> None:
         if hit is None:
             return None
         g = group if STREAK_MARKETS[market]["group_by_position"] else None
-        key = (
-            (szn - 1, None, market, g)
-            if wk < cfg.defense_tier_min_week
-            else (szn, wk, market, g)
-        )
+        if wk < cfg.defense_tier_min_week:
+            key = (szn - 1, None, market, g)
+        else:  # the same cut tier_for used: newest <= wk (history may be a week behind)
+            cut = max(
+                k[1]
+                for k in tiers
+                if k[:1] + k[2:] == (szn, market, g) and k[1] is not None and k[1] <= wk
+            )
+            key = (szn, cut, market, g)
         return (*hit, len(tiers[key]))
 
     def rest_for(team: str, event_teams, game_date: date, sched) -> Optional[int]:

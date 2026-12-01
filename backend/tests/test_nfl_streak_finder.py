@@ -21,6 +21,7 @@ from app.services.etl.nfl import streak_finder as sf
 from app.services.etl.nfl.streak_markets import NFL_SPORT
 from app.services.etl.nfl.team_names import _CANONICAL_BY_ABBR
 
+_REAL_LOAD_INJURIES = sf._load_injuries  # World patches the attribute
 NOW = datetime(2026, 12, 2, 15, 0, tzinfo=timezone.utc)  # Wednesday, lines are up
 KICK = datetime(2026, 12, 6, 18, 0)  # Sunday 1pm ET, naive UTC
 GAME_DATE = date(2026, 12, 6)
@@ -575,3 +576,91 @@ def test_400_prop_slate_is_fast_with_one_history_query(w, monkeypatch):
     assert r["status"] == "ok" and r["candidates"] == 384
     assert time.monotonic() - t0 < 10
     assert len(seen) == 1
+
+
+# ---------------------------------------------------------------------------------- review R3
+
+
+def test_defense_tier_with_history_a_week_behind(w):
+    # Table only reaches week 10 but the slate is week 13: tier_for reuses the newest cut, and
+    # the 'of' count must come from that same table (it used to KeyError -> status error).
+    qb_world(w, weeks_2026=range(5, 11))
+    r = run(w)
+    assert r["status"] == "ok" and r["scored"] == 1
+    d = w.pick("00-1").defense
+    assert d["of"] == 1 and d["basis"] == "2026 to date"
+
+
+def test_old_injury_report_does_not_keep_a_returned_player_out(w, monkeypatch):
+    # nflverse lists a player only in the weeks he is on the report: a week-10 'Out' with no
+    # later entry means he is healthy now, not still out.
+    from app.services.etl.nfl import anytime_td_availability as av
+
+    recs = [
+        {"gsis_id": "00-1", "week": 10, "report_status": "Out"},
+        {"gsis_id": "00-2", "week": 13, "report_status": "Doubtful"},
+    ]
+    monkeypatch.setattr(av, "load_injury_records", lambda season: recs)
+    assert _REAL_LOAD_INJURIES(SEASON, WEEK) == {"00-2": "Doubtful"}
+
+
+def test_line_moving_back_keeps_the_published_row_live(w):
+    qb_world(w)
+    run(w)
+    w.capture(
+        [("fanduel", "player_pass_yds", "Ann Alpha", 295.5, -110, -110)],
+        at=LATER - timedelta(minutes=30),
+    )
+    run(w, LATER)
+    back = LATER + timedelta(hours=3)
+    w.capture(
+        [("fanduel", "player_pass_yds", "Ann Alpha", 250.5, -115, -105)],
+        at=back - timedelta(minutes=30),
+    )
+    run(w, back)
+    live = [
+        p
+        for p in w.picks(run_at=back.replace(second=0, tzinfo=None))
+        if p.tier == "qualified"
+    ]
+    assert [(p.line, p.withdrawn_reason) for p in live] == [(250.5, None)]
+
+
+def test_thursday_kickoff_stops_only_thursday_props(w, monkeypatch):
+    thu = datetime(
+        2026, 12, 3, 1, 15
+    )  # Thursday night kickoff, already past at NOW+... see below
+    sched = SCHEDULE + [
+        {"week": 13, "game_type": "REG", "home_team": "KC", "away_team": "LV",
+         "gameday": "2026-12-03", "gametime": "20:15", "home_rest": 7, "away_rest": 7}
+    ]  # fmt: skip
+    monkeypatch.setattr(sf, "_load_schedule", lambda season: sched)
+    qb_world(w)
+    w.history("00-3", "Pat Thursday", team="KC")
+    w.db.query(NFLPlayerGame).filter_by(player_id="00-3").update({"opponent": "LV"})
+    w.db.commit()
+    w.capture(
+        [("fanduel", "player_pass_yds", "Pat Thursday", 250.5, -115, -105)],
+        commence=thu, home="Kansas City Chiefs", away="Las Vegas Raiders", event_id="ev2",
+    )  # fmt: skip
+    first = datetime(2026, 12, 2, 15, 0, tzinfo=timezone.utc)
+    run(w, first)
+    after = datetime(
+        2026, 12, 3, 3, 0, tzinfo=timezone.utc
+    )  # Thursday game is under way
+    r = run(w, after)
+    assert r["candidates"] == 1
+    assert {p.player_id for p in w.picks(run_at=after.replace(tzinfo=None))} == {"00-1"}
+
+
+def test_la_and_lar_spellings_match_across_table_and_snapshots(w, monkeypatch):
+    sched = [dict(SCHEDULE[0], home_team="LA", away_team="DAL")]
+    monkeypatch.setattr(sf, "_load_schedule", lambda season: sched)
+    w.history("00-1", "Ann Alpha", team="LA")
+    w.capture(
+        [("fanduel", "player_pass_yds", "Ann Alpha", 250.5, -115, -105)],
+        home="Los Angeles Rams", away=DAL,
+    )  # fmt: skip
+    r = run(w)
+    assert r["scored"] == 1
+    assert w.pick("00-1").team == "LAR"
