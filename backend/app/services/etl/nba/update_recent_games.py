@@ -27,6 +27,7 @@ from app.services.etl.nba._api_sports import (
     resolve_nba_player_id,
 )
 from app.services.etl.nba._espn import EASTERN, now_eastern
+from app.services.etl.nba._game_context import fill_game_context
 from app.services.etl.nba._season import is_offseason_date
 
 logger = logging.getLogger(__name__)
@@ -257,6 +258,14 @@ def _process_day(target_date: date) -> tuple[int, int]:
 
             db.commit()
             time.sleep(0.1)
+
+        # Streak Finder context (team_id where the payload had none, started, days_rest)
+        # for the rows just written; game_eastern_date can file a game the day before.
+        try:
+            fill_game_context(db, since=target_date - timedelta(days=1))
+        except Exception:
+            db.rollback()
+            logger.exception("update_recent_games: game context fill failed")
 
         return added, updated
     finally:

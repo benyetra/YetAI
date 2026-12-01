@@ -241,9 +241,9 @@ def compute_context(rows: Iterable[dict]) -> dict[Any, dict]:
         if r["api_game_id"] is not None:
             groups[("game", r["api_game_id"], r["opponent_team_id"])].append(r)
         elif r["home_game"] is not None:
-            groups[
-                ("side", r["game_date"], r["opponent_team_id"], r["home_game"])
-            ].append(r)
+            # The resolved team splits a side that holds a shifted second game.
+            key = (r["game_date"], r["opponent_team_id"], r["home_game"])
+            groups[("side", *key, teams.get(r["id"]))].append(r)
     started: dict[Any, bool | None] = {r["id"]: None for r in rows}
     for group in groups.values():
         started.update(_starters(group))

@@ -283,3 +283,15 @@ def test_opening_night_two_games_use_last_season_rows_for_votes(db):
     assert {r.team_id for r in refresh(db, *a2)} == {D}
     second = fill_game_context(db)
     assert second["team_id"] == 0
+
+
+def test_started_splits_a_side_holding_a_shifted_second_game(db):
+    # Side (D0, opp C, home) holds six team-A rows and six team-B rows (B's game against C
+    # the night before, filed a day late). Each team gets its own five starters.
+    a = [add(db, 9100 + i, D0, C, True, minutes=40 - i, team_id=A) for i in range(6)]
+    b = [add(db, 9200 + i, D0, C, True, minutes=35 - i, team_id=B) for i in range(6)]
+    db.commit()
+    fill_game_context(db)
+    a, b = refresh(db, *a), refresh(db, *b)
+    assert [r.started for r in a] == [True] * 5 + [False]
+    assert [r.started for r in b] == [True] * 5 + [False]

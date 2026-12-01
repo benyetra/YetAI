@@ -50,3 +50,38 @@ def test_unmapped_team_is_none_not_zero(db, monkeypatch):
     _run(monkeypatch, {"team": {"id": 99}, "pos": "x" * 20})
     row = db.query(RecentGames).one()
     assert row.team_id is None and row.position == "X" * 8
+
+
+def test_process_day_fills_started_and_days_rest(db, monkeypatch):
+    game = {
+        "id": 901,
+        "league": "standard",
+        "date": {"start": "2026-11-10T00:30:00Z"},
+        "teams": {"home": {"id": HOME_API}, "visitors": {"id": AWAY_API}},
+    }
+    # Six home players; API-Sports gives `pos` to the five starters only.
+    lines = [
+        {
+            "player": {"id": pid, "firstname": "P", "lastname": str(pid)},
+            "team": {"id": HOME_API},
+            "min": str(40 - pid),
+            "points": 10,
+            **({"pos": "G"} if pid <= 5 else {}),
+        }
+        for pid in range(1, 7)
+    ]
+
+    def fake(endpoint, params=None):
+        return {"response": [game] if endpoint == "games" else lines}
+
+    monkeypatch.setattr(urg, "api_request", fake)
+    db.add(
+        RecentGames(
+            player_id=1, game_date=date(2026, 11, 8), opponent_team_id=30, minutes=30.0
+        )
+    )
+    db.commit()
+    urg._process_day(date(2026, 11, 9))
+    rows = {r.player_id: r for r in db.query(RecentGames).filter_by(api_game_id=901)}
+    assert [rows[p].started for p in range(1, 7)] == [True] * 5 + [False]
+    assert rows[1].days_rest == 1 and rows[2].days_rest is None
