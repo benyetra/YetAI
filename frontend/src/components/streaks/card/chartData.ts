@@ -104,16 +104,20 @@ const shortName = (n: string) => {
 };
 
 /** Toggle options named after this pick's own filters ("vs J. Brunson", "Away", "Rested"), each with its game count. */
-export function seasonFilterOptions(pick: Pick<StreakPick, 'filters' | 'matchup_player'>, log: StreakGameLogEntry[]): SeasonFilterOption[] {
+export function seasonFilterOptions(pick: Pick<StreakPick, 'filters' | 'matchup_player'> & { opponent_abbr?: string }, log: StreakGameLogEntry[]): SeasonFilterOption[] {
+  const opponentAbbr = pick.opponent_abbr;
   const counted = log.filter((g) => g.counted);
   const cur = currentSeason(log);
   const f = (key: string) => pick.filters.find((x) => x.key === key);
   const count = (key: string) => counted.filter((g) => g.in?.[key] === true).length;
   const pos = f('position');
-  const vs = pos?.note && pos.note !== 'vs team' ? pos.note : pick.matchup_player ? `vs ${shortName(pick.matchup_player.name)}` : 'vs starter';
+  // A fallback position filter ("vs team") highlights games against the team, so the toggle says so.
+  const fallback = pos?.note === 'vs team';
+  const vs = fallback ? (opponentAbbr ? `vs ${opponentAbbr} (team)` : 'vs team')
+    : pos?.note ? pos.note : pick.matchup_player ? `vs ${shortName(pick.matchup_player.name)}` : 'vs starter';
   return [
     { key: 'all', label: 'All', count: counted.filter((g) => g.season === cur).length },
-    { key: 'position', label: vs, count: count('position') },
+    { key: 'position', label: vs, count: pos && pos.games > 0 ? pos.games : count('position') },
     { key: 'venue', label: f('venue')?.label ?? 'Home/Away', count: count('venue') },
     { key: 'rest', label: f('rest')?.label ?? 'Rested', count: count('rest') },
     { key: 'l10', label: f('l10')?.label ?? 'L10', count: count('l10') },

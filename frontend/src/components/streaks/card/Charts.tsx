@@ -28,6 +28,24 @@ function Tip({ active, payload, onActive }: { active?: boolean; payload?: { payl
 
 const HATCH_ID = 'streak-hatch';
 
+const yMaxOf = (rows: GameRow[], line: number) => Math.max(...rows.map((r) => r.value), Math.ceil(line) + 2);
+
+/** Values axis for the sideways-scrolling log: same height, margins and domain as the bars, so ticks line up and stay put while the bars scroll. */
+function YAxisColumn({ rows, line, height }: { rows: GameRow[]; line: number; height: number }) {
+  return (
+    <div aria-hidden data-testid="streak-season-yaxis" style={{ width: 32, height, flex: '0 0 32px' }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={rows} margin={{ top: 14, right: 0, bottom: 0, left: 0 }}>
+          <XAxis dataKey="key" height={30} tick={false} axisLine={false} tickLine={false} />
+          <YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} domain={[0, yMaxOf(rows, line)]} width={32} />
+          {/* recharts only lays out axes for a chart that has a series */}
+          <Bar dataKey="value" fill="none" isAnimationActive={false} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 /** Vertical rule at the right edge of a season's span, labelled "2025-26 | 2026-27". */
 type VB = { x?: number; y?: number; width?: number; height?: number };
 function SeasonBoundary({ vb, from, to }: { vb?: VB; from: string; to: string }) {
@@ -44,9 +62,9 @@ function SeasonBoundary({ vb, from, to }: { vb?: VB; from: string; to: string })
 }
 
 function GameBars({
-  rows, line, width, height = 200, readoutSet, animate, tickKey = 'tick', tickEvery = 0,
+  rows, line, width, height = 200, readoutSet, animate, tickKey = 'tick', tickEvery = 0, yAxis = true,
 }: {
-  rows: GameRow[]; line: number; width?: number; height?: number; readoutSet: (text: string) => void; animate: boolean;
+  rows: GameRow[]; line: number; width?: number | string; yAxis?: boolean; height?: number; readoutSet: (text: string) => void; animate: boolean;
   tickKey?: 'tick' | 'date'; tickEvery?: number;
 }) {
   const ticks = new Map(rows.map((r) => [r.key, r[tickKey]]));
@@ -57,10 +75,11 @@ function GameBars({
     return acc;
   }, []);
   const multi = runs.length > 1;
+  const yMax = yMaxOf(rows, line);
   return (
     <div style={{ width: width ?? '100%', height }}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={rows} margin={{ top: 14, right: 16, bottom: 0, left: -18 }} barCategoryGap="18%">
+        <BarChart data={rows} margin={{ top: 14, right: 16, bottom: 0, left: yAxis ? -18 : 0 }} barCategoryGap="18%">
           <defs>
             <pattern id={HATCH_ID} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <rect width="5" height="5" fill="var(--text-4)" />
@@ -68,7 +87,7 @@ function GameBars({
             </pattern>
           </defs>
           <XAxis dataKey="key" tickFormatter={(k: string) => String(ticks.get(k) ?? '')} tick={AXIS} tickLine={false} axisLine={{ stroke: 'var(--surface-3)' }} interval={tickEvery} />
-          <YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} domain={[0, (max: number) => Math.max(max, Math.ceil(line) + 2)]} />
+          <YAxis hide={!yAxis} tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} domain={[0, yMax]} width={yAxis ? 60 : 0} />
           {multi ? runs.map((run, i) => (
             <ReferenceArea key={run.season} x1={run.first} x2={run.last} fill="var(--text)" fillOpacity={i % 2 === 0 ? 0.04 : 0} stroke="none" ifOverflow="visible"
               label={i < runs.length - 1 ? { content: (p: { viewBox?: unknown }) => <SeasonBoundary vb={p.viewBox as VB | undefined} from={run.season} to={runs[i + 1].season} /> } : undefined} />
@@ -156,10 +175,16 @@ export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[];
       }
       rows={rows.map((r, i) => ({ label: `${i + 1}`, text: r.text }))}>
       {rows.length ? (
-        <ScrollRegion testId="streak-season-scroll" label="Season game log (scrolls sideways)" endKey={`${filter}-${rows.length}`}>
-          <GameBars rows={rows} line={line} width={Math.max(rows.length * BAR_PX, 280)} height={220} readoutSet={setSel} animate={!reduced} tickKey="date" tickEvery={seasons.length > 1 ? 5 : 3} />
-          {seasons.length > 1 ? <span className="sr-only">Season boundary {seasons.join(' | ')}</span> : null}
-        </ScrollRegion>
+        <div style={{ display: 'flex', alignItems: 'flex-start' }}>
+          <YAxisColumn rows={rows} line={line} height={220} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <ScrollRegion testId="streak-season-scroll" label="Season game log (scrolls sideways)" endKey={`${filter}-${rows.length}`}>
+              {/* Fills the card when the bars fit; keeps BAR_PX per bar (and scrolls) when they don't. */}
+              <GameBars rows={rows} line={line} yAxis={false} width={`max(100%, ${Math.max(rows.length * BAR_PX, 200)}px)`} height={220} readoutSet={setSel} animate={!reduced} tickKey="date" tickEvery={seasons.length > 1 ? 5 : 3} />
+              {seasons.length > 1 ? <span className="sr-only">Season boundary {seasons.join(' | ')}</span> : null}
+            </ScrollRegion>
+          </div>
+        </div>
       ) : (
         <p className="dim" style={{ fontSize: 13 }}>No games logged yet.</p>
       )}
@@ -171,6 +196,7 @@ export function LadderChart({ ladder }: { ladder: StreakLadderStep[] }) {
   const rows = ladderRows(ladder);
   const [sel, setSel] = useState<string | null>(null);
   const reduced = usePrefersReducedMotion();
+  const anyPrice = rows.some((r) => r.priceOnly != null);
   const data = rows.map((r) => ({ ...r, pct: r.rate == null ? null : Math.round(r.rate * 100) }));
   return (
     <ChartFrame title="Line ladder · this season, counted games" testId="streak-ladder" readout={sel}
@@ -198,8 +224,8 @@ export function LadderChart({ ladder }: { ladder: StreakLadderStep[] }) {
               <span key={r.key} style={{ flex: 1, minWidth: 0, textAlign: 'center', lineHeight: 1.35, color: r.today ? 'var(--text)' : undefined }}>
                 <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>{r.rate == null ? '—' : fmtRate(r.rate)}</span>
                 <span style={{ display: 'block' }}>{r.sample}</span>
-                <span style={{ display: 'block' }}>{r.priceOnly ?? '—'}</span>
-                <span className="sb-lad-book" style={{ display: 'block' }}>{r.bookText ?? ''}</span>
+                {anyPrice ? <span style={{ display: 'block' }}>{r.priceOnly ?? '—'}</span> : null}
+                {anyPrice ? <span className="sb-lad-book" style={{ display: 'block' }}>{r.bookText ?? ''}</span> : null}
               </span>
             ))}
           </div>

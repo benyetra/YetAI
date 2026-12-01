@@ -136,10 +136,40 @@ test.describe('round 3: card', () => {
     await expect(bars).toHaveCount(before);
   });
 
+  test('season log: fills the card when bars fit, keeps a y-axis, boundary label renders with earlier seasons', async ({ page }) => {
+    await open(page, `${URL}?pick=835`);
+    const season = card(page).getByTestId('streak-season');
+    const scroll = season.getByTestId('streak-season-scroll');
+    await expect(season.locator('.recharts-bar-rectangle').first()).toBeVisible();
+    await page.waitForTimeout(300);
+    const m = await scroll.evaluate((el) => ({ cw: el.clientWidth, w: (el.firstElementChild as HTMLElement).getBoundingClientRect().width }));
+    expect(m.w).toBeGreaterThanOrEqual(m.cw - 2);
+    await expect(season.getByTestId('streak-season-yaxis').locator('.recharts-yAxis .recharts-cartesian-axis-tick-value').first()).toBeAttached();
+    await open(page, `${URL}?pick=961`);
+    await card(page).getByTestId('streak-season-toggle-position').click();
+    const labels = card(page).getByTestId('streak-season').getByTestId('streak-season-boundary');
+    await expect(labels.first()).toContainText('2024-25');
+    await expect(labels.last()).toContainText('2025-26');
+    await expect(labels.last()).toContainText('2026-27');
+  });
+
+  test('fallback pick: season toggle names the team, count equals the filter games; ladder without prices drops the price line', async ({ page }) => {
+    await open(page, `${URL}?pick=1088`);
+    const t = card(page).getByTestId('streak-season-toggle-position');
+    await expect(t).toContainText(/vs [A-Z]{2,3} \(team\)/);
+    await expect(t).not.toContainText('Hukporti');
+    await expect(t).toContainText('20');
+    const d = JSON.parse(JSON.stringify(fallback1088)) as { pick?: { ladder?: { price: unknown; book: unknown }[] }; ladder?: { price: unknown; book: unknown }[] };
+    (d.pick?.ladder ?? d.ladder ?? []).forEach((r) => { r.price = null; r.book = null; });
+    await open(page, `${URL}?pick=1088`, { details: { ...details, 1088: d as Json } });
+    await expect(card(page).getByTestId('streak-ladder')).not.toContainText('—');
+  });
+
   test('withdrawn card: banner, muted tier and edge, no Gamble It, moved line', async ({ page }) => {
     await open(page, `${URL}?pick=1057`);
     const c = card(page);
     await expect(c.getByTestId('streak-card-withdrawn')).toContainText('Withdrawn · Line moved');
+    await expect(c.getByTestId('streak-card-withdrawn')).toContainText('no longer a live pick');
     await expect(c.getByTestId('streak-card-tier')).toHaveText('was Qualified');
     await expect(c.getByTestId('streak-card-moved')).toContainText('now 12.5');
     await expect(c.locator(GAMBLE)).toHaveCount(0);

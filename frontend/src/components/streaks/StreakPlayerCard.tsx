@@ -66,9 +66,12 @@ function Header({ pick, showGamble }: { pick: StreakPick; showGamble?: boolean }
   return (
     <div style={{ display: 'grid', gap: 6 }}>
       {withdrawn ? (
-        <div role="status" data-testid="streak-card-withdrawn" style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 12px', marginRight: 36, borderRadius: 8, background: 'var(--loss-soft)', border: '1px solid color-mix(in oklab, var(--loss) 45%, var(--border))', color: 'var(--text)', fontSize: 14, fontWeight: 600 }}>
+        <div role="status" data-testid="streak-card-withdrawn" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '8px 12px', marginRight: 36, borderRadius: 8, background: 'var(--loss-soft)', border: '1px solid color-mix(in oklab, var(--loss) 45%, var(--border))', color: 'var(--text)', fontSize: 14, fontWeight: 600 }}>
           <AlertTriangle size={16} aria-hidden style={{ color: 'var(--loss)', flexShrink: 0 }} />
-          {withdrawnBanner(pick.withdrawn_reason as string)}
+          <span style={{ minWidth: 0 }}>
+            {withdrawnBanner(pick.withdrawn_reason as string)}
+            <span style={{ fontWeight: 400, color: 'var(--text-3)' }}> · no longer a live pick</span>
+          </span>
         </div>
       ) : null}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
