@@ -194,26 +194,6 @@ from app.services.etl.nba.streak_finder import (  # noqa: E402  one shared imple
 )
 
 
-def _slots_of(history, roster_pos, rows, cfg):
-    """{player_id: slot} for one team's five starters, or None (lazy: streak-data module)."""
-    from app.services.etl.nba._positions import assign_lineup_slots
-
-    if len(rows) != 5:
-        return None
-    return assign_lineup_slots(
-        [
-            {
-                "player_id": r.player_id,
-                "position": r.position or roster_pos.get(r.player_id),
-                "minutes": r.minutes,
-                "assists": r.assists,
-                "rebounds": r.rebounds,
-            }
-            for r in rows
-        ]
-    )
-
-
 def _tonight(data, cfg, pid, rows, team_id, opp_id, is_home, d, slot_cache):
     """Tonight context from rows before d only. -> (Tonight, position_mode) ."""
     from app.services.etl.nba._season import season_start_year
@@ -225,8 +205,7 @@ def _tonight(data, cfg, pid, rows, team_id, opp_id, is_home, d, slot_cache):
     rest = (d - last.game_date).days if season_start_year(last.game_date) == s else None
     base = dict(
         game_date=d, season=s, is_home=is_home, days_rest=rest, opponent_team_id=opp_id,
-        matchup_game_ids=None, matchup_note=None, position_all_game_ids=None,
-        position_all_slot=None,
+        matchup_game_ids=None, matchup_note=None,
     )  # fmt: skip
     try:
         from app.services.etl.nba._positions import (
@@ -235,12 +214,6 @@ def _tonight(data, cfg, pid, rows, team_id, opp_id, is_home, d, slot_cache):
         )
     except ImportError:
         return Tonight(**base), "module_missing"
-
-    def slots(key_team, game_rows):
-        k = (key_team, tuple(sorted(r.id for r in game_rows)))
-        if k not in slot_cache:
-            slot_cache[k] = _slots_of(H, data.roster_pos, game_rows, cfg)
-        return slot_cache[k]
 
     ov = cfg.position_overrides.get(str(pid)) if cfg.position_overrides else None
 
@@ -276,19 +249,9 @@ def _tonight(data, cfg, pid, rows, team_id, opp_id, is_home, d, slot_cache):
         own_slot=my_slot,
         position_slots=position_slots,
     )
-    # position_all: this season's games whose opposing five had a starter at that slot
-    all_ids = set()
-    for r in rows:
-        if season_start_year(r.game_date) != s:
-            continue
-        five = H.lineup_vs(r, d)
-        if five and my_slot in (slots(r.opponent_team_id, five) or {}).values():
-            all_ids.add(r.id)
     base.update(
         matchup_game_ids=ids,
         matchup_note=f"vs {data.names.get(starter, starter)}",
-        position_all_game_ids=frozenset(all_ids),
-        position_all_slot=my_slot,
     )
     return Tonight(**base), "direct"
 

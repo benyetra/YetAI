@@ -190,8 +190,8 @@ def _matchup_names(db: Session, rows: list[StreakPick]) -> dict[int, str]:
 
 def _pick_out(row: StreakPick, names: dict[int, str], rank: Optional[int]) -> dict:
     stored = row.filters or []
+    # Old rows may still carry the retired informational "position_all" result: ignore it.
     shown = [f for f in stored if f.get("key") != "position_all"]
-    info = [f for f in stored if f.get("key") == "position_all"]
     detail = None
     if row.tier == "near_miss" and row.near_miss_reason:
         detail = scoring.near_miss_detail(stored, row.near_miss_reason, load_config())
@@ -226,7 +226,7 @@ def _pick_out(row: StreakPick, names: dict[int, str], rank: Optional[int]) -> di
         "near_miss_reason": row.near_miss_reason,
         "near_miss_detail": detail,
         "filters": [_filter_out(f) for f in shown],
-        "info_filters": [_filter_out(f) for f in info],
+        "info_filters": [],  # shape kept; the informational result was retired
         "min_rate": _r3(row.min_rate),
         "implied_prob": _r3(row.implied_prob),
         "edge": _r3(row.edge),
@@ -615,6 +615,11 @@ def _build_card(db: Session, pick: StreakPick) -> dict:
         season,
     ):
         price, book = prices.get(float(rung["line"]), (None, None))
+        if float(rung["line"]) == float(pick.line) and pick.price is not None:
+            price, book = (
+                pick.price,
+                pick.book,
+            )  # the published rung shows what was published
         ladder.append({**rung, "rate": _r3(rung["rate"]), "price": price, "book": book})
 
     matchup_games = []

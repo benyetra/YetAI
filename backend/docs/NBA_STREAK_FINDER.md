@@ -21,7 +21,6 @@ Five filters, each hits/games over its own pool:
 | `venue` | this season, same home/away | 5 |
 | `rest` | this season, same rest state (`days_rest == 1` is back-to-back; else rested) | b2b 3, rested 5 |
 
-Informational sixth result `position_all` never affects tier or rank. It counts this season's games whose opposing five (every `started` box row of the opposing team that date, from one bounded query over the season's starters, not just today's players) had a starter at the player's slot; run and backtest use the same rule. Needs `started`/`position` filled by streak-data; opponents with fewer or more than five known starters do not count.
 
 Rules worth knowing:
 - **Matchup history** = games against tonight's projected opposing starter, this season plus the last `history_seasons - 1`. It is restricted to the player's current slot only on positive evidence: slot data in this season AND an earlier season, whose most common compatible-slot sets share no slot (`G` vs `F`; `G` vs `SG` is the same role, so it is not a change). Games then count when `own_slot in position_slots(game.position)`. With no slot data, or data in only one season, he is assumed unchanged and all seasons count (note is just "vs F. Last").
@@ -128,7 +127,7 @@ after the migrations succeed (same mechanism as #191; see `docs/build-2026-11-18
 1. Merge via the deploy workflow; confirm the `migrate` job log shows `alembic current` =
    `20261130_nba_streak_picks` (adds `pred_recent_games` columns `team_id`, `started`, `days_rest`,
    `position`, and the `pred_nba_streak_picks` table).
-2. Backfill the context columns: `PYTHONPATH=. python scripts/nba_streak_backfill.py` (dry run, default), then `--apply` (optionally `--since YYYY-MM-DD`). It fills NULL columns only, so a stored value never moves and reruns change 0 rows; `--recompute` (with `--apply`) rewrites values that differ. The ETL fill is scoped to the dates it just wrote.
+2. Backfill the context columns: `PYTHONPATH=. python scripts/nba_streak_backfill.py` (dry run, default), then `--apply` (optionally `--since YYYY-MM-DD`). It fills NULL columns only, so a stored value never moves and reruns change 0 rows. A team-game is grouped by (game_date, team), so the first fill is correct (rows missing an `api_game_id` still join their teammates' game); nothing is deployed yet, so the owner does not need `--recompute`. `--recompute` (with `--apply`) rewrites values that differ and repairs rows an earlier fill got wrong. The ETL fill is scoped to the dates it just wrote.
 3. Set `NBA_STREAK_FINDER_ENABLED=admin`; deploy.
 4. Check the board as an admin by 11:00 ET: games present, lines recent, positions/starters sensible, no unmatched-name spike in logs.
 5. Once enough days have accumulated, backtest on prod snapshots (below). Review the record endpoint honestly; do not tune to it.

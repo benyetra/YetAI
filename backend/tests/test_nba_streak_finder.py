@@ -319,7 +319,6 @@ def test_basic_pick_and_result_counts(w):
         "season",
         "venue",
         "rest",
-        "position_all",
     ]
     assert p.filters[0]["game_ids"] and p.withdrawn_reason is None and p.result is None
     assert p.edge == pytest.approx(1.0 - 0.5455, abs=1e-3) and p.total_games > 0
@@ -847,16 +846,6 @@ def test_no_positive_change_evidence_uses_all_seasons_and_a_plain_note(
     assert f["note"] == "vs J. Brunson"
 
 
-def test_position_all_counts_games_with_a_known_opposing_five(monkeypatch):
-    w = _matchup_world(monkeypatch)
-    for i in (0, 1):  # five opposing starters on two of Ann's dates
-        for pid in (21, 22, 23, 24, 25):
-            w.games(pid, 20, 10, 1, first=date(2026, 10, 21) + timedelta(days=2 * i))
-    w.run(grade=False)
-    allf = next(f for f in w.pick(1).filters if f["key"] == "position_all")
-    assert allf["status"] == "info" and allf["label"] == "vs PG" and allf["games"] == 2
-
-
 def test_rest_and_venue_context(monkeypatch):
     w = World(monkeypatch)
     w.player(
@@ -1098,32 +1087,6 @@ def test_coarse_and_exact_slots_of_one_role_are_not_a_change():  # S2
     assert _slot_case("SG", "G", "SG") == frozenset(range(5)) | frozenset(
         range(100, 105)
     )
-
-
-def test_position_all_counts_opposing_starters_who_do_not_play_today(monkeypatch):  # S3
-    w = _matchup_world(monkeypatch)
-    for i in (0, 1, 2):  # opposing fives made of players absent from today's slate
-        for pid in (31, 32, 33, 34, 35):
-            w.games(pid, 20, 10, 1, first=date(2026, 10, 21) + timedelta(days=2 * i))
-    w.db.query(RecentGames).filter(RecentGames.player_id >= 31).update(
-        {"position": "PG"}
-    )
-    w.db.query(RecentGames).filter(RecentGames.player_id == 32).update(
-        {"position": "SG"}
-    )
-    w.db.query(RecentGames).filter(RecentGames.player_id == 33).update(
-        {"position": "SF"}
-    )
-    w.db.query(RecentGames).filter(RecentGames.player_id == 34).update(
-        {"position": "PF"}
-    )
-    w.db.query(RecentGames).filter(RecentGames.player_id == 35).update(
-        {"position": "C"}
-    )
-    w.db.commit()
-    w.run(grade=False)
-    allf = next(f for f in w.pick(1).filters if f["key"] == "position_all")
-    assert allf["games"] == 3 and allf["label"] == "vs PG"
 
 
 def _shown_and_none(w):

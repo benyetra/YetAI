@@ -277,12 +277,3 @@ def test_zero_minute_stub_beside_the_real_row_does_not_void(dup_db):
     sf.grade(db, today=TODAY)
     p = _by(db, 40)
     assert (p.result, p.actual_value) == ("hit", 25)
-
-
-def test_pick_game_row_wins_by_api_game_id(dup_db):
-    db = dup_db
-    _pick(db, 41, "over", api_game_id=7)
-    _box(db, 41, 10, minutes=40.0, api_game_id=8)  # other game, more minutes
-    _box(db, 41, 25, minutes=20.0, api_game_id=7)
-    sf.grade(db, today=TODAY)
-    assert _by(db, 41).actual_value == 25

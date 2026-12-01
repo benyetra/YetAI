@@ -374,3 +374,65 @@ def test_unmapped_opponent_zero_is_not_a_team(db):
     fill_game_context(db)
     assert refresh(db, r2)[0].team_id is None
     assert refresh(db, r1)[0].team_id == A
+
+
+def _mixed_game(db):
+    """Team A's game where the 36-minute starter's row lacks an api_game_id but his
+    teammates' rows carry one (the Brunson / Robinson case)."""
+    mins = [36, 34, 32, 30, 28, 19, 12, 8]
+    rows = [
+        add(db, 7000 + i, D0, B, True, minutes=m, api_game_id=None if i == 0 else 777)
+        for i, m in enumerate(mins)
+    ]
+    add(db, 7900, D0, A, False, minutes=30, api_game_id=777)
+    db.commit()
+    return rows
+
+
+def test_mixed_null_api_game_id_rows_form_one_team_game(db):
+    rows = _mixed_game(db)
+    fill_game_context(db)
+    got = [r.started for r in refresh(db, *rows)]
+    assert got == [True] * 5 + [False] * 3  # starter true, 19-minute bench false
+
+
+def test_mixed_game_idempotent_across_windows(db):
+    rows = _mixed_game(db)
+    fill_game_context(db)
+    first = _snapshot(db)
+    for since in (None, D0, D0 - timedelta(days=60), D0):
+        res = fill_game_context(db, since=since)
+        assert (res["team_id"], res["started"], res["days_rest"]) == (0, 0, 0)
+        assert _snapshot(db) == first
+
+
+def test_recompute_repairs_wrongly_filled_mixed_game(db):
+    rows = _mixed_game(db)
+    fill_game_context(db)
+    rows[0].started = None  # what the old split-group logic left behind
+    rows[5].started = True
+    db.commit()
+    res = fill_game_context(db, recompute=True)
+    assert res["started"] == 2
+    got = refresh(db, *rows)
+    assert got[0].started is True and got[5].started is False
+    assert fill_game_context(db, recompute=True)["started"] == 0
+
+
+def test_double_header_ids_keep_games_apart_and_null_rows_stay_null(db, caplog):
+    g1 = [
+        add(db, 8000 + i, D0, B, True, minutes=30 - i, api_game_id=1) for i in range(6)
+    ]
+    g2 = [
+        add(db, 8100 + i, D0, B, True, minutes=30 - i, api_game_id=2) for i in range(6)
+    ]
+    loose = add(db, 8200, D0, B, True, minutes=40)
+    for r in g1 + g2 + [loose]:
+        r.team_id = A
+    db.commit()
+    with caplog.at_level("WARNING"):
+        fill_game_context(db)
+    assert [r.started for r in refresh(db, *g1)] == [True] * 5 + [False]
+    assert [r.started for r in refresh(db, *g2)] == [True] * 5 + [False]
+    assert refresh(db, loose)[0].started is None
+    assert "kept apart" in caplog.text
