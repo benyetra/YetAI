@@ -1287,3 +1287,13 @@ def test_sticky_copy_refreshes_warnings_but_nothing_published(w):  # r5
         first.book,
         first.rank_score,
     )
+
+
+def test_ruled_out_players_unshown_row_is_pruned(w):  # R6 S1: no stale All-props row for an Out player
+    _basic(w, over=0)  # unpriced: stored as a 'none' row
+    w.player(2, "Bob Beta")  # keeps the active list non-empty
+    w.run(grade=False)
+    assert [p.tier for p in w.db.query(StreakPick).filter_by(player_id=1)] == ["none"]
+    w.injury(1, "out")
+    w.run(LATER, grade=False)
+    assert w.db.query(StreakPick).filter_by(player_id=1).count() == 0

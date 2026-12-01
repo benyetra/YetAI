@@ -688,7 +688,14 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
     )
     db.bulk_insert_mappings(StreakPick, final)
     # Older unshown rows go only where this run re-scored the same prop.
-    pub.prune_unshown(db, StreakPick, [StreakPick.game_date == today], run_at, final)
+    pub.prune_unshown(
+        db,
+        StreakPick,
+        [StreakPick.game_date == today],
+        run_at,
+        final,
+        {(pid_of[c.key], c.market) for c in cands if inactive(pid_of[c.key])},
+    )
     db.commit()
 
 

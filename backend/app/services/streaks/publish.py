@@ -105,12 +105,14 @@ def final_rows(carried, sticky, now_rows, replaced) -> list[dict]:
     return carried + sticky + [r for k, r in now_rows.items() if k not in replaced]
 
 
-def prune_unshown(db, model, scope, run_at, final) -> None:
+def prune_unshown(db, model, scope, run_at, final, ruled_out=()) -> None:
     """Delete older ``none`` rows of ``scope`` (a list of filter clauses: the run's date/week) only
-    where this run wrote a row for the same (player, market). A prop that stopped being scored
-    (its game kicked off) keeps its last unshown row, so All props, cards and grades survive.
+    where this run wrote a row for the same (player, market), or the player is now ruled out
+    (``ruled_out`` = {(player, market)}: no stale All-props row for an Out player). A prop that
+    stopped being scored because its game kicked off keeps its last unshown row, so All props,
+    cards and grades survive.
     """
-    keys = {(r["player_id"], r["market"]) for r in final}
+    keys = {(r["player_id"], r["market"]) for r in final} | set(ruled_out)
     old = db.query(model.id, model.player_id, model.market).filter(
         *scope, model.run_at < run_at, model.tier == "none"
     )

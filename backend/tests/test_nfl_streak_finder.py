@@ -963,3 +963,38 @@ def test_tier_group_is_the_current_position_for_every_past_game(w):  # M5
         "listed CB, tiered as WR",
     )
     assert sc.tier_group("receiving_yards", "CB", [G("CB", 0)]) == (None, None)
+
+
+# ---------------------------------------------------------------------------------- round 2 review R6
+
+
+def test_schedule_error_still_grades_earlier_picks(w, monkeypatch):  # R6: grading needs no slate
+    _pick(w)
+    _row(w, GAME_DATE)
+    monkeypatch.setattr(sf, "_load_schedule", lambda season: None)
+    w.db.query(NFLSlate).delete()
+    w.db.commit()
+    r = run(w, datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc))
+    assert r["status"] == "error" and r["reason"] == "schedule_unavailable"
+    assert r["graded"] == 1 and w.picks()[0].result == "hit"
+    assert w.db.query(NFLStreakPick).count() == 1  # nothing written or deleted besides the grade
+
+
+def test_ruled_out_players_unshown_row_is_pruned(w):  # R6 S1: no stale All-props row for an Out player
+    w.history("00-1", "Ann Alpha")
+    w.capture([("fanduel", "player_pass_yds", "Ann Alpha", 250.5, None, -105)])  # unshown
+    run(w)
+    assert [p.tier for p in w.picks(player_id="00-1")] == ["none"]
+    w.injuries["00-1"] = "Out"
+    run(w, LATER)
+    assert w.picks(player_id="00-1") == []
+
+
+def test_january_postseason_week_stays_in_the_regular_season_year(w, monkeypatch):  # R6 rollover
+    monkeypatch.delenv("NFL_SEASON", raising=False)
+    seen = []
+    post = {**SCHEDULE[0], "week": 19, "game_type": "WC", "gameday": "2027-01-10"}
+    monkeypatch.setattr(sf, "_load_schedule", lambda season: seen.append(season) or [post])
+    r = run(w, datetime(2027, 1, 6, 15, 0, tzinfo=timezone.utc))
+    assert seen == [2026] and (r["season"], r["week"]) == (2026, 19)
+    assert [(s.season, s.week) for s in w.db.query(NFLSlate)] == [(2026, 19)]

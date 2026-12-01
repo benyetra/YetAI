@@ -367,12 +367,24 @@ def run(now: Optional[datetime] = None, *, grade: bool = True, db=None) -> dict:
         disabled = _admin_disabled(db)
         season = _season_for(now_utc)
         week = games = None
+
+        def grade_now():  # grading needs no slate; it must not stop the board
+            if grade:
+                try:
+                    out["graded"] = _grade(db, today)["graded"]
+                except Exception as e:
+                    db.rollback()
+                    logger.exception("nfl streak grading failed")
+                    out["grade_error"] = f"{type(e).__name__}: {e}"
+
         if not disabled:
             slate = _resolve_slate(db, now_utc, season)
             if (
                 slate is None
-            ):  # no schedule and no saved open slate: write and delete nothing
-                return {"status": "error", "reason": "schedule_unavailable"}
+            ):  # no schedule and no saved open slate: no board, no deletes
+                grade_now()
+                err = {"status": "error", "reason": "schedule_unavailable"}
+                return {**err, "graded": out["graded"]} if out["graded"] else err
             season, week, glist = slate
             games = _game_map(glist)
             out.update(season=season, week=week)
@@ -386,13 +398,7 @@ def run(now: Optional[datetime] = None, *, grade: bool = True, db=None) -> dict:
                 .first()
             ):
                 return {"status": "skipped"}
-        if grade:
-            try:
-                out["graded"] = _grade(db, today)["graded"]
-            except Exception as e:  # grading must not stop the board
-                db.rollback()
-                logger.exception("nfl streak grading failed")
-                out["grade_error"] = f"{type(e).__name__}: {e}"
+        grade_now()
         if disabled:
             return {"status": "disabled", "graded": out["graded"], "reason": "admin"}
         _build(db, now_utc, season, week, games, cfg, out)
@@ -696,6 +702,7 @@ def _build(db, now_utc, season, week, games, cfg, out: dict) -> None:
         [NFLStreakPick.season == season, NFLStreakPick.week == week],
         run_at,
         final,
+        {(pid_of[c.key], c.market) for c in cands if inactive(pid_of[c.key])},
     )
     db.commit()
 
