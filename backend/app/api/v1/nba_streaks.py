@@ -468,6 +468,7 @@ def _build_board(
     ]
     rows = [r for r in untiered if tier in (None, "all") or r.tier == tier]
     ordered = _order_and_rank(rows)
+    game_rows = run_rows
     if tier == "all":
         # Player search: every prop the latest run scored, below the published ones. A prop
         # with a published row shows that row, not the run's own unshown re-score.
@@ -481,6 +482,7 @@ def _build_board(
             )
             .all()
         )
+        game_rows = run_rows + below  # the game filter lists the whole slate here
         below = [
             r
             for r in below
@@ -499,7 +501,7 @@ def _build_board(
             t: sum(1 for r in untiered if r.tier == t and r.withdrawn_reason is None)
             for t in TIERS
         },
-        games=_games(run_rows),
+        games=_games(game_rows),
         picks=[_pick_out(r, names, rank) for r, rank in ordered],
     )
     return base

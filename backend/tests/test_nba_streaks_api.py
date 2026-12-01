@@ -315,6 +315,10 @@ def test_tier_all_adds_the_latest_runs_unshown_props_after_the_published_ones(en
     extra = body["picks"][len(shown) :]
     assert [p["player_id"] for p in extra] == [7]  # not 9: older run
     assert extra[0]["tier"] == "none" and extra[0]["rank"] is None
+    # the game filter covers every scored game on this tab, even with filters applied
+    one_side = _board(env, tier="all", side="over")
+    assert one_side["games"] == body["games"]
+    assert {extra[0]["event_id"]} <= {g["event_id"] for g in body["games"]}
     assert body["counts"] == {"qualified": 2, "near_miss": 3}
     assert (
         _board(
