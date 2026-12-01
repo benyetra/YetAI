@@ -78,7 +78,7 @@ class Week:
     season: int
     week: int
     game_date: date
-    is_home: bool
+    is_home: Optional[bool]  # None = neutral site (Super Bowl, international)
     days_rest: Optional[int]
     opponent: str
     position_group: Optional[str]
@@ -208,23 +208,23 @@ def score_filters(
         )
 
     season_f = _build("season", "Szn", this, market, line, side, mg["season"], cfg)
-    venue_pool = [
-        g
-        for g in ok
-        if g.season in (s, s - 1)
-        and g.is_home is not None
-        and g.is_home == week.is_home
-    ]
-    venue = _build(
-        "venue",
-        "Home" if week.is_home else "Away",
-        venue_pool,
-        market,
-        line,
-        side,
-        mg["venue"],
-        cfg,
-    )
+    if week.is_home is None:
+        # Neutral site: no home or away to compare, so the filter is off and the others decide.
+        venue = _off("venue", "Venue", 0, "neutral site")
+    else:
+        venue_pool = [
+            g for g in ok if g.season in (s, s - 1) and g.is_home == week.is_home
+        ]  # neutral past games (is_home None) match neither side
+        venue = _build(
+            "venue",
+            "Home" if week.is_home else "Away",
+            venue_pool,
+            market,
+            line,
+            side,
+            mg["venue"],
+            cfg,
+        )
     state = rest_state(week.days_rest, cfg)
     rest_pool = [
         g for g in recent_seasons(ok, s, cfg) if rest_state(g.days_rest, cfg) == state

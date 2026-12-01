@@ -10,7 +10,7 @@ from __future__ import annotations
 import threading
 import time
 from datetime import date as date_type
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -25,7 +25,7 @@ from app.services import odds_snapshots
 from app.services.etl.grading_window import eastern_today
 from app.services.etl.nfl import streak_scoring as scoring
 from app.services.etl.nfl.nfl_common import get_current_nfl_week, get_nfl_season
-from app.services.etl.nfl.recv_yds_usage import load_schedule_rows, open_slate_week
+from app.services.etl.nfl import streak_finder
 from app.services.etl.nfl.streak_config import load_config, streak_flag
 from app.services.etl.nfl.streak_markets import (
     STREAK_MARKETS,
@@ -38,6 +38,9 @@ router = APIRouter(prefix="/api/v1/nfl/streaks", tags=["predictions"])
 
 CACHE_TTL_SECONDS = 300  # backstop; a new run_at changes the board key
 SLATE_TTL_SECONDS = 600  # how long the schedule-derived default week is reused
+SLATE_FAIL_TTL_SECONDS = (
+    60  # a schedule outage is remembered this long (no refetch per request)
+)
 MAX_WEEKS = 25
 TIERS = ("qualified", "near_miss")
 FILTER_KEYS = ("l10", "position", "season", "venue", "rest")
@@ -79,8 +82,12 @@ def _tip(row: NFLStreakPick) -> Optional[str]:
 
 
 def _matchup(row: NFLStreakPick) -> Optional[str]:
-    if not row.team or not row.opponent or row.is_home is None:
+    if not row.team or not row.opponent:
         return None
+    if (
+        row.is_home is None
+    ):  # neutral site: no home/away; same text from either team's pick
+        return " vs ".join(sorted((row.team, row.opponent)))
     return (
         f"{row.opponent} @ {row.team}"
         if row.is_home
@@ -108,19 +115,19 @@ _SLATE: dict[str, Any] = {"until": 0.0, "week": None}
 
 
 def _slate_week() -> Optional[tuple[int, int]]:
-    """The open slate's (season, week) from the nflverse schedule, reused for SLATE_TTL_SECONDS
-    so a request never fetches the schedule. None when the schedule is down (not cached).
-    """
+    """The open slate's (season, week), reused for SLATE_TTL_SECONDS so a request never fetches the
+    schedule. None when the schedule is down; that outcome is also reused, for a shorter time.
+    The week logic is the finder's own (one definition)."""
     now = time.monotonic()
-    if _SLATE["week"] is not None and _SLATE["until"] > now:
+    if _SLATE["until"] > now:
         return _SLATE["week"]
     season = get_nfl_season()
-    rows = load_schedule_rows(season)
-    if not rows:
-        return None
-    week = (season, open_slate_week(rows, week=get_current_nfl_week(season)))
-    _SLATE.update(until=now + SLATE_TTL_SECONDS, week=week)
-    return week
+    week, games = streak_finder._slate(season, datetime.now(timezone.utc))
+    up = games is not None
+    result = (season, week) if up else None
+    ttl = SLATE_TTL_SECONDS if up else SLATE_FAIL_TTL_SECONDS
+    _SLATE.update(until=now + ttl, week=result)
+    return result
 
 
 def _default_week(db: Session) -> tuple[int, int]:
@@ -357,6 +364,10 @@ def _games(rows: list[NFLStreakPick]) -> list[dict]:
     out = []
     for eid, r in seen.items():
         home, away = (r.team, r.opponent) if r.is_home else (r.opponent, r.team)
+        if (
+            r.is_home is None
+        ):  # neutral: a stable alphabetical order for both teams' picks
+            away, home = sorted((r.team, r.opponent))
         out.append(
             {
                 "event_id": eid,

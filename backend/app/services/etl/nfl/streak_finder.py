@@ -112,6 +112,8 @@ def _slate(season: int, now_utc: datetime):
             games[frozenset((home, away))] = {
                 home: g.get("home_rest"),
                 away: g.get("away_rest"),
+                "neutral": g.get("location")
+                == "Neutral",  # lowercase key, never a team
             }
     return week, games
 
@@ -482,7 +484,7 @@ def _build(db, now_utc, season, week, games, cfg, out: dict) -> None:
             )
         sched = games.get(frozenset(c.teams)) if games else None
         wk = sc.Week(
-            season=season, week=week, game_date=game_date, is_home=team == c.teams[0],
+            season=season, week=week, game_date=game_date, is_home=None if (sched or {}).get("neutral") else team == c.teams[0],
             days_rest=rest_for(team, c.teams, game_date, sched), opponent=opp,
             position_group=grp, defense=defense,
             defense_tier=info[2] if info else None, defense_note=note,

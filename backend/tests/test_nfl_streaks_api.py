@@ -347,7 +347,9 @@ def test_default_week_uses_cached_schedule_then_falls_back_to_newest_run(
     calls = []
     sched = [{"week": 13, "game_type": "REG", "home_team": "PHI", "away_team": "DAL", "gameday": "2099-12-06"}]  # fmt: skip
     monkeypatch.setattr(
-        api, "load_schedule_rows", lambda season: calls.append(season) or sched
+        api.streak_finder,
+        "_load_schedule",
+        lambda season: calls.append(season) or sched,
     )
     api._SLATE.update(until=0.0, week=None)
     assert api._default_week(env.db) == (2026, 13) and api._default_week(env.db) == (
@@ -356,9 +358,25 @@ def test_default_week_uses_cached_schedule_then_falls_back_to_newest_run(
     )
     assert len(calls) == 1  # the schedule is fetched once, not per request
     api._SLATE.update(until=0.0, week=None)
-    monkeypatch.setattr(api, "load_schedule_rows", lambda season: None)  # schedule down
+    monkeypatch.setattr(
+        api.streak_finder, "_load_schedule", lambda season: calls.append(0) or None
+    )
+    n = len(calls)
     assert api._default_week(env.db) == (2026, 12)  # newest week that has a run
+    assert api._default_week(env.db) == (2026, 12)
+    assert (
+        len(calls) == n + 1
+    )  # the outage is cached too: one fetch, not one per request
     api._SLATE.update(until=0.0, week=None)
+
+
+def test_neutral_game_matchup_and_games_do_not_crash(env):
+    env.pick(player_id="00-1", team="DAL", opponent="PHI", is_home=None)
+    env.pick(player_id="00-2", team="PHI", opponent="DAL", is_home=None)
+    body = _board(env)
+    assert {p["matchup"] for p in body["picks"]} == {"DAL vs PHI"}
+    assert all(p["is_home"] is None for p in body["picks"])
+    assert [(g["away_abbr"], g["home_abbr"]) for g in body["games"]] == [("DAL", "PHI")]
 
 
 def test_lines_as_of_uses_last_seen_before_run(env):

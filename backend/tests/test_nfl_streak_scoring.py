@@ -265,6 +265,24 @@ def test_venue_scope_this_and_last_season():
     assert by(filt(gs, w=W(is_home=False)))["venue"]["games"] == 1
 
 
+def test_neutral_past_games_count_for_neither_venue():
+    gs = season_games(3, 3) + [G(10, 300, home=None), G(11, 100, home=None)]
+    assert by(filt(gs))["venue"]["games"] == 3  # home pool ignores neutral games
+    assert by(filt(gs, w=W(is_home=False)))["venue"]["games"] == 0
+
+
+def test_neutral_this_week_venue_is_off_and_others_decide():
+    fs = by(filt(season_games(10, 10), w=W(is_home=None)))
+    v = fs["venue"]
+    assert (v["label"], v["status"], v["min_games"], v["note"]) == (
+        "Venue",
+        "off",
+        0,
+        "neutral site",
+    )
+    assert ss.assign_tier(list(fs.values()), CFG)[0] == "qualified"
+
+
 def test_rest_filter_buckets_and_mins():
     gs = [G(i, 300, rest=r) for i, r in enumerate([4, 5, 5, 6, 7, 8, 8, 9, 12, 12, 12])]
     assert by(filt(gs, w=W(days_rest=5)))["rest"]["games"] == 3

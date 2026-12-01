@@ -385,6 +385,18 @@ def test_stale_history_skips_the_player(w):
     assert (r["stale_history"], r["scored"]) == (1, 0)
 
 
+def test_neutral_game_gets_inactive_venue_filter_and_null_is_home(w, monkeypatch):
+    qb_world(w)
+    monkeypatch.setattr(
+        sf, "_load_schedule", lambda season: [{**SCHEDULE[0], "location": "Neutral"}]
+    )
+    assert run(w)["scored"] == 1
+    p = w.pick("00-1")
+    assert p.is_home is None
+    v = next(f for f in p.filters if f["key"] == "venue")
+    assert (v["status"], v["label"]) == ("off", "Venue")
+
+
 def test_schedule_unavailable_falls_back_to_snapshots(w, monkeypatch):
     qb_world(w)
     monkeypatch.setattr(sf, "_load_schedule", lambda season: None)
