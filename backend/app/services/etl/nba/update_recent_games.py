@@ -82,6 +82,9 @@ _STAT_FIELDS = {
 }
 
 
+_KEEP_IF_MISSING = ("team_id", "position")
+
+
 def stat_line_fields(ps: dict, home_api_id, away_api_id) -> dict:
     """Map one API-Sports players/statistics line to RecentGames columns
     (minus player_id / game_date)."""
@@ -89,10 +92,13 @@ def stat_line_fields(ps: dict, home_api_id, away_api_id) -> dict:
     is_home = player_team_api_id == home_api_id
     opponent_api_id = away_api_id if is_home else home_api_id
     fields = {column: _num(ps.get(key)) for column, key in _STAT_FIELDS.items()}
+    position = str(ps.get("pos") or "").strip().upper()[:8]
     return {
         "opponent_team_id": API_SPORTS_TO_NBA.get(opponent_api_id, 0),
         **fields,
         "home_game": is_home,
+        "team_id": API_SPORTS_TO_NBA.get(player_team_api_id),  # None when unmapped
+        "position": position or None,
     }
 
 
@@ -222,6 +228,8 @@ def _process_day(target_date: date) -> tuple[int, int]:
                         )
                         if row:
                             for k, v in stats.items():
+                                if v is None and k in _KEEP_IF_MISSING:
+                                    continue  # a payload without pos must not erase it
                                 setattr(row, k, v)
                             row.game_date = game_day
                             updated += 1
