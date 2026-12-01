@@ -11,12 +11,15 @@ only the values that change, so a second run changes nothing.
 
 from __future__ import annotations
 
+import logging
 from collections import Counter, defaultdict
 from datetime import date
 from typing import Any, Iterable
 
 from app.services.etl.nba._rest import days_rest as _days_rest
 from app.services.etl.nba._season import season_opener, season_start_year
+
+log = logging.getLogger(__name__)
 
 CHUNK = 1000
 STARTERS = 5
@@ -217,6 +220,24 @@ def _starters(group: list[dict]) -> dict[Any, bool | None]:
     return {r["id"]: r["id"] in top for r in group}
 
 
+def _split_double_headers(groups: dict[tuple, list[dict]]) -> dict[tuple, list[dict]]:
+    """A (date, team) group holding two different api_game_ids is a real double-header or a
+    date shift: keep the games apart. Rows without an id cannot be placed, so they get no
+    ``started`` (NULL) rather than a guess."""
+    out: dict[tuple, list[dict]] = {}
+    for key, group in groups.items():
+        ids = {r["api_game_id"] for r in group if r["api_game_id"] is not None}
+        if key[0] != "team" or len(ids) < 2:
+            out[key] = group
+            continue
+        log.warning(
+            "team-game %s has api_game_ids %s: kept apart", key[1:], sorted(ids)
+        )
+        for gid in ids:
+            out[(*key, gid)] = [r for r in group if r["api_game_id"] == gid]
+    return out
+
+
 def _has_position(row: dict) -> bool:
     return bool((row["position"] or "").strip())
 
@@ -244,12 +265,16 @@ def compute_context(rows: Iterable[dict], keep_stored: bool = True) -> dict[Any,
 
     groups: dict[tuple, list[dict]] = defaultdict(list)
     for r in rows:
-        if r["api_game_id"] is not None:
+        team = teams.get(r["id"])
+        if team is not None:
+            groups[("team", r["game_date"], team)].append(r)
+        elif r["api_game_id"] is not None:
             groups[("game", r["api_game_id"], r["opponent_team_id"])].append(r)
         elif r["home_game"] is not None:
-            # The resolved team splits a side that holds a shifted second game.
-            key = (r["game_date"], r["opponent_team_id"], r["home_game"])
-            groups[("side", *key, teams.get(r["id"]))].append(r)
+            groups[
+                ("side", r["game_date"], r["opponent_team_id"], r["home_game"])
+            ].append(r)
+    groups = _split_double_headers(groups)
     started: dict[Any, bool | None] = {r["id"]: None for r in rows}
     for group in groups.values():
         started.update(_starters(group))
