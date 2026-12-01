@@ -31,6 +31,16 @@ export default function StreakFilters({
         onChange={(e) => e.target.value && onChange({ date: e.target.value, pick: null })}
         style={{ width: 'auto' }}
       />
+      <input
+        type="search"
+        className="input sb-search"
+        aria-label="Search any player"
+        placeholder="Search any player"
+        title="Every prop with a posted line, including ones that don't meet the filters"
+        value={state.q}
+        // Searching looks across every scored prop, not just the ones that cleared the bar.
+        onChange={(e) => onChange({ q: e.target.value, ...(e.target.value && state.tab !== 'all' ? { tab: 'all' as const } : {}) })}
+      />
       <button
         type="button"
         className="btn btn-sm sb-filters-btn"
@@ -77,7 +87,7 @@ export default function StreakFilters({
         ))}
       </select>
       {hasActiveFilters(state) ? (
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ market: '', game: '', side: '', minPrice: null })}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ q: '', market: '', game: '', side: '', minPrice: null })}>
           Clear filters
         </button>
       ) : null}

@@ -1094,7 +1094,7 @@ def _shown_and_none(w):
     return p
 
 
-def test_none_rows_store_no_game_ids_and_only_the_latest_run_keeps_them(w):  # S4
+def test_only_the_latest_run_keeps_none_rows_and_they_keep_game_ids(w):  # S4
     w.player(1, "Ann Alpha")  # qualified
     w.line("Ann Alpha")
     w.player(2, "Bob Beta", n=3, first=date(2026, 11, 5))  # none (too few games)
@@ -1107,14 +1107,15 @@ def test_none_rows_store_no_game_ids_and_only_the_latest_run_keeps_them(w):  # S
     assert [p.run_at.replace(tzinfo=None).minute for p in none] == [
         10
     ]  # latest run only
-    assert all("game_ids" not in f for p in none for f in p.filters) and none[0].filters
+    # the card for a searched, unshown prop needs the games behind each filter
+    assert all("game_ids" in f for p in none for f in p.filters) and none[0].filters
     shown = [p for p in rows if p.tier == "qualified"]
     assert len(shown) == 3  # every run of a shown prop stays
     assert all("game_ids" in f for p in shown for f in p.filters)
     assert all(any(f["game_ids"] for f in p.filters) for p in shown)
 
 
-def test_a_withdrawn_row_keeps_its_game_ids_and_a_none_row_never_gets_them(w):
+def test_a_withdrawn_row_keeps_its_game_ids_beside_the_runs_own_none_row(w):
     _basic(w)
     w.run(grade=False)
     w.games(1, 10, 20, 3, {"points": 5.0}, first=date(2026, 11, 20))
@@ -1122,7 +1123,6 @@ def test_a_withdrawn_row_keeps_its_game_ids_and_a_none_row_never_gets_them(w):
     assert any(f["game_ids"] for f in p.filters)
     own = [x for x in w.picks(p.run_at) if x.withdrawn_reason is None]
     assert [(x.tier, x.side) for x in own] == [("none", p.side)]  # M4: both rows stored
-    assert all("game_ids" not in f for f in own[0].filters)
 
 
 def test_admin_disable_stops_the_run_from_any_caller_but_still_grades(w):  # S7

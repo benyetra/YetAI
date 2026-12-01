@@ -1,4 +1,4 @@
-import { boardApiParams, buildBoardQuery, filterByGame, emptyKind, orderPicks, parseBoardState } from './streakBoardState';
+import { boardApiParams, buildBoardQuery, filterByGame, filterByPlayer, emptyKind, orderPicks, parseBoardState } from './streakBoardState';
 import type { StreakPick } from './api/streaks';
 
 const TODAY = '2026-11-30';
@@ -8,7 +8,7 @@ const p = (id: number, event_id: string, withdrawn_reason: string | null = null)
 describe('streakBoardState', () => {
   it('parses defaults and ignores junk', () => {
     const s = parseBoardState(new URLSearchParams('date=nope&side=sideways&pick=abc&min_price=x'), TODAY);
-    expect(s).toEqual({ date: TODAY, tab: 'qualified', market: '', game: '', side: '', minPrice: null, pick: null });
+    expect(s).toEqual({ date: TODAY, tab: 'qualified', q: '', market: '', game: '', side: '', minPrice: null, pick: null });
   });
 
   it('round-trips a full view and omits defaults', () => {
@@ -24,6 +24,16 @@ describe('streakBoardState', () => {
     expect(boardApiParams(s)).toEqual({
       date: TODAY, tier: 'near_miss', market: 'assists', side: undefined, minPrice: undefined,
     });
+  });
+
+  it('keeps the player search and the All props tab in the URL', () => {
+    const s = parseBoardState(new URLSearchParams('tab=all&q=tatum'), TODAY);
+    expect(s).toMatchObject({ tab: 'all', q: 'tatum' });
+    expect(buildBoardQuery(s, TODAY)).toBe('?tab=all&q=tatum');
+    expect(boardApiParams(s).tier).toBe('all');
+    const rows = [{ player_name: 'Jayson Tatum' }, { player_name: 'Jalen Brunson' }] as StreakPick[];
+    expect(filterByPlayer(rows, ' TAT ').map((x) => x.player_name)).toEqual(['Jayson Tatum']);
+    expect(filterByPlayer(rows, '')).toHaveLength(2);
   });
 
   it('puts withdrawn picks after live ones, stable otherwise', () => {

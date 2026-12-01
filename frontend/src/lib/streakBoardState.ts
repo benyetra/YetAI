@@ -3,7 +3,9 @@ import type { StreakBoardParams, StreakPick, StreakSide, StreakTier } from '@/li
 /** Everything the board shows that a shared link must reproduce (lives in the URL query). */
 export interface BoardState {
   date: string;
-  tab: StreakTier;
+  tab: StreakTier | 'all';
+  /** Player-name search (client-side, over the fetched tab). */
+  q: string;
   market: string;
   game: string;
   side: StreakSide | '';
@@ -23,7 +25,8 @@ export function parseBoardState(sp: Query, today: string): BoardState {
   const minPrice = price == null || price === '' ? NaN : Number(price);
   return {
     date: date && ISO.test(date) ? date : today,
-    tab: sp.get('tab') === 'near_miss' ? 'near_miss' : 'qualified',
+    tab: sp.get('tab') === 'near_miss' ? 'near_miss' : sp.get('tab') === 'all' ? 'all' : 'qualified',
+    q: sp.get('q') ?? '',
     market: sp.get('market') ?? '',
     game: sp.get('game') ?? '',
     side: side === 'over' || side === 'under' ? side : '',
@@ -37,6 +40,7 @@ export function buildBoardQuery(s: BoardState, today: string): string {
   const q = new URLSearchParams();
   if (s.date !== today) q.set('date', s.date);
   if (s.tab !== 'qualified') q.set('tab', s.tab);
+  if (s.q) q.set('q', s.q);
   if (s.market) q.set('market', s.market);
   if (s.game) q.set('game', s.game);
   if (s.side) q.set('side', s.side);
@@ -58,13 +62,18 @@ export function boardApiParams(s: BoardState): StreakBoardParams {
 }
 
 export const hasActiveFilters = (s: BoardState): boolean =>
-  !!(s.market || s.game || s.side || s.minPrice != null);
+  !!(s.q || s.market || s.game || s.side || s.minPrice != null);
 
 /** Live picks keep API rank order; withdrawn ones sink below them. */
 export function orderPicks(picks: StreakPick[]): StreakPick[] {
   const live = picks.filter((p) => !p.withdrawn_reason);
   const gone = picks.filter((p) => p.withdrawn_reason);
   return [...live, ...gone];
+}
+
+export function filterByPlayer(picks: StreakPick[], q: string): StreakPick[] {
+  const needle = q.trim().toLowerCase();
+  return needle ? picks.filter((p) => p.player_name.toLowerCase().includes(needle)) : picks;
 }
 
 export function filterByGame(picks: StreakPick[], eventId: string): StreakPick[] {

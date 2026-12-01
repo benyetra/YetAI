@@ -466,8 +466,31 @@ def _build_board(
         and (side is None or r.side == side)
         and (min_price is None or (r.price is not None and r.price >= min_price))
     ]
-    rows = [r for r in untiered if tier is None or r.tier == tier]
+    rows = [r for r in untiered if tier in (None, "all") or r.tier == tier]
     ordered = _order_and_rank(rows)
+    if tier == "all":
+        # Player search: every prop the latest run scored, below the published ones. A prop
+        # with a published row shows that row, not the run's own unshown re-score.
+        have = {(r.player_id, r.market) for r in run_rows}
+        below = (
+            db.query(StreakPick)
+            .filter(
+                StreakPick.game_date == game_date,
+                StreakPick.run_at == run_at,
+                StreakPick.tier == "none",
+            )
+            .all()
+        )
+        below = [
+            r
+            for r in below
+            if (r.player_id, r.market) not in have
+            and (market is None or r.market == market)
+            and (side is None or r.side == side)
+            and (min_price is None or (r.price is not None and r.price >= min_price))
+        ]
+        rows = rows + below
+        ordered += [(r, None) for r in sorted(below, key=_sort_key)]
     names = _matchup_names(db, rows)
     base.update(
         run_at=_iso(run_at),
@@ -683,7 +706,7 @@ def get_board(
     date: Optional[date_type] = Query(
         None, description="Game date (default: today, ET)"
     ),
-    tier: Optional[Literal["qualified", "near_miss"]] = None,
+    tier: Optional[Literal["qualified", "near_miss", "all"]] = None,
     market: Optional[str] = None,
     side: Optional[Literal["over", "under"]] = None,
     min_price: Optional[int] = Query(None, description="Keep price >= min_price"),

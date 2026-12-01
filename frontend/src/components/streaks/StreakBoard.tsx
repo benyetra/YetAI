@@ -13,7 +13,7 @@ import { StreakApiError, fetchStreakBoard, fetchStreakRecord, type StreakBoard a
 import { EDGE_TITLE } from '@/lib/streakDisplay';
 import { easternIso } from '@/lib/easternDate';
 import {
-  boardApiParams, buildBoardQuery, emptyKind, filterByGame, hasActiveFilters, orderPicks, parseBoardState, type BoardState,
+  boardApiParams, buildBoardQuery, emptyKind, filterByGame, filterByPlayer, hasActiveFilters, orderPicks, parseBoardState, type BoardState,
 } from '@/lib/streakBoardState';
 
 export default function StreakBoard({ onUpgrade, showGamble = true }: { onUpgrade: () => void; showGamble?: boolean }) {
@@ -67,7 +67,7 @@ export default function StreakBoard({ onUpgrade, showGamble = true }: { onUpgrad
   }, [board]);
 
   const isPast = state.date < today;
-  const picks = useMemo(() => orderPicks(filterByGame(board?.picks ?? [], state.game)), [board, state.game]);
+  const picks = useMemo(() => orderPicks(filterByPlayer(filterByGame(board?.picks ?? [], state.game), state.q)), [board, state.game, state.q]);
 
   if (error instanceof StreakApiError && error.status === 403) {
     return (
@@ -100,13 +100,14 @@ export default function StreakBoard({ onUpgrade, showGamble = true }: { onUpgrad
   const tabs: Array<[BoardState['tab'], string, number | undefined]> = [
     ['qualified', 'Qualified', counts?.qualified],
     ['near_miss', 'Near Miss', counts?.near_miss],
+    ['all', 'All props', undefined],
   ];
   const empty = emptyKind(picks.length, state);
   const nothingAtAll = !!counts && counts.qualified === 0 && counts.near_miss === 0;
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      <StreakRecordLine record={record} linesAsOf={board?.lines_as_of ?? null} starters={board?.starters ?? ''} pastDate={isPast ? state.date : null} tier={state.tab} anyPrice={(board?.picks ?? []).some((p) => p.price != null)} />
+      <StreakRecordLine record={record} linesAsOf={board?.lines_as_of ?? null} starters={board?.starters ?? ''} pastDate={isPast ? state.date : null} tier={state.tab === 'all' ? 'qualified' : state.tab} anyPrice={(board?.picks ?? []).some((p) => p.price != null)} />
       <StreakFilters state={state} board={board} onChange={update} />
       <div className="tabs sb-tabs" role="tablist" aria-label="Tier" style={{ justifySelf: 'start' }}>
         {tabs.map(([key, label, n]) => (
@@ -132,14 +133,14 @@ export default function StreakBoard({ onUpgrade, showGamble = true }: { onUpgrad
           <div style={{ padding: 24 }}>
             {empty === 'board' ? (
               <EmptyState
-                title={state.tab === 'near_miss' ? 'No near misses today' : nothingAtAll ? 'No props qualified or came close today' : 'No props cleared the bar today'}
+                title={state.tab === 'all' ? 'No props with a posted line yet' : state.tab === 'near_miss' ? 'No near misses today' : nothingAtAll ? 'No props qualified or came close today' : 'No props cleared the bar today'}
                 body={state.tab === 'qualified' && !nothingAtAll ? 'Check the Near Miss tab for props that fell just short.' : undefined}
               />
             ) : (
               <EmptyState
                 title="No props match these filters"
                 action={hasActiveFilters(state) ? (
-                  <button type="button" className="btn btn-sm" onClick={() => update({ market: '', game: '', side: '', minPrice: null })}>Clear filters</button>
+                  <button type="button" className="btn btn-sm" onClick={() => update({ q: '', market: '', game: '', side: '', minPrice: null })}>Clear filters</button>
                 ) : undefined}
               />
             )}
