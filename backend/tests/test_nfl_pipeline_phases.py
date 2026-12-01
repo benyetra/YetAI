@@ -6,6 +6,7 @@ EXPECTED_PHASE_ORDER = [
     "predictions",
     "game_projections",
     "anytime_td",
+    "streak_finder",
 ]
 SEED_ELO_TASK = "app.tasks.etl_pipeline.nfl.seed_elo_history"
 STORE_GAME_ACTUALS_TASK = "app.tasks.etl_pipeline.nfl.store_game_actuals"

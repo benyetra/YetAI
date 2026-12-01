@@ -834,6 +834,18 @@ def nfl_player_games():
     return run()
 
 
+@celery_app.task(name="app.tasks.etl_pipeline.nfl.streak_finder")
+def nfl_streak_finder():
+    """NFL Streak Finder board build/re-score/grade; never raises, not critical."""
+    try:
+        from app.services.etl.nfl.streak_finder import run
+
+        return run()
+    except Exception as e:
+        logger.exception("nfl streak finder failed")
+        return {"status": "error", "error": f"{type(e).__name__}: {e}"}
+
+
 # Grade last week, attach lines, refresh QB/kicker boards, then reprice
 # spreads/totals (QB-out uses qb_weekly backup flags) and rebuild ATD.
 NFL_PHASES = [
@@ -878,6 +890,7 @@ NFL_PHASES = [
             nfl_anytime_td_betting,
         ],
     ),
+    ("streak_finder", [nfl_streak_finder]),
 ]
 
 
@@ -921,6 +934,7 @@ NFL_GAMEDAY_AVAILABILITY_PHASES = [
             nfl_anytime_td_betting,
         ],
     ),
+    ("streak_finder", [nfl_streak_finder]),
 ]
 
 

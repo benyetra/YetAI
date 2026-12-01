@@ -22,6 +22,7 @@ EXPECTED_PHASE_ORDER = [
     "predictions",
     "game_projections",
     "anytime_td",
+    "streak_finder",
 ]
 
 ANYTIME_TD_ACTUALS_TASK = "app.tasks.etl_pipeline.nfl.anytime_td_actuals"
