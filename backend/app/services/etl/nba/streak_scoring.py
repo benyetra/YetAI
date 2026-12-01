@@ -414,6 +414,8 @@ def ladder(games, market, side, line, cfg, season) -> list[dict]:
     out = []
     for off in cfg.ladder_offsets:
         ln = line + off
+        if ln < 0.5:  # a sub-0.5 line is not a real market (2.5 - 3 = -0.5)
+            continue
         outs = [outcome(stat_value(g, market), ln, side) for g in this]
         hits, n = outs.count("hit"), outs.count("hit") + outs.count("miss")
         out.append(

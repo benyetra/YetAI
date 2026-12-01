@@ -294,7 +294,7 @@ def test_board_shape_order_and_counts(env):
         "blocks",
     ]
     assert set(body["record"]) == {"days", "qualified", "near_miss"}
-    assert set(body["record"]["qualified"]) == TALLY_KEYS
+    assert set(body["record"]["qualified"]) == TALLY_KEYS | {"avg_line_clv"}
     # live qualified (2, 1), near_miss by rank_score (5, 3, 4), then withdrawn (qualified, near_miss)
     assert _ids(body) == [
         (2, "assists"), (1, "points"),
@@ -738,7 +738,7 @@ def test_board_record_matches_record_endpoint(env):
     rec = env.get("/record").json()["tiers"]
     board = _board(env)["record"]
     for t in ("qualified", "near_miss"):
-        assert board[t] == {k: v for k, v in rec[t].items() if k != "avg_line_clv"}
+        assert board[t] == rec[t] and "avg_line_clv" in board[t]
 
 
 # ---------- access ----------
@@ -916,7 +916,7 @@ def test_fixture_key_sets_match_endpoints(env):
     fx = json.loads(FIXTURES.read_text())
     assert set(fx["board"]) == BOARD_KEYS
     assert set(fx["board"]["games"][0]) == GAME_KEYS
-    assert set(fx["board"]["record"]["qualified"]) == TALLY_KEYS
+    assert set(fx["board"]["record"]["qualified"]) == TALLY_KEYS | {"avg_line_clv"}
     for p in fx["board"]["picks"]:
         assert set(p) == PICK_KEYS
         assert all(set(x) == FILTER_KEYS for x in p["filters"] + p["info_filters"])
@@ -995,3 +995,26 @@ def test_record_units_and_roi_skip_picks_without_a_posted_price(env):
     assert (q["picks"], q["hits"], q["misses"]) == (3, 2, 1)
     assert q["units"] == 0.91  # only the priced hit @-110
     assert q["roi"] == 0.909  # 0.909 units / 1 priced pick
+
+
+def test_card_matchup_minutes_join_without_api_game_ids(env):
+    """Production rows often have NULL api_game_id: pair on date + team ids instead."""
+    pick, _ = _seed_card(env)
+    env.db.query(RecentGames).update({RecentGames.api_game_id: None})
+    env.db.query(RecentGames).filter(RecentGames.player_id == 1).update(
+        {RecentGames.team_id: BOS}
+    )
+    env.db.commit()
+    mg = env.get(f"/{pick.id}").json()["matchup_games"]
+    assert [x["opponent_player_minutes"] for x in mg] == [33.0, 30.5]
+
+
+def test_void_result_passes_through_and_is_excluded_from_the_record(env):
+    d = date(2026, 11, 20)
+    run = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
+    env.pick(game_date=d, run_at=run, result="void")
+    env.pick(game_date=d, run_at=run, player_id=2, result="hit", actual_value=30.0)
+    body = _board(env, date="2026-11-20")
+    assert sorted(p["result"] for p in body["picks"]) == ["hit", "void"]
+    tier = env.get("/record", days=30).json()["tiers"]["qualified"]
+    assert (tier["picks"], tier["hits"]) == (1, 1)

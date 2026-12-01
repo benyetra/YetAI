@@ -515,3 +515,8 @@ def test_near_miss_detail_never_shows_a_passing_percentage():
     # a score_prop near miss carries the same text
     res = ss.score_prop(gs, "points", 19.5, -150, T(), CFG)
     assert "(90%)" not in (res["near_miss_detail"] or "")
+
+
+def test_ladder_never_emits_a_line_below_half():
+    lad = ss.ladder(season_games(10, 6), "points", "over", 2.5, CFG, 2026)
+    assert [r["line"] for r in lad] == [0.5, 1.5, 2.5, 3.5, 4.5, 5.5]

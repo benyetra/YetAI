@@ -32,6 +32,7 @@ from app.models.predictions_models import (
 from app.services import odds_snapshots
 from app.services.etl.grading_window import eastern_today
 from app.services.etl.nba import streak_scoring as scoring
+from app.services.etl.nba.streak_finder import same_game_other_side
 from app.services.etl.nba._season import season_opener, season_start_year
 from app.services.etl.nba.streak_config import load_config, odds_market, streak_flag
 from app.services.odds_math import Quote, best_quote, units_for_result
@@ -436,10 +437,7 @@ def _build_board(
     rec = _record(db, 30)
     record = {
         "days": 30,
-        **{
-            t: {k: v for k, v in rec["tiers"][t].items() if k != "avg_line_clv"}
-            for t in TIERS
-        },
+        **{t: rec["tiers"][t] for t in TIERS},
     }
     base = {
         "date": game_date.isoformat(),
@@ -621,21 +619,23 @@ def _build_card(db: Session, pick: StreakPick) -> dict:
     pos = next((f for f in pick.filters or [] if f.get("key") == "position"), None)
     if pos and pos.get("status") not in ("fallback", "off"):
         ids = set(pos.get("game_ids") or [])
-        opp_min: dict[int, float] = {}
         mp = pick.matchup_player_id
-        api_ids = {g.api_game_id for g in games if g.game_id in ids and g.api_game_id}
-        if mp is not None and api_ids:
-            for m_api, m_min in (
-                db.query(RecentGames.api_game_id, RecentGames.minutes)
-                .filter(
-                    RecentGames.player_id == mp, RecentGames.api_game_id.in_(api_ids)
+        dates = {g.game_date for g in games if g.game_id in ids}
+        theirs = (
+            [
+                _to_game(m)
+                for m in db.query(RecentGames).filter(
+                    RecentGames.player_id == mp, RecentGames.game_date.in_(dates)
                 )
-                .all()
-            ):
-                opp_min[m_api] = m_min
+            ]
+            if mp is not None and dates
+            else []
+        )
         for g in games:
             if g.game_id in ids:
-                om = opp_min.get(g.api_game_id)
+                om = next(
+                    (m.minutes for m in theirs if same_game_other_side(g, m)), None
+                )
                 matchup_games.append(
                     {
                         "date": g.game_date.isoformat(),
