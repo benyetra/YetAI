@@ -87,10 +87,9 @@ def latest_injury_status_by_player(
             continue
         if report_week <= 0 or report_week > week:
             continue
-        # A blank game status is NaN (truthy), so test the normalised value, not the raw one.
         status = normalize_injury_status(
-            raw.get("report_status")
-        ) or normalize_injury_status(raw.get("practice_status"))
+            raw.get("report_status") or raw.get("practice_status")
+        )
         if not status:
             continue
         prev = best.get(player_id)

@@ -414,12 +414,14 @@ def test_real_injury_loader_rules(
     assert _REAL_LOAD_INJURIES(SEASON, WEEK) is None  # cannot load
 
 
-def test_latest_injury_status_reads_practice_when_game_status_is_nan():  # M2 at the source
+def test_anytime_td_injury_reader_still_ignores_a_practice_only_record():
+    """The streak finder reads practice status itself; the anytime-TD model's reader is left
+    as it was (a midweek rest day must not zero a player's touchdown probability)."""
     from app.services.etl.nfl import anytime_td_availability as av
 
     recs = [{"gsis_id": "a", "week": 13, "report_status": float("nan"),
              "practice_status": "Did Not Participate In Practice"}]  # fmt: skip
-    assert av.latest_injury_status_by_player(recs, week=13) == {"a": "Out"}
+    assert av.latest_injury_status_by_player(recs, week=13) == {}
 
 
 def test_injury_timeout_does_not_hang_the_run(w, monkeypatch):
