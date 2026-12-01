@@ -57,7 +57,7 @@ export interface StreakPick {
   implied_prob: number | null;
   edge: number | null;
   total_games: number;
-  rank: number;
+  rank: number | null;
   matchup_player: StreakMatchupPlayer | null;
   warnings: string[];
   withdrawn_reason: string | null;
@@ -242,7 +242,7 @@ function normalizePick(raw: Raw): StreakPick {
     implied_prob: numOrNull(raw.implied_prob),
     edge: numOrNull(raw.edge),
     total_games: num(raw.total_games),
-    rank: num(raw.rank),
+    rank: numOrNull(raw.rank),
     matchup_player: mp
       ? { id: numOrNull(mp.id), name: str(mp.name), source: str(mp.source) }
       : null,
