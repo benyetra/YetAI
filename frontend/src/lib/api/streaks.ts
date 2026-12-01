@@ -10,7 +10,7 @@ export type StreakFilterStatus =
   | 'fallback'
   | 'off'
   | 'info';
-export type StreakResult = 'hit' | 'miss' | 'push';
+export type StreakResult = 'hit' | 'miss' | 'push' | 'void';
 
 export interface StreakFilter {
   key: string;
@@ -48,6 +48,8 @@ export interface StreakPick {
   best_price: number | null;
   best_book: string | null;
   current_line: number | null;
+  /** Latest price at the current line; null when unknown. Only differs from `price` after a move. */
+  current_price: number | null;
   tier: StreakTier;
   near_miss_reason: string | null;
   near_miss_detail: string | null;
@@ -192,7 +194,7 @@ const strOrNull = (v: unknown): string | null => (v == null || v === '' ? null :
 const rec = (v: unknown): Raw => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Raw) : {});
 const arr = (v: unknown): Raw[] => (Array.isArray(v) ? v.map(rec) : []);
 const result = (v: unknown): StreakResult | null =>
-  v === 'hit' || v === 'miss' || v === 'push' ? v : null;
+  v === 'hit' || v === 'miss' || v === 'push' || v === 'void' ? v : null;
 
 const STATUSES: StreakFilterStatus[] = ['pass', 'near', 'fail', 'low_sample', 'fallback', 'off', 'info'];
 
@@ -233,6 +235,7 @@ function normalizePick(raw: Raw): StreakPick {
     best_price: numOrNull(raw.best_price),
     best_book: strOrNull(raw.best_book),
     current_line: numOrNull(raw.current_line),
+    current_price: numOrNull(raw.current_price),
     tier: raw.tier as StreakPick['tier'],
     near_miss_reason: strOrNull(raw.near_miss_reason),
     near_miss_detail: strOrNull(raw.near_miss_detail),

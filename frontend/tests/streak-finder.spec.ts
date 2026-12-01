@@ -23,7 +23,8 @@ async function expectFullCard(page: Page) {
   await expect(dialog.getByText(EDGE)).toBeVisible();
   await expect(dialog.getByTestId('streak-last10')).toContainText('Last 10 · 9 of 10 over 24.5');
   await expect(dialog.getByTestId('streak-last10')).toContainText('Line 24.5');
-  await expect(dialog.getByTestId('streak-last10').locator('.recharts-bar-rectangle')).toHaveCount(10);
+  // 10 counted L10 games plus the under-10-minute game between them (shown, not counted).
+  await expect(dialog.getByTestId('streak-last10').locator('.recharts-bar-rectangle')).toHaveCount(11);
   const score = dialog.getByTestId('streak-scorecard');
   await expect(score).toContainText('9/10');
   await expect(score).toContainText('17/18');
@@ -41,7 +42,7 @@ test.describe('Streak Finder', () => {
     const rec = page.getByTestId('streak-record');
     await expect(rec).toContainText('Lines as of');
     await expect(rec).toContainText('ET');
-    await expect(rec).toContainText('Method record · last 30 days');
+    await expect(rec).toContainText('Qualified record · last 30 days');
     await expect(rec).toContainText('30–10–1');
     await expect(rec).toContainText('hit rate');
     expect(errors).toEqual([]);
@@ -161,7 +162,7 @@ test.describe('Streak Finder', () => {
   test('card readout updates on hover', async ({ page }) => {
     await open(page, `${URL}?pick=101`);
     const l10 = page.getByRole('dialog').getByTestId('streak-last10');
-    await expect(l10.locator('.recharts-bar-rectangle')).toHaveCount(10);
+    await expect(l10.locator('.recharts-bar-rectangle')).toHaveCount(11);
     const bar = l10.locator('.recharts-bar-rectangle').nth(3);
     await bar.hover();
     await expect(l10.getByTestId('streak-last10-readout')).toContainText(/—/);
@@ -188,7 +189,7 @@ test.describe('Streak Finder', () => {
     const { errors } = await open(page, `${URL}?date=2026-11-29`);
     await expect(rows(page).first()).toBeVisible();
     await expect(page.getByTestId('streak-freshness')).toContainText('Graded results · Sun Nov 29');
-    await expect(page.getByTestId('streak-record')).toContainText('Method record · last 30 days');
+    await expect(page.getByTestId('streak-record')).toContainText('Qualified record · last 30 days');
     await expect(page.getByText(/^(Hit|Miss|Push)/).first()).toBeVisible();
     await expect(page.locator('a[title="Build a one-click betslip on Gambly"]')).toHaveCount(0);
     expect(errors).toEqual([]);

@@ -11,6 +11,8 @@ export type StreakMode = {
   boardStatus?: number;
   boardBody?: Json;
   detail?: Json;
+  /** Per-pick-id detail responses (real fixtures); falls back to `detail`. */
+  details?: Record<number, Json>;
 };
 
 function authToken(): string {
@@ -42,6 +44,8 @@ export async function mockStreaks(page: Page, mode: StreakMode = {}): Promise<st
     if (path.endsWith('/streaks/record')) return json(route, 200, streakRecordFixture);
     const m = path.match(/\/streaks\/(\d+)$/);
     if (m) {
+      const own = mode.details?.[Number(m[1])];
+      if (own) return json(route, 200, own);
       const base = mode.detail ?? streakPickDetailFixture;
       return json(route, 200, { ...base, pick: { ...base.pick, id: Number(m[1]) } });
     }

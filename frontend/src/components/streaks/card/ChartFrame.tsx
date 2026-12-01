@@ -26,6 +26,7 @@ export const srOnly = {
  */
 export default function ChartFrame({
   title,
+  note,
   testId,
   readout,
   hint = 'Hover, tap or focus a bar (arrow keys) for the exact value',
@@ -35,6 +36,8 @@ export default function ChartFrame({
   children,
 }: {
   title: string;
+  /** Visible qualifier next to the title (e.g. "incl. last season"). */
+  note?: string | null;
   testId: string;
   readout: string | null;
   hint?: string;
@@ -48,6 +51,7 @@ export default function ChartFrame({
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
         <h3 className="type-label" style={{ margin: 0, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-3)' }}>
           {title}
+          {note ? <span data-testid={`${testId}-note`} className="mono" style={{ marginLeft: 8, textTransform: 'none', letterSpacing: 0, color: 'var(--text-2)' }}>· {note}</span> : null}
         </h3>
         {legend}
       </div>
@@ -77,13 +81,22 @@ export default function ChartFrame({
 }
 
 /** Horizontal scroller that is keyboard-reachable and fades its right edge while more content is off-screen. */
-export function ScrollRegion({ label, testId, children }: { label: string; testId: string; children: ReactNode }) {
+export function ScrollRegion({ label, testId, endKey, scrollToEnd = true, children }: { label: string; testId: string; /** Re-scroll to the newest (right-hand) end when this changes. */ endKey?: string | number; /** false: stay at the left (a row of pills), only the edge fade is wanted. */ scrollToEnd?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
   const check = useCallback(() => {
     const el = ref.current;
     if (el) setMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 4);
   }, []);
+  useEffect(() => {
+    const el = ref.current;
+    const toEnd = () => { if (el) { if (scrollToEnd) el.scrollLeft = el.scrollWidth; check(); } };
+    toEnd();
+    // The chart measures itself after mount: scroll again once it has its width.
+    const raf = requestAnimationFrame(toEnd);
+    const t = window.setTimeout(toEnd, 150);
+    return () => { cancelAnimationFrame(raf); window.clearTimeout(t); };
+  }, [endKey, check, scrollToEnd]);
   useEffect(() => {
     check();
     window.addEventListener('resize', check);
@@ -102,12 +115,20 @@ export function ScrollRegion({ label, testId, children }: { label: string; testI
   );
 }
 
-export function Legend({ items }: { items: { color: string; label: string; line?: boolean; hatch?: boolean }[] }) {
+const HATCH_SWATCH = 'repeating-linear-gradient(135deg, var(--text-4) 0 2px, var(--surface) 2px 4px)';
+
+/** Legend swatch drawn like its mark on the chart: dashed rule for lines, the bar hatch for under-10-minute games, outline for pushes. */
+export function Legend({ items }: { items: { color: string; label: string; line?: boolean; hatch?: boolean; outline?: boolean }[] }) {
   return (
     <span style={{ display: 'inline-flex', gap: 12, fontSize: 11, color: 'var(--text-3)', flexWrap: 'wrap' }}>
       {items.map((i) => (
         <span key={i.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-          <span aria-hidden style={{ width: i.line ? 12 : 8, height: i.line ? 0 : 8, borderTop: i.line ? `2px dashed ${i.color}` : undefined, background: i.line ? undefined : i.color, borderRadius: 2, outline: i.hatch ? '1px solid var(--text-3)' : undefined }} />
+          {i.line ? (
+            <span aria-hidden data-swatch="line" style={{ width: 16, height: 2, flex: '0 0 16px', backgroundImage: `repeating-linear-gradient(90deg, ${i.color} 0 4px, transparent 4px 7px)` }} />
+          ) : (
+            <span aria-hidden data-swatch={i.hatch ? 'hatch' : i.outline ? 'outline' : 'solid'}
+              style={{ width: 10, height: 10, flex: '0 0 10px', borderRadius: 2, background: i.hatch ? HATCH_SWATCH : i.outline ? undefined : i.color, border: i.outline ? `1.5px solid ${i.color}` : i.hatch ? '1px solid var(--text-3)' : undefined }} />
+          )}
           {i.label}
         </span>
       ))}
