@@ -2,7 +2,7 @@
 
 Rules-based filter, not a proven edge. Nothing here is tuned.
 
-- Command: `PYTHONPATH=. .venv/bin/python scripts/nfl_streak_backtest.py --start 2025-09-01 --end 2026-11-30 --synthetic-lines --sensitivity 0.85,0.95 --out ../docs/nfl-streak-finder-backtest-2026-12-01.md`
+- Command: `DATABASE_URL=sqlite:////tmp/nfl7/nfl.db PYTHONPATH=. .venv/bin/python scripts/nfl_streak_backtest.py --start 2025-09-01 --end 2026-11-30 --synthetic-lines --sensitivity 0.85,0.95 --out ../docs/nfl-streak-finder-backtest-2026-12-01.md`
 - Config: `/Users/byetz/Development/YetAI/wt/streak-engine/backend/app/services/etl/nfl/nfl_streak_finder_config.json`, config_version `nfl-streak-v1` (pass bar 0.9, near floor 0.8)
 - Mode: 5 filters; markets: passing_yards, receiving_yards, anytime_td
 - Line rule: SYNTHETIC. Yardage line = the player's trailing 5-game median of counted games before the week; anytime TD at 0.5; both sides scored for yardage.

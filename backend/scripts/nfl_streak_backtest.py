@@ -442,8 +442,13 @@ def main(argv=None) -> int:
             )
             w.writeheader()
             w.writerows(rows)
-    cmd = "PYTHONPATH=. .venv/bin/python scripts/nfl_streak_backtest.py " + " ".join(
-        argv or sys.argv[1:]
+    env = (
+        f"DATABASE_URL={url} " if url.startswith("sqlite") else ""
+    )  # never print a real DB url
+    cmd = (
+        env
+        + "PYTHONPATH=. .venv/bin/python scripts/nfl_streak_backtest.py "
+        + " ".join(argv or sys.argv[1:])
     )
     out.write_text(
         build_report(
