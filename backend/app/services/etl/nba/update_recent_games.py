@@ -27,6 +27,7 @@ from app.services.etl.nba._api_sports import (
     resolve_nba_player_id,
 )
 from app.services.etl.nba._espn import EASTERN, now_eastern
+from app.services.etl.nba._game_context import fill_game_context
 from app.services.etl.nba._season import is_offseason_date
 
 logger = logging.getLogger(__name__)
@@ -82,6 +83,9 @@ _STAT_FIELDS = {
 }
 
 
+_KEEP_IF_MISSING = ("team_id", "position")
+
+
 def stat_line_fields(ps: dict, home_api_id, away_api_id) -> dict:
     """Map one API-Sports players/statistics line to RecentGames columns
     (minus player_id / game_date)."""
@@ -89,10 +93,13 @@ def stat_line_fields(ps: dict, home_api_id, away_api_id) -> dict:
     is_home = player_team_api_id == home_api_id
     opponent_api_id = away_api_id if is_home else home_api_id
     fields = {column: _num(ps.get(key)) for column, key in _STAT_FIELDS.items()}
+    position = str(ps.get("pos") or "").strip().upper()[:8]
     return {
         "opponent_team_id": API_SPORTS_TO_NBA.get(opponent_api_id, 0),
         **fields,
         "home_game": is_home,
+        "team_id": API_SPORTS_TO_NBA.get(player_team_api_id),  # None when unmapped
+        "position": position or None,
     }
 
 
@@ -222,6 +229,8 @@ def _process_day(target_date: date) -> tuple[int, int]:
                         )
                         if row:
                             for k, v in stats.items():
+                                if v is None and k in _KEEP_IF_MISSING:
+                                    continue  # a payload without pos must not erase it
                                 setattr(row, k, v)
                             row.game_date = game_day
                             updated += 1
@@ -249,6 +258,14 @@ def _process_day(target_date: date) -> tuple[int, int]:
 
             db.commit()
             time.sleep(0.1)
+
+        # Streak Finder context (team_id where the payload had none, started, days_rest)
+        # for the rows just written; game_eastern_date can file a game the day before.
+        try:
+            fill_game_context(db, since=target_date - timedelta(days=1))
+        except Exception:
+            db.rollback()
+            logger.exception("update_recent_games: game context fill failed")
 
         return added, updated
     finally:
