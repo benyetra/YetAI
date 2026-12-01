@@ -446,7 +446,26 @@ def _build_board(
     untiered = [r for r in run_rows if keep(r)]
     rows = [r for r in untiered if tier in (None, "all") or r.tier == tier]
     ordered = _order_and_rank(rows)
-    game_rows = run_rows
+    # Freshness and the game filter describe the week's whole slate on every tab: with no
+    # published pick the Qualified tab must still say when lines were read and that the week
+    # exists (a few columns of every scored row, one row kept per game).
+    game_rows = (
+        db.query(
+            NFLStreakPick.event_id,
+            NFLStreakPick.team,
+            NFLStreakPick.opponent,
+            NFLStreakPick.is_home,
+            NFLStreakPick.commence_time,
+            NFLStreakPick.game_date,
+        )
+        .filter(
+            NFLStreakPick.season == season,
+            NFLStreakPick.week == week,
+            NFLStreakPick.run_at <= run_at,
+        )
+        .distinct()
+        .all()
+    )
     if tier == "all":
         # Player search: every prop the latest run scored, below the published ones.
         have = {(r.player_id, r.market) for r in run_rows}
@@ -462,7 +481,6 @@ def _build_board(
             .all()
         )
         below = ac.newest_unshown(below, have)
-        game_rows = run_rows + below  # the game filter lists the whole slate here
         below = [r for r in below if keep(r)]
         rows += below
         ordered += [(r, None) for r in sorted(below, key=_none_key)]

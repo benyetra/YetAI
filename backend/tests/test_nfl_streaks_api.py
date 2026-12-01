@@ -275,7 +275,13 @@ def test_tier_all_adds_the_latest_runs_unshown_props_and_whole_slate_games(env):
     assert sorted(p["player_id"] for p in extra) == ["00-7", "00-9"]
     assert extra[0]["tier"] == "none" and extra[0]["rank"] is None
     assert {g["event_id"] for g in body["games"]} == {"e1", "e2"}
-    assert {g["event_id"] for g in _board(env)["games"]} == {"e1"}
+    # every tab describes the whole slate: a tab with no published pick still knows the week's
+    # games and when lines were read (the UI needs both to label the week correctly)
+    assert {g["event_id"] for g in _board(env)["games"]} == {"e1", "e2"}
+    empty_tab = _board(env, tier="qualified", market="anytime_td", min_price=99999)
+    assert empty_tab["picks"] == []
+    assert empty_tab["games"] == body["games"]
+    assert empty_tab["lines_as_of"] == body["lines_as_of"]
     # the game filter covers every scored game on this tab, even with filters applied
     assert _board(env, tier="all", side="under")["games"] == body["games"]
     assert body["counts"] == {"qualified": 2, "near_miss": 3}
