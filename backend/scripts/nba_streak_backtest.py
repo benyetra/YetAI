@@ -24,6 +24,7 @@ import sys
 from bisect import bisect_left
 from collections import Counter, defaultdict
 from dataclasses import replace
+from itertools import groupby
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Optional
@@ -102,6 +103,10 @@ class History:
                     r.started, r.position,
                 )  # fmt: skip
                 prev = r
+        self._team_pids: dict[int, set] = defaultdict(set)
+        for r in rows:
+            if r.team_id is not None:
+                self._team_pids[r.team_id].add(r.player_id)
         self.dates_with_rows = {r.game_date for r in rows}
         self._on_date: dict[tuple, object] = {}
         for r in rows:
@@ -115,11 +120,17 @@ class History:
         rows = self.by_player.get(pid, [])
         return rows[: bisect_left(self._dates.get(pid, []), d)]
 
-    def last_team_game(self, team_id: int, d: date) -> list:
-        """Rows of the team's most recent game strictly before ``d``."""
-        dates = self._team_dates.get(team_id, [])
-        i = bisect_left(dates, d)
-        return self._team_games[(team_id, dates[i - 1])] if i else []
+    def projected_five(self, team_id: int, d: date, positions) -> list:
+        """The team's projected five as of ``d`` (shared with the run; rows strictly < d)."""
+        return projected_five_from_history(
+            {
+                p: [self.game(r) for r in self.before(p, d)]
+                for p in self._team_pids[team_id]
+            },
+            team_id,
+            d,
+            positions,
+        )
 
     def lineup_vs(self, row, d: date) -> list:
         """Starters facing ``row`` (the opposing five in that game), only for games before ``d``."""
@@ -173,6 +184,8 @@ def _utc_naive(d: date, hhmm: str) -> datetime:
 
 from app.services.etl.nba.streak_finder import (  # noqa: E402  one shared implementation
     line_of_record,
+    matchup_game_ids,
+    projected_five_from_history,
     same_game_other_side,
 )
 
@@ -212,7 +225,10 @@ def _tonight(data, cfg, pid, rows, team_id, opp_id, is_home, d, slot_cache):
         position_all_slot=None,
     )  # fmt: skip
     try:
-        from app.services.etl.nba._positions import position_slots
+        from app.services.etl.nba._positions import (
+            assign_lineup_slots,
+            position_slots,
+        )
     except ImportError:
         return Tonight(**base), "module_missing"
 
@@ -223,22 +239,38 @@ def _tonight(data, cfg, pid, rows, team_id, opp_id, is_home, d, slot_cache):
         return slot_cache[k]
 
     ov = cfg.position_overrides.get(str(pid)) if cfg.position_overrides else None
+
+    def five_slots(team):  # projected five (as of d) -> (pids, {pid: slot})
+        k = ("five", team, d)
+        if k not in slot_cache:
+            five = H.projected_five(team, d, data.roster_pos)
+            slot_cache[k] = (
+                [p["player_id"] for p in five],
+                assign_lineup_slots(five) if len(five) == 5 else {},
+            )
+        return slot_cache[k]
+
+    own_five, own_slots = five_slots(team_id)
     mine = position_slots(data.roster_pos.get(pid) or last.position)
-    my_slot = ov or (mine[0] if mine else None)
-    opp_five = [r for r in H.last_team_game(opp_id, d) if r.started]
-    opp_slots = slots(opp_id, opp_five) if opp_five else None
-    starter = next((p for p, sl in (opp_slots or {}).items() if sl == my_slot), None)
+    my_slot = (
+        ov
+        or (own_slots.get(pid) if pid in own_five else None)
+        or (mine[0] if mine else None)
+    )
+    opp_slots = five_slots(opp_id)[1]
+    starter = next((p for p, sl in opp_slots.items() if sl == my_slot), None)
     if my_slot is None or starter is None:
         return Tonight(**base), "direct"  # scorer falls back to vs-team
-    s_by_date = defaultdict(list)
-    for sr in H.before(starter, d):
-        s_by_date[sr.game_date].append(H.game(sr))
-    ids = frozenset(
-        r.id
-        for r in rows
-        if any(
-            same_game_other_side(H.game(r), m) for m in s_by_date.get(r.game_date, [])
-        )
+    ids = matchup_game_ids(
+        [H.game(r) for r in rows],
+        {
+            dt: [H.game(sr) for sr in grp]
+            for dt, grp in groupby(H.before(starter, d), key=lambda r: r.game_date)
+        },
+        season=s,
+        history_seasons=cfg.history_seasons,
+        own_slot=my_slot,
+        position_slots=position_slots,
     )
     # position_all: this season's games whose opposing five had a starter at that slot
     all_ids = set()

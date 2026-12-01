@@ -730,18 +730,40 @@ def test_changed_slot_keeps_only_games_in_the_new_slot(monkeypatch):
     assert set(f["game_ids"]) == kept and f["note"] == "vs J. Brunson"
 
 
-def test_no_slot_history_uses_this_season_only_and_says_so(monkeypatch):
-    w = _matchup_world(monkeypatch)
+def _two_seasons(w, this_pos, old_pos):
+    """Ann vs Brunson: 3 matchup games this season, 3 last season; slots as given (None = NULL)."""
     d = lambda i: date(2026, 10, 21) + timedelta(days=2 * i)
     for i in (0, 1, 2):
         w.games(21, 20, 10, 1, first=d(i))
     old = date(2025, 11, 1)
-    w.games(1, 10, 20, 3, first=old)  # last season, position NULL
+    w.games(1, 10, 20, 3, first=old, position=old_pos)
     w.games(21, 20, 10, 3, first=old)
+    w.db.query(RecentGames).filter(
+        RecentGames.player_id == 1, RecentGames.game_date >= date(2026, 1, 1)
+    ).update({"position": this_pos})
     w.run(grade=False)
+    return _game_ids(
+        w, 1, [d(0), d(1), d(2)] + [old + timedelta(days=2 * i) for i in range(3)]
+    )
+
+
+@pytest.mark.parametrize(
+    "this_pos,old_pos",
+    [
+        (None, None),  # no slot data: assume unchanged
+        ("PG", "PG"),  # both seasons, same slot
+        ("PG", None),  # data in this season only
+        (None, "SG"),  # data in the earlier season only
+    ],
+)
+def test_no_positive_change_evidence_uses_all_seasons_and_a_plain_note(
+    monkeypatch, this_pos, old_pos
+):
+    w = _matchup_world(monkeypatch)
+    everything = _two_seasons(w, this_pos, old_pos)
     f = _pos_filter(w)
-    assert set(f["game_ids"]) == _game_ids(w, 1, [d(0), d(1), d(2)])
-    assert f["note"] == "vs J. Brunson (this season only: no slot history)"
+    assert set(f["game_ids"]) == everything and len(everything) == 6
+    assert f["note"] == "vs J. Brunson"
 
 
 def test_position_all_counts_games_with_a_known_opposing_five(monkeypatch):
@@ -829,3 +851,69 @@ def test_250_player_slate_runs_well_under_the_bound(monkeypatch):
     print(f"250-player slate: {elapsed:.1f}s, {r}")
     assert r["status"] == "ok" and r["candidates"] == 250 * 7 and r["scored"] == 250 * 7
     assert elapsed < 30
+
+
+def _pg(gid, pid, d, team, minutes, started=True, **stats):
+    return sc.Game(
+        game_id=gid, api_game_id=None, game_date=d, season=2026, opponent_team_id=99,
+        team_id=team, is_home=True, days_rest=None, minutes=minutes, stats=stats,
+        started=started, position=None,
+    )  # fmt: skip
+
+
+def _five_inputs():
+    day = lambda i: date(2026, 11, 1) + timedelta(days=i)
+    gs = {
+        1: [_pg(1, 1, day(0), 10, 30.0), _pg(2, 1, day(2), 10, 34.0)],
+        2: [
+            _pg(3, 2, day(0), 10, 34.0, started=False),
+            _pg(4, 2, day(2), 10, 30.0),
+        ],  # ties pid 1
+        3: [_pg(5, 3, day(0), 10, 20.0), _pg(6, 3, day(2), 10, 40.0)],
+        4: [_pg(7, 4, day(0), 10, 25.0), _pg(8, 4, day(2), 10, 25.0)],
+        5: [_pg(9, 5, day(0), 10, 10.0)],
+        6: [_pg(10, 6, day(0), 10, 11.0)],
+        7: [_pg(11, 7, day(0), 10, 12.0)],
+        # traded: newest row is for team 20, so he is not team 10's, but is team 20's
+        8: [_pg(12, 8, day(0), 10, 48.0), _pg(13, 8, day(2), 20, 20.0)],
+    }
+    return gs, day
+
+
+def test_projected_five_ranks_by_trailing_minutes_then_started_rate_then_id():
+    gs, day = _five_inputs()
+    five = sf.projected_five_from_history(gs, 10, day(4), {1: "PG", 3: "C"})
+    # avg minutes: p3 30, p1 32, p2 32, p4 25, p7 12, p6 11 ; p1/p2 tie -> started rate -> p1
+    assert [p["player_id"] for p in five] == [1, 2, 3, 4, 7]
+    assert five[0]["position"] == "PG" and five[0]["minutes"] == 64.0
+    assert sf.projected_five_from_history(gs, 20, day(4), {})[0]["player_id"] == 8
+    assert 8 not in [p["player_id"] for p in five]  # traded: newest team only
+
+
+def test_projected_five_ignores_rows_on_and_after_the_date():
+    gs, day = _five_inputs()
+    base = sf.projected_five_from_history(gs, 10, day(2), {})
+    gs[5].append(_pg(90, 5, day(2), 10, 48.0))  # on the date
+    gs[6] += [_pg(91, 6, day(3), 10, 48.0), _pg(92, 6, day(9), 20, 48.0)]  # after
+    gs[3][-1] = _pg(6, 3, day(2), 10, 1.0)  # mutate a row on the date
+    assert sf.projected_five_from_history(gs, 10, day(2), {}) == base
+    assert [p["player_id"] for p in base] == [8, 2, 1, 4, 3]
+
+
+def test_run_fallback_ranks_missing_expected_minutes_by_trailing_minutes(monkeypatch):
+    w = _matchup_world(monkeypatch)
+    d = lambda i: date(2026, 10, 21) + timedelta(days=2 * i)
+    w.player(
+        10, "Bench Pg", team=20, opp=10, pos="PG", home=False, n=0, season_rows=False
+    )
+    w.games(
+        10, 20, 10, 3, first=d(0), minutes=4.0
+    )  # lower id than Brunson, barely plays
+    for i in (0, 1, 2):
+        w.games(21, 20, 10, 1, first=d(i))
+    w.db.query(PlayerExpectedMinutes).filter(
+        PlayerExpectedMinutes.player_id.in_((10, 21))
+    ).delete()  # both missing from the table -> trailing minutes decide
+    w.db.commit()
+    w.run(grade=False)
+    assert w.pick(1).matchup_player_id == 21

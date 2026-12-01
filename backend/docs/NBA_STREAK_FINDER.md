@@ -23,6 +23,13 @@ Five filters, each hits/games over its own pool:
 
 Informational sixth result `position_all` (every opposing starter at that slot this season) never affects tier or rank.
 
+Rules worth knowing:
+- **Matchup history** = games against tonight's projected opposing starter, this season plus the last `history_seasons - 1`. It is restricted to the player's current slot only on positive evidence: slot data in this season AND an earlier season, with different modal slots. With no slot data, or data in only one season, he is assumed unchanged and all seasons count (note is just "vs F. Last").
+- **Projected five** = expected minutes when `pred_player_expected_minutes` has the player; otherwise trailing 5-game average minutes (then started rate, then player id). The backtest derives it the same way from box rows before each date. Roster positions are today's, not historical.
+- **L10** takes the last 10 decided (non-push) games, extending past pushes.
+- A filter with 0 games in scope (e.g. first back-to-back of the season tonight) makes the prop tier `none`.
+- Withdrawn reasons emitted: `line_moved`, `ruled_out`, `no_line`, `no_longer_qualifies`. `postponed` is not emitted (no reliable signal in append-only snapshots); grading voids picks for postponed games (no box row).
+
 Tiers: **Qualified** = all five at or above `pass_bar` with enough games and no vs-team fallback.
 **Near Miss** = exactly one of: one filter at 80-90% (`rate_short`); one filter short of its minimum games
 (`low_sample`); the position filter on the vs-team fallback at 90%+ (`team_fallback`); L10 at 8/10 (`l10_8of10`).

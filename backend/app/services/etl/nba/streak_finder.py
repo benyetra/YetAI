@@ -127,10 +127,10 @@ def _short_name(name: Optional[str]) -> str:
     return f"{parts[0][0]}. {' '.join(parts[1:])}" if len(parts) > 1 else name or "?"
 
 
-def _slot_of(game: sc.Game, positions) -> Optional[str]:
-    if not game.position or positions is None:
+def _slot_of(game: sc.Game, position_slots) -> Optional[str]:
+    if not game.position or position_slots is None:
         return None
-    slots = positions.position_slots(game.position)
+    slots = position_slots(game.position)
     return slots[0] if slots else None
 
 
@@ -138,6 +138,87 @@ def _modal(slots: list[str]) -> Optional[str]:
     if not slots:
         return None
     return sorted(Counter(slots).items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+
+
+def matchup_game_ids(
+    games,
+    opp_by_date,
+    *,
+    season: int,
+    history_seasons: int,
+    own_slot: Optional[str],
+    position_slots,
+) -> frozenset:
+    """Ids of ``games`` (the player's rows before tonight) played against the matchup player
+    (``opp_by_date``: his rows by date), this season + the last ``history_seasons - 1``.
+    Shared by the run and the backtest. The changed-position restriction applies only on
+    positive evidence: slot data in this season AND an earlier season whose modal slots differ ->
+    keep only games in ``own_slot`` (earlier games with unknown slot drop; this season's unknown
+    stay). No slot data, or data in one season only: assume unchanged, keep everything.
+    """
+    window = [g for g in games if g.season > season - history_seasons]
+    theirs = [
+        g
+        for g in window
+        if any(same_game_other_side(g, m) for m in opp_by_date.get(g.game_date, []))
+    ]
+    this_slots = [
+        s for g in window if g.season == season if (s := _slot_of(g, position_slots))
+    ]
+    early_slots = [
+        s for g in window if g.season < season if (s := _slot_of(g, position_slots))
+    ]
+    if this_slots and early_slots and _modal(this_slots) != _modal(early_slots):
+        theirs = [
+            g
+            for g in theirs
+            if _slot_of(g, position_slots) == own_slot
+            or (g.season == season and _slot_of(g, position_slots) is None)
+        ]
+    return frozenset(g.game_id for g in theirs)
+
+
+def trailing_stats(games, before: date, window: int = 5):
+    """(avg minutes, started rate, last ``window`` rows) from rows strictly before ``before``."""
+    rows = sorted(
+        (g for g in games if g.game_date < before),
+        key=lambda g: (g.game_date, g.game_id),
+    )[-window:]
+    if not rows:
+        return 0.0, 0.0, rows
+    return (
+        sum(g.minutes or 0 for g in rows) / len(rows),
+        sum(1 for g in rows if g.started) / len(rows),
+        rows,
+    )
+
+
+def projected_five_from_history(
+    games_by_player, team_id: int, before: date, positions, *, window: int = 5
+) -> list[dict]:
+    """A team's projected five as of ``before``, from box rows strictly before it. Candidates:
+    players whose newest row before ``before`` is for ``team_id``; ranked by trailing-``window``
+    average minutes, then started rate, then player_id. ``positions`` is {player_id: roster
+    position text} (current, not historical: a known caveat); falls back to the newest row's
+    position. Returns the dicts ``_positions.assign_lineup_slots`` takes (minutes / assists /
+    rebounds are window totals)."""
+    ranked = []
+    for pid, games in games_by_player.items():
+        avg, rate, rows = trailing_stats(games, before, window)
+        if not rows or rows[-1].team_id != team_id:
+            continue
+        ranked.append((-avg, -rate, pid, rows))
+    ranked.sort(key=lambda t: t[:3])
+    return [
+        {
+            "player_id": pid,
+            "position": positions.get(pid) or rows[-1].position,
+            "minutes": sum(g.minutes or 0 for g in rows),
+            "assists": sum(g.stats.get("assists") or 0 for g in rows),
+            "rebounds": sum(g.stats.get("rebounds") or 0 for g in rows),
+        }
+        for _, _, pid, rows in ranked[:5]
+    ]
 
 
 # ----------------------------------------------------------------------------- candidates
@@ -379,10 +460,16 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
             def rank(a):
                 e = expected.get(a.player_id)
                 em = e.expected_minutes_today if e else None
+                avg, rate, _ = trailing_stats(hist.get(a.player_id, []), today)
+                if (
+                    em is None
+                ):  # fallback: trailing average, same scale as expected minutes
+                    em = avg if hist.get(a.player_id) else -1
                 return (
-                    -(em if em is not None else -1),
+                    -em,
                     0 if (e and e.is_starter) else 1,
                     -((e.avg_minutes_5 if e else None) or 0),
+                    -rate,
                     a.player_id,
                 )
 
@@ -462,34 +549,15 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
             opp_five, opp_slots = team_five(a.opponent_team_id)
             matchup_pid = next((p for p, s in opp_slots.items() if s == own_slot), None)
         if matchup_pid is not None:
-            mdates = games_by_date(matchup_pid)
-            theirs = [
-                g
-                for g in games
-                if g.season > season - cfg.history_seasons
-                and any(same_game_other_side(g, m) for m in mdates.get(g.game_date, []))
-            ]
-            earlier = [g for g in games if g.season < season]
-            this_slots = [s for g in this if (s := _slot_of(g, positions))]
-            early_slots = [s for g in earlier if (s := _slot_of(g, positions))]
-            suffix = ""
-            if earlier and not early_slots:
-                theirs = [g for g in theirs if g.season == season]
-                suffix = " (this season only: no slot history)"
-            elif early_slots and _modal(early_slots) != (
-                _modal(this_slots) or own_slot
-            ):
-                theirs = [
-                    g
-                    for g in theirs
-                    if (
-                        g.season == season
-                        and _slot_of(g, positions) in (None, own_slot)
-                    )
-                    or (g.season < season and _slot_of(g, positions) == own_slot)
-                ]
-            matchup_ids = frozenset(g.game_id for g in theirs)
-            note = f"vs {_short_name(actives[matchup_pid].player_name)}{suffix}"
+            matchup_ids = matchup_game_ids(
+                games,
+                games_by_date(matchup_pid),
+                season=season,
+                history_seasons=cfg.history_seasons,
+                own_slot=own_slot,
+                position_slots=positions.position_slots if positions else None,
+            )
+            note = f"vs {_short_name(actives[matchup_pid].player_name)}"
 
         all_ids = None
         if own_slot is not None:
