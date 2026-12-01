@@ -81,7 +81,7 @@ export default function ChartFrame({
 }
 
 /** Horizontal scroller that is keyboard-reachable and fades its right edge while more content is off-screen. */
-export function ScrollRegion({ label, testId, endKey, children }: { label: string; testId: string; /** Re-scroll to the newest (right-hand) end when this changes. */ endKey?: string | number; children: ReactNode }) {
+export function ScrollRegion({ label, testId, endKey, scrollToEnd = true, children }: { label: string; testId: string; /** Re-scroll to the newest (right-hand) end when this changes. */ endKey?: string | number; /** false: stay at the left (a row of pills), only the edge fade is wanted. */ scrollToEnd?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
   const check = useCallback(() => {
@@ -90,13 +90,13 @@ export function ScrollRegion({ label, testId, endKey, children }: { label: strin
   }, []);
   useEffect(() => {
     const el = ref.current;
-    const toEnd = () => { if (el) { el.scrollLeft = el.scrollWidth; check(); } };
+    const toEnd = () => { if (el) { if (scrollToEnd) el.scrollLeft = el.scrollWidth; check(); } };
     toEnd();
     // The chart measures itself after mount: scroll again once it has its width.
     const raf = requestAnimationFrame(toEnd);
     const t = window.setTimeout(toEnd, 150);
     return () => { cancelAnimationFrame(raf); window.clearTimeout(t); };
-  }, [endKey, check]);
+  }, [endKey, check, scrollToEnd]);
   useEffect(() => {
     check();
     window.addEventListener('resize', check);
@@ -115,12 +115,20 @@ export function ScrollRegion({ label, testId, endKey, children }: { label: strin
   );
 }
 
+const HATCH_SWATCH = 'repeating-linear-gradient(135deg, var(--text-4) 0 2px, var(--surface) 2px 4px)';
+
+/** Legend swatch drawn like its mark on the chart: dashed rule for lines, the bar hatch for under-10-minute games, outline for pushes. */
 export function Legend({ items }: { items: { color: string; label: string; line?: boolean; hatch?: boolean; outline?: boolean }[] }) {
   return (
     <span style={{ display: 'inline-flex', gap: 12, fontSize: 11, color: 'var(--text-3)', flexWrap: 'wrap' }}>
       {items.map((i) => (
         <span key={i.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-          <span aria-hidden style={{ width: i.line ? 12 : 8, height: i.line ? 0 : 8, borderTop: i.line ? `2px dashed ${i.color}` : undefined, background: i.line || i.outline ? undefined : i.color, border: i.outline ? `1.5px solid ${i.color}` : undefined, borderRadius: 2, outline: i.hatch ? '1px solid var(--text-3)' : undefined }} />
+          {i.line ? (
+            <span aria-hidden data-swatch="line" style={{ width: 16, height: 2, flex: '0 0 16px', backgroundImage: `repeating-linear-gradient(90deg, ${i.color} 0 4px, transparent 4px 7px)` }} />
+          ) : (
+            <span aria-hidden data-swatch={i.hatch ? 'hatch' : i.outline ? 'outline' : 'solid'}
+              style={{ width: 10, height: 10, flex: '0 0 10px', borderRadius: 2, background: i.hatch ? HATCH_SWATCH : i.outline ? undefined : i.color, border: i.outline ? `1.5px solid ${i.color}` : i.hatch ? '1px solid var(--text-3)' : undefined }} />
+          )}
           {i.label}
         </span>
       ))}

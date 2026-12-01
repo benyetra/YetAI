@@ -22,6 +22,8 @@ export type BreakdownItem = {
   ariaLabel?: string;
   /** Extended mode: bar treatment. 'hatch' = striped, dim (low sample), 'dim' = faded (can't qualify), 'none' = no bar (off). */
   barStyle?: 'hatch' | 'dim' | 'none';
+  /** Extended mode: skip the threshold tick on this row (e.g. an informational row that is not held to the bar). */
+  noThreshold?: boolean;
   /** Extended mode: small heading shown above a separated row. */
   sectionLabel?: string;
 };
@@ -110,7 +112,7 @@ function ScaledBars({
                   }}
                 />
               )}
-              {threshold ? (
+              {threshold && !item.noThreshold ? (
                 <div
                   data-testid="breakdown-threshold"
                   title={threshold.label}

@@ -42,7 +42,7 @@ test.describe('Streak Finder', () => {
     const rec = page.getByTestId('streak-record');
     await expect(rec).toContainText('Lines as of');
     await expect(rec).toContainText('ET');
-    await expect(rec).toContainText('Method record · last 30 days');
+    await expect(rec).toContainText('Qualified record · last 30 days');
     await expect(rec).toContainText('30–10–1');
     await expect(rec).toContainText('hit rate');
     expect(errors).toEqual([]);
@@ -189,7 +189,7 @@ test.describe('Streak Finder', () => {
     const { errors } = await open(page, `${URL}?date=2026-11-29`);
     await expect(rows(page).first()).toBeVisible();
     await expect(page.getByTestId('streak-freshness')).toContainText('Graded results · Sun Nov 29');
-    await expect(page.getByTestId('streak-record')).toContainText('Method record · last 30 days');
+    await expect(page.getByTestId('streak-record')).toContainText('Qualified record · last 30 days');
     await expect(page.getByText(/^(Hit|Miss|Push)/).first()).toBeVisible();
     await expect(page.locator('a[title="Build a one-click betslip on Gambly"]')).toHaveCount(0);
     expect(errors).toEqual([]);

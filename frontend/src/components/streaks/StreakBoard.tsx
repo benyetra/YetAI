@@ -10,6 +10,7 @@ import StreakPlayerCard from './StreakPlayerCard';
 import StreakRecordLine from './StreakRecordLine';
 import StreakRow from './StreakRow';
 import { StreakApiError, fetchStreakBoard, fetchStreakRecord, type StreakBoard as Board, type StreakBoardRecord, type StreakPick } from '@/lib/api/streaks';
+import { EDGE_TITLE } from '@/lib/streakDisplay';
 import { easternIso } from '@/lib/easternDate';
 import {
   boardApiParams, buildBoardQuery, emptyKind, filterByGame, hasActiveFilters, orderPicks, parseBoardState, type BoardState,
@@ -105,7 +106,7 @@ export default function StreakBoard({ onUpgrade, showGamble = true }: { onUpgrad
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      <StreakRecordLine record={record} linesAsOf={board?.lines_as_of ?? null} starters={board?.starters ?? ''} pastDate={isPast ? state.date : null} />
+      <StreakRecordLine record={record} linesAsOf={board?.lines_as_of ?? null} starters={board?.starters ?? ''} pastDate={isPast ? state.date : null} tier={state.tab} anyPrice={(board?.picks ?? []).some((p) => p.price != null)} />
       <StreakFilters state={state} board={board} onChange={update} />
       <div className="tabs sb-tabs" role="tablist" aria-label="Tier" style={{ justifySelf: 'start' }}>
         {tabs.map(([key, label, n]) => (
@@ -148,7 +149,7 @@ export default function StreakBoard({ onUpgrade, showGamble = true }: { onUpgrad
           <div className="sb-head" aria-hidden="true">
             <span>Player</span><span>Prop</span><span>Price</span>
             <span className="sb-head-chips"><span>L10</span><span>Pos</span><span>Szn</span><span>Venue</span><span>Rest</span></span>
-            <span className="r">Edge</span><span />
+            <span className="r" title={EDGE_TITLE}>Edge</span><span />
           </div>
           <ul className="sb-list">
             {picks.map((p) => (

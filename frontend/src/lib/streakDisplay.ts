@@ -118,15 +118,23 @@ export function withdrawnBanner(code: string): string {
   return t === 'Withdrawn' ? t : `Withdrawn · ${t}`;
 }
 
-/** "now 25.5 (-105)" when the live line/price differs from the published one; null otherwise. */
-export function movedLineText(
+export interface MovedLine {
+  /** line: the published line is no longer on offer (not bettable). price: same line, new price. */
+  kind: 'line' | 'price';
+  /** "Line moved 25.5 → 26.5 (-105)" or "now -105". */
+  text: string;
+}
+/** Moved line or price vs what was published; null when nothing moved. */
+export function movedLine(
   pick: Pick<StreakPick, 'line' | 'price' | 'current_line' | 'current_price'>,
-): string | null {
+): MovedLine | null {
   const lineMoved = pick.current_line != null && pick.current_line !== pick.line;
   const priceMoved = pick.current_price != null && pick.current_price !== pick.price;
-  if (!lineMoved && !priceMoved) return null;
-  const line = pick.current_line ?? pick.line;
-  return `now ${line}${pick.current_price != null ? ` (${fmtOdds(pick.current_price)})` : ''}`;
+  if (lineMoved) {
+    return { kind: 'line', text: `Line moved ${pick.line} → ${pick.current_line}${pick.current_price != null ? ` (${fmtOdds(pick.current_price)})` : ''}` };
+  }
+  if (priceMoved) return { kind: 'price', text: `now ${fmtOdds(pick.current_price as number)}` };
+  return null;
 }
 
 export function bookLabel(book: string | null | undefined): string {
@@ -148,14 +156,30 @@ export function edgeBreakdown(pick: Pick<StreakPick, 'edge' | 'min_rate' | 'impl
   if (pick.edge == null || pick.min_rate == null || pick.implied_prob == null) return '';
   return `${fmtRate(pick.min_rate)} hit · ${fmtRate(pick.implied_prob)} implied`;
 }
-/** Card sentence: "Lowest hit rate 90% vs 58% implied by -140 (edge +32.0%)". */
-export function edgeSentence(pick: Pick<StreakPick, 'edge' | 'min_rate' | 'implied_prob' | 'price'>): string {
+/** The filter with the lowest hit rate among the five (the one `min_rate` comes from). */
+export function weakestFilter(pick: Pick<StreakPick, 'filters' | 'min_rate'>): StreakFilter | null {
+  const live = pick.filters.filter((f) => f.rate != null && f.games > 0 && f.status !== 'off');
+  if (!live.length) return null;
+  const hit = pick.min_rate != null ? live.find((f) => Math.abs((f.rate as number) - (pick.min_rate as number)) < 1e-6) : undefined;
+  return hit ?? live.reduce((lo, f) => ((f.rate as number) < (lo.rate as number) ? f : lo));
+}
+/** Card sentence: "Lowest: Away 9/10 (90%) vs 52% implied by -110 (edge +37.6%)". */
+export function edgeSentence(pick: Pick<StreakPick, 'edge' | 'min_rate' | 'implied_prob' | 'price' | 'filters'>): string {
   if (pick.edge == null || pick.min_rate == null || pick.implied_prob == null) return '';
   const by = pick.price != null ? ` implied by ${fmtOdds(pick.price)}` : ' implied';
-  return `Lowest hit rate ${fmtRate(pick.min_rate)} vs ${fmtRate(pick.implied_prob)}${by} (edge ${fmtEdge(pick.edge)})`;
+  const w = weakestFilter(pick);
+  const who = w ? `${w.label} ${w.hits}/${w.games} (${fmtRate(pick.min_rate)})` : fmtRate(pick.min_rate);
+  return `Lowest: ${who} vs ${fmtRate(pick.implied_prob)}${by} (edge ${fmtEdge(pick.edge)})`;
+}
+/** Withdrawn card: the edge is not shown, and why. */
+export function edgeWithheld(pick: Pick<StreakPick, 'withdrawn_reason' | 'line' | 'current_line'>): string {
+  const why = pick.current_line != null && pick.current_line !== pick.line
+    ? `line now ${pick.current_line}`
+    : withdrawnText(pick.withdrawn_reason ?? '');
+  return `Edge not shown: pick withdrawn (${why})`;
 }
 export const EDGE_NOTE = 'Past hit rates tend to fall back toward average; this is a filter, not a probability.';
-export const EDGE_TITLE = 'Edge: lowest of the five hit rates minus the probability implied by the price';
+export const EDGE_TITLE = 'Hit rate minus implied probability; not expected value';
 
 /** "Sat Nov 29" for an ISO date (no timezone shift). */
 export function fmtWeekdayDate(iso: string): string {
@@ -174,6 +198,14 @@ export function fmtShortDate(iso: string): string {
 }
 
 export const RESULT_TEXT = { hit: 'Hit', miss: 'Miss', push: 'Push', void: 'Void' } as const;
+
+/** "Hit · 12", with " · as published" when the pick was withdrawn but graded at its published line. */
+export function resultText(pick: Pick<StreakPick, 'result' | 'actual_value' | 'withdrawn_reason'>): string {
+  if (!pick.result) return '';
+  const val = pick.actual_value != null && pick.result !== 'void' ? ` · ${pick.actual_value}` : '';
+  const pub = pick.withdrawn_reason && pick.result !== 'void' ? ' · as published' : '';
+  return `${RESULT_TEXT[pick.result]}${val}${pub}`;
+}
 
 /** Money line "+5.0u" / "−1.2u" with the sign as text. */
 export function fmtSigned(n: number, suffix: string, digits = 1): string {

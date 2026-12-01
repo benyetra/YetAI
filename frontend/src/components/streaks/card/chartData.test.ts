@@ -3,7 +3,7 @@ import type { StreakGameLogEntry } from '@/lib/api/streaks';
 import push961 from '../../../../tests/fixtures/streak-real/card-push-l10-961.json';
 import zero835 from '../../../../tests/fixtures/streak-real/card-zero-undermin-835.json';
 import single963 from '../../../../tests/fixtures/streak-real/card-single-season-963.json';
-import { seasonFilterOptions, last10Rows, seasonRows, highlightCount, ladderRows, seasonBoundaries, currentSeason, MIN_BAR_PX } from './chartData';
+import { seasonSummary, seasonFilterOptions, last10Rows, seasonRows, highlightCount, ladderRows, seasonBoundaries, currentSeason, MIN_BAR_PX } from './chartData';
 
 const real = (d: unknown) => (d as { game_log: StreakGameLogEntry[] }).game_log;
 
@@ -45,8 +45,8 @@ describe('chartData', () => {
     const b = seasonBoundaries(pos);
     expect(b.length).toBeGreaterThan(0);
     expect(b[b.length - 1].to).toBe('2026-27');
-    expect(pos[0].date).toMatch(/^\d+\/\d+\/\d{2}$/);
-    expect(pos[0].text).toMatch(/\d+\/\d+\/\d{2} /);
+    expect(pos[0].date).toMatch(/^[A-Z][a-z]{2} \d+ '\d{2}$/);
+    expect(pos[0].text).toContain(pos[0].date);
     expect(def[0].date).toMatch(/^\d+\/\d+$/);
   });
   it('real log with only the current season has no boundary on any toggle', () => {
@@ -58,7 +58,7 @@ describe('chartData', () => {
     expect(zero.length).toBeGreaterThan(0);
     expect(zero.some((r) => r.excluded)).toBe(true);
     zero.forEach((r) => expect(r.text).toContain(': 0 '));
-    expect(MIN_BAR_PX).toBeGreaterThanOrEqual(2);
+    expect(MIN_BAR_PX).toBeGreaterThanOrEqual(6);
   });
   it('last10 skips uncounted games', () => {
     const extra = [{ ...log[0], game_id: 9999, counted: false, excluded_reason: 'under_minutes' }, ...log];
@@ -94,5 +94,34 @@ describe('chartData', () => {
     expect(o.map((x) => x.label)).toEqual(['All', 'vs J. Brunson', 'Away', 'Rested', 'L10']);
     expect(o[0].count).toBe(log.filter((g) => g.counted && g.season === currentSeason(log)).length);
     expect(o[2].count).toBe(log.filter((g) => g.counted && g.in.venue).length);
+  });
+  it('every pill counts the counted games it highlights; widening to earlier seasons says so', () => {
+    const l = real(push961);
+    const pick = (push961 as unknown as { pick: Parameters<typeof seasonFilterOptions>[0] }).pick;
+    const o = seasonFilterOptions(pick, l);
+    const byKey = Object.fromEntries(o.map((x) => [x.key, x]));
+    const counted = (f: (g: StreakGameLogEntry) => boolean) => l.filter((g) => g.counted && g.result !== 'push' && f(g)).length;
+    expect(byKey.all.count).toBe(counted((g) => g.season === '2026-27'));
+    expect(byKey.l10.count).toBe(counted((g) => g.in.l10));
+    expect(byKey.l10.count).toBe(10); // the L10 filter's own games, push excluded
+    expect(byKey.position.count).toBe(counted((g) => g.in.position));
+    expect(byKey.position.seasons).toBeGreaterThan(1);
+    expect(byKey.all.seasons).toBe(1);
+    // a subset is never larger than the games drawn for it
+    for (const x of o) expect(x.count).toBeLessThanOrEqual(seasonRows(l, x.key).length);
+  });
+  it('summary under the pills: drawn / counted / under 10 min / push, zero parts omitted', () => {
+    const z = seasonRows(real(zero835), 'all');
+    const text = seasonSummary(z);
+    expect(text).toBe(`${z.length} games · ${z.filter((r) => !r.notCounted).length} counted · ${z.filter((r) => r.underMin).length} under 10 min`);
+    const p = seasonRows(real(push961), 'all');
+    expect(seasonSummary(p)).toMatch(/ · \d+ pushes?$/);
+    expect(seasonSummary(p)).not.toContain('under 10');
+    expect(seasonSummary(seasonRows(real(single963), 'all'))).toMatch(/^\d+ games · \d+ counted/);
+  });
+  it('an under-10 zero is a hatched (excluded) row, a counted zero is a normal row', () => {
+    const rows = seasonRows(real(zero835), 'all');
+    expect(rows.filter((r) => r.value === 0 && r.underMin).every((r) => r.excluded)).toBe(true);
+    expect(rows.filter((r) => r.value === 0 && !r.excluded).every((r) => !r.underMin)).toBe(true);
   });
 });

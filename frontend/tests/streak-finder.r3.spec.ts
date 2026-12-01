@@ -30,7 +30,8 @@ test.describe('round 3: board', () => {
   test('moved line, withdrawn reasons, edge parts, no price, CLV', async ({ page }) => {
     const errors = await open(page, URL, { board: boardDerived as unknown as Json });
     const tatum = row(page, 'Jayson Tatum');
-    await expect(tatum.getByTestId('streak-row-moved')).toHaveText('now 26.5 (-105)');
+    await expect(tatum.getByTestId('streak-row-moved')).toHaveText('Line moved 25.5 → 26.5 (-105)');
+    await expect(tatum.locator(GAMBLE)).toHaveCount(0); // the published line is not on offer
     await expect(tatum.getByTestId('streak-row-edge-parts')).toHaveText('90% hit · 50% implied');
     await expect(row(page, 'Derrick White').getByTestId('streak-row-moved')).toHaveCount(0);
     // withdrawn: reason in words, no Gamble It; unmoved rows show no "now"
@@ -43,7 +44,8 @@ test.describe('round 3: board', () => {
     await expect(kcp.getByTestId('streak-row-noprice')).toHaveText('No price');
     await expect(kcp.locator(GAMBLE)).toHaveCount(0);
     await expect(kcp.getByTestId('streak-row-edge-parts')).toHaveCount(0);
-    await expect(kcp.locator('.sb-edge')).toHaveText('');
+    await expect(kcp.locator('.sb-edge')).toHaveText('n/a');
+    await expect(kcp.locator('.sb-edge')).toHaveAttribute('title', 'no price');
     await expect(page.getByTestId('streak-record-clv')).toHaveText('+0.2');
     await expect(page.getByTestId('streak-record')).toContainText('avg CLV +0.2');
     expect(errors).toEqual([]);
@@ -128,8 +130,8 @@ test.describe('round 3: card', () => {
     await expect(season.locator('svg text', { hasText: '2025-26' }).first()).toBeVisible();
     await expect(season.locator('svg text', { hasText: '2026-27' }).first()).toBeVisible();
     await expect(season.locator('.sr-only', { hasText: /Season boundary .*2025-26 \| 2026-27/ })).toHaveCount(1);
-    await expect(season.locator('tbody')).toContainText(/\d+\/\d+\/2\d vs|@/);
-    await expect(season.locator('.recharts-xAxis .recharts-cartesian-axis-tick-value').first()).toContainText(/\d+\/\d+\/\d{2}/);
+    await expect(season.locator('tbody')).toContainText(/[A-Z][a-z]{2} \d+ '2\d vs|@/);
+    await expect(season.locator('.recharts-xAxis .recharts-cartesian-axis-tick-value').first()).toContainText(/[A-Z][a-z]{2} \d+ '\d{2}/);
     // back to All: current season only again
     await card(page).getByTestId('streak-season-toggle-all').click();
     await expect(season.getByTestId('streak-season-boundary')).toHaveCount(0);
@@ -171,7 +173,7 @@ test.describe('round 3: card', () => {
     await expect(c.getByTestId('streak-card-withdrawn')).toContainText('Withdrawn · Line moved');
     await expect(c.getByTestId('streak-card-withdrawn')).toContainText('no longer a live pick');
     await expect(c.getByTestId('streak-card-tier')).toHaveText('was Qualified');
-    await expect(c.getByTestId('streak-card-moved')).toContainText('now 12.5');
+    await expect(c.getByTestId('streak-card-moved')).toContainText('Line moved 9.5 → 12.5');
     await expect(c.locator(GAMBLE)).toHaveCount(0);
   });
 
@@ -186,15 +188,14 @@ test.describe('round 3: card', () => {
   test('edge sentence and the fall-back-toward-average note', async ({ page }) => {
     await open(page, `${URL}?pick=961`);
     const e = card(page).getByTestId('streak-card-edge');
-    await expect(e).toContainText('Lowest hit rate 90% vs 52% implied by -110 (edge +37.6%)');
+    await expect(e).toContainText('Lowest: Away 9/10 (90%) vs 52% implied by -110 (edge +37.6%)');
     await expect(e).toContainText('Past hit rates tend to fall back toward average; this is a filter, not a probability.');
   });
 
   test('fallback pick: matchup table explains the team fallback', async ({ page }) => {
     await open(page, `${URL}?pick=1088`);
     const m = card(page).getByTestId('streak-matchup-fallback');
-    await expect(m).toContainText('Fewer than 3 games vs Ariel Hukporti');
-    await expect(m).toContainText('games vs the whole team');
+    await expect(m).toHaveText('0 games vs Ariel Hukporti, so the position filter used 20 games vs NYK.');
   });
 
   test('void result shows a neutral badge in the card', async ({ page }) => {
@@ -231,5 +232,207 @@ test.describe('round 3: phone', () => {
       const fit = await chips.evaluateAll((els) => els.every((e) => e.scrollWidth <= e.clientWidth + 1 && e.querySelector('.sb-chip-n')!.scrollWidth <= e.clientWidth));
       expect(fit).toBe(true);
     }
+  });
+});
+
+// Round 3, pass 2 (crit3 triage).
+const clone = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
+
+test.describe('r3-f2: board', () => {
+  test('#1 price-only move keeps Gamble It and shows a muted "now"; #12 moved text is never struck through', async ({ page }) => {
+    const b = clone(boardDerived) as { picks: Json[] };
+    const white = b.picks.find((p) => p.id === 835)!;
+    white.current_line = white.line; white.current_price = -105;
+    await open(page, URL, { board: b as Json });
+    const r = row(page, 'Derrick White');
+    await expect(r.getByTestId('streak-row-moved')).toHaveText('now -105');
+    await expect(r.getByTestId('streak-row-moved')).not.toHaveClass(/is-line/);
+    await expect(r.locator(GAMBLE)).toHaveCount(1);
+    const davis = row(page, 'Anthony Davis');
+    await expect(davis.getByTestId('streak-row-moved')).toHaveText('Line moved 9.5 → 12.5');
+    await expect(davis.locator('.sb-prop-old')).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(davis.getByTestId('streak-row-moved')).not.toHaveCSS('text-decoration-line', 'line-through');
+    await expect(davis.locator('.sb-name')).not.toHaveCSS('text-decoration-line', 'line-through');
+  });
+
+  test('#11/#13 withdrawn row: neutral chips without glyphs, edge cell is a dash', async ({ page }) => {
+    await open(page, URL, { board: boardDerived as unknown as Json });
+    const davis = row(page, 'Anthony Davis');
+    await expect(davis.locator('.sb-chip.is-void')).toHaveCount(5);
+    await expect(davis.locator('.sb-chip.t-pass')).toHaveCount(0);
+    await expect(davis.locator('.sb-chip-val span')).toHaveCount(0);
+    await expect(davis.locator('.sb-edge')).toHaveText('—');
+    await expect(davis.getByTestId('streak-row-edge-parts')).toHaveCount(0);
+  });
+
+  test('#2 past withdrawn pick graded at its published line says "as published"; void stays plain', async ({ page }) => {
+    await open(page, `${URL}?date=2026-11-29`, { board: boardPast as unknown as Json });
+    await expect(row(page, 'Anthony Davis').locator('.sb-result')).toHaveText('Hit · 12 · as published');
+    await expect(row(page, 'Jamal Murray').locator('.sb-result')).toHaveText('Void');
+    await expect(row(page, 'Jimmy Butler').locator('.sb-result')).toHaveText('Hit · 25');
+  });
+
+  test('#3 freshness: prices but no timestamp reads "Line time unavailable"; "not yet posted" only without prices', async ({ page }) => {
+    await open(page, URL, { board: boardToday as unknown as Json });
+    await expect(page.getByTestId('streak-freshness')).toContainText('Line time unavailable');
+    await expect(page.getByTestId('streak-freshness')).not.toContainText('not yet posted');
+    const b = clone(boardToday) as { picks: Json[] };
+    b.picks.forEach((p) => { p.price = null; p.best_price = null; });
+    await open(page, URL, { board: b as Json });
+    await expect(page.getByTestId('streak-freshness')).toContainText('Lines not yet posted');
+  });
+
+  test('#4 record strip names the tier it shows', async ({ page }) => {
+    await open(page, URL, { board: boardToday as unknown as Json });
+    await expect(page.getByTestId('streak-record')).toContainText('Qualified record · last 30 days');
+    await page.getByRole('tab', { name: /Near Miss/ }).click();
+    await expect(page.getByTestId('streak-record')).toContainText('Near Miss record · last 30 days');
+  });
+
+  test('#18/#20/#21 edge tooltip, no-price n/a, long names truncate with a title', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, URL, { board: boardDerived as unknown as Json });
+    await expect(page.locator('.sb-head span.r')).toHaveAttribute('title', 'Hit rate minus implied probability; not expected value');
+    await expect(row(page, 'Jimmy Butler').locator('.sb-edge')).toHaveAttribute('title', 'Hit rate minus implied probability; not expected value');
+    const kcp = row(page, 'Caldwell-Pope');
+    const name = kcp.locator('.sb-name');
+    await expect(name).toHaveAttribute('title', 'Kentavious Caldwell-Pope');
+    await expect(name).toHaveCSS('text-overflow', 'ellipsis');
+    const [nb, pb] = await Promise.all([name.boundingBox(), kcp.locator('.sb-prop').boundingBox()]);
+    expect(nb!.x + nb!.width).toBeLessThanOrEqual(pb!.x + 1);
+  });
+});
+
+test.describe('r3-f2: card', () => {
+  test('#11 withdrawn card body is muted and the edge sentence is replaced by the reason', async ({ page }) => {
+    await open(page, `${URL}?pick=1057`);
+    const c = card(page);
+    await expect(c.getByTestId('streak-card-body')).toHaveAttribute('data-muted', 'true');
+    await expect(c.getByTestId('streak-card-body')).toHaveCSS('opacity', '0.5');
+    await expect(c.getByTestId('streak-card-edge')).toHaveText('Edge not shown: pick withdrawn (line now 12.5)');
+    await expect(c.getByTestId('streak-card-edge')).not.toContainText('Lowest');
+    await expect(c.getByTestId('streak-last10')).toBeVisible(); // data stays reachable
+    await expect(c.getByTestId('streak-card-moved')).toHaveClass(/is-line/);
+  });
+
+  test('#1 moved (not withdrawn) card hides Gamble It and shows the amber tag', async ({ page }) => {
+    const d = clone(push961) as { pick: Json };
+    d.pick.current_line = 23; d.pick.current_price = -105;
+    await open(page, `${URL}?pick=961`, { details: { ...details, 961: d as Json } });
+    await expect(card(page).getByTestId('streak-card-moved')).toHaveText('Line moved 22 → 23 (-105)');
+    await expect(card(page).locator(GAMBLE)).toHaveCount(0);
+    await expect(card(page).getByTestId('streak-card-body')).not.toHaveAttribute('data-muted', 'true');
+  });
+
+  test('#2 past withdrawn card: result pill "as published"', async ({ page }) => {
+    const d = clone(withdrawn1057) as { pick: Json };
+    d.pick.result = 'hit'; d.pick.actual_value = 12;
+    await open(page, `${URL}?date=2026-11-29&pick=1057`, { board: boardPast as unknown as Json, details: { ...details, 1057: d as Json } });
+    await expect(card(page).getByTestId('streak-card-result')).toHaveText('Hit · 12 · as published');
+  });
+
+  test('#5/#6/#7 pills count counted games, say when they span seasons; summary line; L10 title', async ({ page }) => {
+    await open(page, `${URL}?pick=961`);
+    const c = card(page);
+    const season = c.getByTestId('streak-season');
+    await expect(c.getByTestId('streak-season-toggle-l10')).toContainText(/L10 10$/);
+    await expect(c.getByTestId('streak-season-toggle-position')).toContainText(/ \d+ · \d+ szn$/);
+    await expect(c.getByTestId('streak-season-toggle-all')).not.toContainText('szn');
+    await expect(season.getByTestId('streak-season-summary')).toHaveText(/^\d+ games · \d+ counted · \d+ pushes?$/);
+    await c.getByTestId('streak-season-toggle-l10').click();
+    await expect(season.getByTestId('streak-season-summary')).toContainText('highlighted');
+    await expect(c.getByTestId('streak-last10')).toContainText('Last 10 · 10 of 10 over 22, 1 push not counted');
+    await open(page, `${URL}?pick=835`);
+    await expect(card(page).getByTestId('streak-season-summary')).toHaveText(/^\d+ games · \d+ counted · 2 under 10 min$/);
+  });
+
+  test('#8 context row: no 90% tick, slot in the label', async ({ page }) => {
+    await open(page, `${URL}?pick=961`);
+    const score = card(page).getByTestId('streak-scorecard');
+    await expect(score).toContainText('Context · not one of the five filters');
+    await expect(score).toContainText('vs all starting PFs');
+    await expect(score.getByTestId('breakdown-threshold')).toHaveCount(5);
+  });
+
+  test('#9/#10 hatched legend swatch; zero bars are at least 6px with a "0" label; counted 0 is a plain bar', async ({ page }) => {
+    await open(page, `${URL}?pick=835`);
+    const season = card(page).getByTestId('streak-season');
+    await expect(season.locator('[data-swatch="hatch"]')).toHaveCount(1);
+    await expect(season.locator('[data-swatch="line"]')).toHaveCount(1);
+    await expect(season.getByTestId('streak-zero-label').first()).toBeVisible();
+    await page.waitForTimeout(1500);
+    const heights = await season.locator('.recharts-bar-rectangle path').evaluateAll((els) => els.map((e) => (e as SVGPathElement).getBBox().height));
+    heights.forEach((h) => expect(h).toBeGreaterThanOrEqual(5.5));
+  });
+
+  test('#14/#15 scorecard keeps the numbers: fallback and low sample', async ({ page }) => {
+    await open(page, `${URL}?pick=1088`);
+    const pos = card(page).getByTestId('streak-scorecard').getByRole('meter', { name: /Pos/ });
+    await expect(card(page).getByTestId('streak-scorecard')).toContainText("20/20 · 100% · vs team (fallback) · can't qualify");
+    await expect(pos.locator('[data-bar-style="hatch"]')).toHaveCount(1);
+    await open(page, `${URL}?pick=964`);
+    await expect(card(page).getByTestId('streak-scorecard')).toContainText('9/9 · 100% · need 10');
+    await expect(card(page).getByTestId('streak-scorecard').locator('[data-bar-style="hatch"]')).toHaveCount(1);
+  });
+
+  test('#19 edge sentence names the weakest filter', async ({ page }) => {
+    await open(page, `${URL}?pick=961`);
+    await expect(card(page).getByTestId('streak-card-edge')).toContainText('Lowest: Away 9/10 (90%)');
+    await expect(card(page).getByTestId('streak-card-edge')).toHaveAttribute('title', 'Hit rate minus implied probability; not expected value');
+  });
+
+  test('#22 dashed swatches on the line legends', async ({ page }) => {
+    await open(page, `${URL}?pick=961`);
+    await expect(card(page).getByTestId('streak-last10').locator('[data-swatch="line"]')).toHaveCount(1);
+    await expect(card(page).getByTestId('streak-ladder').locator('[data-swatch="line"]')).toHaveCount(1);
+  });
+
+  test('#23/#24 boundary labels stay inside the plot, ticks are not cut, dimmed bars keep hue at 35%', async ({ page }) => {
+    await open(page, `${URL}?pick=961`);
+    const season = card(page).getByTestId('streak-season');
+    await card(page).getByTestId('streak-season-toggle-position').click();
+    const scroll = season.getByTestId('streak-season-scroll');
+    await expect(season.getByTestId('streak-season-boundary').first()).toBeAttached();
+    await page.waitForTimeout(600);
+    const box = await scroll.boundingBox();
+    for (const t of await season.getByTestId('streak-season-boundary').locator('text').all()) {
+      const b = await t.boundingBox();
+      if (b && b.x + b.width > box!.x && b.x < box!.x + box!.width) {
+        expect(b.x).toBeGreaterThanOrEqual(box!.x - 1);
+        expect(b.x + b.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+      }
+    }
+    for (const t of await season.locator('.recharts-xAxis .recharts-cartesian-axis-tick-value').all()) {
+      const b = await t.boundingBox();
+      if (b && b.x + b.width > box!.x && b.x < box!.x + box!.width) {
+        expect(b.x).toBeGreaterThanOrEqual(box!.x - 1);
+        expect(b.x + b.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+      }
+    }
+    await card(page).getByTestId('streak-season-toggle-l10').click();
+    const ops = await season.locator('.recharts-bar-rectangle path').evaluateAll((els) => els.map((e) => [e.getAttribute('fill'), e.getAttribute('fill-opacity')]));
+    expect(ops.some(([f, o]) => f === 'var(--accent)' && o === '0.35')).toBe(true);
+    expect(ops.some(([f, o]) => f === 'var(--text-4)' && o === '0.35')).toBe(true);
+    expect(ops.some(([, o]) => o === '0.22')).toBe(false);
+  });
+
+  test('#25 ladder: Today tag, "Line" caption, Under title', async ({ page }) => {
+    await open(page, `${URL}?pick=961`);
+    await expect(card(page).getByTestId('streak-ladder-today')).toHaveText('Today');
+    await expect(card(page).getByTestId('streak-ladder-caption')).toHaveText('Line');
+    const d = clone(push961) as { pick: Json };
+    d.pick.side = 'under';
+    await open(page, `${URL}?pick=961`, { details: { ...details, 961: d as Json } });
+    await expect(card(page).getByTestId('streak-ladder')).toContainText('hit rate Under X');
+  });
+});
+
+test.describe('r3-f2: phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('#23 pill row fades at the right edge while it scrolls', async ({ page }) => {
+    await open(page, `${URL}?pick=961`);
+    await expect(card(page).getByTestId('streak-season-pills-fade')).toBeAttached();
+    await card(page).getByTestId('streak-season-pills').evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+    await expect(card(page).getByTestId('streak-season-pills-fade')).toHaveCount(0);
   });
 });

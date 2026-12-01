@@ -25,11 +25,11 @@ describe('scorecardItems', () => {
   });
   it('low sample is hatched with "N of M needed"', () => {
     const it = scorecardItems(byId(203)).find((i) => i.key === 'position');
-    expect(it).toMatchObject({ tone: 'neutral', barStyle: 'hatch', rightText: 'low sample (2 of 3 needed)' });
+    expect(it).toMatchObject({ tone: 'neutral', barStyle: 'hatch', rightText: '2/2 · 100% · need 3' });
   });
-  it('fallback is a dim bar that cannot qualify', () => {
+  it('fallback keeps its numbers on a hatched bar and says it cannot qualify', () => {
     const it = scorecardItems(byId(205)).find((i) => i.key === 'position');
-    expect(it).toMatchObject({ tone: 'neutral', barStyle: 'dim', rightText: "vs team · can't qualify" });
+    expect(it).toMatchObject({ tone: 'neutral', barStyle: 'hatch', rightText: "8/9 · 89% · vs team (fallback) · can't qualify" });
   });
   it('off has no bar', () => {
     const it = scorecardItems(byId(208)).find((i) => i.key === 'position');

@@ -2,7 +2,7 @@
 
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import type { StreakPick } from '@/lib/api/streaks';
-import { EDGE_TITLE, RESULT_TEXT, bookLabel, edgeBreakdown, filterChip, fmtEdge, movedLineText, nearMissText, propLabel, warningText, withdrawnBanner } from '@/lib/streakDisplay';
+import { EDGE_TITLE, bookLabel, edgeBreakdown, filterChip, fmtEdge, movedLine, nearMissText, propLabel, resultText, warningText, withdrawnBanner } from '@/lib/streakDisplay';
 import { fmtOdds } from '@/lib/yetai-format';
 import { fmtEtTip } from '@/lib/easternDate';
 import { gamblyLegFromProp } from '@/lib/gambly';
@@ -20,7 +20,7 @@ export default function StreakRow({
   onOpen: (pick: StreakPick) => void;
 }) {
   const withdrawn = !!pick.withdrawn_reason;
-  const moved = isPast ? null : movedLineText(pick);
+  const moved = isPast ? null : movedLine(pick);
   const hasPrice = pick.price != null;
   const breakdown = hasPrice ? edgeBreakdown(pick) : '';
   const betterBest =
@@ -42,7 +42,7 @@ export default function StreakRow({
         <PlayerHeadshot playerId={pick.player_id} name={pick.player_name} size={40} />
         <div style={{ minWidth: 0 }}>
           <button type="button" className="sb-open" data-pick-open={pick.id} onClick={() => onOpen(pick)} aria-label={`Open ${pick.player_name}, ${propLabel(pick)}`} aria-describedby={summaryId}>
-            <span className="sb-name">{pick.player_name}</span>
+            <span className="sb-name" title={pick.player_name}>{pick.player_name}</span>
           </button>
           <div className="sb-sub">
             <TeamGlyph abbr={pick.team_abbr} league="NBA" size={16} />
@@ -52,8 +52,8 @@ export default function StreakRow({
         </div>
       </div>
       <div className="sb-prop">
-        {propLabel(pick)}
-        {moved ? <span className="sb-moved" data-testid="streak-row-moved" title="The line and price have moved since this pick was published">{moved}</span> : null}
+        <span className="sb-prop-old">{propLabel(pick)}</span>
+        {moved ? <span className={`sb-moved${moved.kind === 'line' ? ' is-line' : ''}`} data-testid="streak-row-moved" title="The line and price have moved since this pick was published">{moved.text}</span> : null}
       </div>
       <div className="sb-pricebox">
         {hasPrice ? <span className="sb-price">{fmtOdds(pick.price as number)}</span> : <span className="sb-price sb-noprice" data-testid="streak-row-noprice">No price</span>}
@@ -65,33 +65,32 @@ export default function StreakRow({
       <span id={summaryId} className="sr-only">{chips.map((c) => c.ariaLabel).join('. ')}</span>
       <div className="sb-chips" aria-hidden="true">
         {chips.map((c, i) => (
-          <span key={pick.filters[i].key} className={`sb-chip t-${c.tone}${pick.tier === 'near_miss' && c.tone !== 'pass' ? ' is-short' : ''}`} title={c.title}>
+          <span key={pick.filters[i].key} className={`sb-chip t-${withdrawn ? 'off is-void' : c.tone}${!withdrawn && pick.tier === 'near_miss' && c.tone !== 'pass' ? ' is-short' : ''}`} title={c.title}>
             <span className="sb-chip-label">{c.label}</span>
             <span className="sb-chip-val">
-              {c.icon ? <span aria-hidden>{c.icon}</span> : null}
+              {c.icon && !withdrawn ? <span aria-hidden>{c.icon}</span> : null}
               {c.value}
             </span>
             <span className={`sb-chip-n${c.marked ? ' is-marked' : ''}`}>{c.sample}</span>
           </span>
         ))}
       </div>
-      <div className="sb-edge" title={EDGE_TITLE}>
-        {hasPrice && pick.edge != null ? (
+      <div className="sb-edge" title={withdrawn ? 'Edge not shown: pick withdrawn' : hasPrice ? EDGE_TITLE : 'no price'}>
+        {withdrawn ? '—' : !hasPrice ? <span data-testid="streak-row-edge-na">n/a</span> : pick.edge != null ? (
           <>
             <span className="sb-edge-val"><span className="sb-edge-label">Edge </span>{fmtEdge(pick.edge)}</span>
             {breakdown ? <span className="sb-edge-parts" data-testid="streak-row-edge-parts">{breakdown.split(' · ').map((part, i) => <span key={part} className={i ? 'sb-edge-part2' : undefined}>{i ? <span className="sb-edge-sep"> · </span> : null}{part}</span>)}</span> : null}
-            <span className="sr-only"> ({EDGE_TITLE.replace('Edge: ', '')})</span>
+            <span className="sr-only"> ({EDGE_TITLE})</span>
           </>
         ) : null}
       </div>
       <div className="sb-actions">
         {isPast && pick.result ? (
           <span className={`sb-result r-${pick.result}`}>
-            {RESULT_TEXT[pick.result]}
-            {pick.actual_value != null ? ` · ${pick.actual_value}` : ''}
+            {resultText(pick)}
           </span>
         ) : null}
-        {!isPast && !withdrawn && hasPrice ? (
+        {!isPast && !withdrawn && hasPrice && moved?.kind !== 'line' ? (
           <GambleItButton
             legs={[gamblyLegFromProp({ player: pick.player_name, side: pick.side, line: pick.line, market: pick.market, price: pick.price, book: pick.book })]}
           />

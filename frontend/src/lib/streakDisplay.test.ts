@@ -13,7 +13,10 @@ import { fmtWeekdayDate,
   warningText,
   withdrawnText,
   withdrawnBanner,
-  movedLineText,
+  movedLine,
+  edgeWithheld,
+  resultText,
+  weakestFilter,
   edgeBreakdown,
   edgeSentence,
   RESULT_TEXT,
@@ -103,7 +106,7 @@ describe('fmtEdge', () => {
     expect(fmtEdge(0.05)).toBe('+5.0%');
     expect(fmtEdge(-0.021)).toBe('−2.1%');
     expect(fmtEdge(null)).toBe('');
-    expect(EDGE_TITLE).toMatch(/Lowest of the five hit rates minus the probability implied by the price/i);
+    expect(EDGE_TITLE).toBe('Hit rate minus implied probability; not expected value');
   });
 });
 
@@ -124,18 +127,31 @@ describe('fmtWeekdayDate', () => {
 
 describe('moved line / edge wording', () => {
   const base = { line: 25.5, price: -110, current_line: 25.5, current_price: -110 };
-  it('shows "now" only when the line or price differs', () => {
-    expect(movedLineText(base)).toBeNull();
-    expect(movedLineText({ ...base, current_line: null, current_price: null })).toBeNull();
-    expect(movedLineText({ ...base, current_line: 26.5, current_price: -105 })).toBe('now 26.5 (-105)');
-    expect(movedLineText({ ...base, current_line: 26.5, current_price: null })).toBe('now 26.5');
-    expect(movedLineText({ ...base, current_price: 100 })).toBe('now 25.5 (+100)');
+  it('moved line is a tag (line off offer); a price-only move is a muted "now"', () => {
+    expect(movedLine(base)).toBeNull();
+    expect(movedLine({ ...base, current_line: null, current_price: null })).toBeNull();
+    expect(movedLine({ ...base, current_line: 26.5, current_price: -105 })).toEqual({ kind: 'line', text: 'Line moved 25.5 → 26.5 (-105)' });
+    expect(movedLine({ ...base, current_line: 26.5, current_price: null })).toEqual({ kind: 'line', text: 'Line moved 25.5 → 26.5' });
+    expect(movedLine({ ...base, current_price: 100 })).toEqual({ kind: 'price', text: 'now +100' });
+    expect(movedLine({ ...base, current_line: 25.5, current_price: -105 })).toEqual({ kind: 'price', text: 'now -105' });
   });
-  it('edge is shown with what it is made of', () => {
-    const p = { edge: 0.32, min_rate: 0.9, implied_prob: 0.58, price: -140 };
-    expect(edgeBreakdown(p)).toBe('90% hit · 58% implied');
-    expect(edgeSentence(p)).toBe('Lowest hit rate 90% vs 58% implied by -140 (edge +32.0%)');
+  it('edge is shown with what it is made of, naming the weakest filter', () => {
+    const filters = [filt({ key: 'l10', label: 'L10', hits: 10, games: 10, rate: 1 }), filt({ key: 'venue', label: 'Away', hits: 9, games: 10, rate: 0.9 })];
+    const p = { edge: 0.376, min_rate: 0.9, implied_prob: 0.524, price: -110, filters };
+    expect(edgeBreakdown(p)).toBe('90% hit · 52% implied');
+    expect(weakestFilter(p)?.label).toBe('Away');
+    expect(edgeSentence(p)).toBe('Lowest: Away 9/10 (90%) vs 52% implied by -110 (edge +37.6%)');
     expect(edgeBreakdown({ ...p, edge: null })).toBe('');
+  });
+  it('withdrawn: edge withheld with the reason or the live line', () => {
+    expect(edgeWithheld({ withdrawn_reason: 'line_moved', line: 9.5, current_line: 12.5 })).toBe('Edge not shown: pick withdrawn (line now 12.5)');
+    expect(edgeWithheld({ withdrawn_reason: 'ruled_out', line: 9.5, current_line: null })).toBe('Edge not shown: pick withdrawn (Ruled out)');
+  });
+  it('a withdrawn pick graded at its published line says so; void never does', () => {
+    expect(resultText({ result: 'hit', actual_value: 12, withdrawn_reason: 'line_moved' })).toBe('Hit · 12 · as published');
+    expect(resultText({ result: 'hit', actual_value: 12, withdrawn_reason: null })).toBe('Hit · 12');
+    expect(resultText({ result: 'void', actual_value: null, withdrawn_reason: 'ruled_out' })).toBe('Void');
+    expect(resultText({ result: null, actual_value: null, withdrawn_reason: null })).toBe('');
   });
   it('void is a known result', () => { expect(RESULT_TEXT.void).toBe('Void'); });
 });

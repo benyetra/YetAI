@@ -7,22 +7,28 @@ export default function StreakRecordLine({
   linesAsOf,
   starters,
   pastDate,
+  tier = 'qualified',
+  anyPrice = true,
 }: {
   record: StreakBoardRecord | null;
   linesAsOf: string | null;
   starters: string;
   /** ISO date when viewing a past board: freshness then reads "Graded results", not "Lines as of". */
   pastDate?: string | null;
+  /** Which tier's record the strip shows (follows the selected tab). */
+  tier?: 'qualified' | 'near_miss';
+  /** False when no pick on the board has a price: only then are lines "not yet posted". */
+  anyPrice?: boolean;
 }) {
-  const q = record?.qualified;
+  const q = record?.[tier];
   const tone = (n: number | null | undefined) => (n == null || n === 0 ? '' : n > 0 ? ' up' : ' down');
   const fresh = pastDate
     ? `Graded results · ${fmtWeekdayDate(pastDate)}`
-    : `${linesAsOf ? `Lines as of ${fmtEtClock(linesAsOf)}` : 'Lines not yet posted'}${starters ? ` · starters ${starters}` : ''}`;
+    : `${linesAsOf ? `Lines as of ${fmtEtClock(linesAsOf)}` : anyPrice ? 'Line time unavailable' : 'Lines not yet posted'}${starters ? ` · starters ${starters}` : ''}`;
   return (
     <div className="sb-record" data-testid="streak-record">
       <span className="sb-record-group">
-        <span className="sb-record-label">Method record · last {record?.days ?? 30} days</span>
+        <span className="sb-record-label">{tier === 'near_miss' ? 'Near Miss' : 'Qualified'} record · last {record?.days ?? 30} days</span>
         {q && q.picks > 0 ? (
           <>
             <span className="mono" title="Hits–misses–pushes">{q.hits}–{q.misses}–{q.pushes}</span> ·{' '}
