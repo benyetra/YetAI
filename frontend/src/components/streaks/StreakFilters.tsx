@@ -4,18 +4,24 @@ import { useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import type { StreakBoard, StreakSide } from '@/lib/api/streaks';
 import type { BoardState } from '@/lib/streakBoardState';
+import type { WeekKey } from '@/lib/streakBoardState';
 import { hasActiveFilters } from '@/lib/streakBoardState';
 import { useStreakLeague } from '@/lib/streakLeague';
+import { fmtKickoff } from '@/lib/streakDisplay';
+import StreakWeekPicker from './StreakWeekPicker';
 
 
 export default function StreakFilters({
   state,
   board,
   onChange,
+  defaultWeek = null,
 }: {
   state: BoardState;
   board: StreakBoard | null;
   onChange: (patch: Partial<BoardState>) => void;
+  /** Week leagues: the API's default (current) week once known. */
+  defaultWeek?: WeekKey | null;
 }) {
   const league = useStreakLeague();
   const [open, setOpen] = useState(false);
@@ -31,7 +37,9 @@ export default function StreakFilters({
           onChange={(e) => e.target.value && onChange({ date: e.target.value, pick: null })}
           style={{ width: 'auto' }}
         />
-      ) : null}
+      ) : (
+        <StreakWeekPicker state={state} board={board} defaultWeek={defaultWeek} onChange={onChange} />
+      )}
       <input
         type="search"
         className="input sb-search"
@@ -62,7 +70,7 @@ export default function StreakFilters({
       <select className="select" aria-label="Game" value={state.game} onChange={(e) => onChange({ game: e.target.value })}>
         <option value="">All games</option>
         {(board?.games ?? []).map((g) => (
-          <option key={g.event_id} value={g.event_id}>{g.matchup}</option>
+          <option key={g.event_id} value={g.event_id}>{league.slateUnit === 'week' && g.tip_time ? `${g.matchup} · ${fmtKickoff(g.tip_time)}` : g.matchup}</option>
         ))}
       </select>
       <select

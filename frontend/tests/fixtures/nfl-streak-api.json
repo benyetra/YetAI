@@ -1362,21 +1362,21 @@
         "matchup": "DAL @ PHI",
         "away_abbr": "DAL",
         "home_abbr": "PHI",
-        "tip_time": "2026-12-07T18:00:00Z"
+        "tip_time": "2026-11-30T18:00:00Z"
       },
       {
         "event_id": "g_kc_buf",
         "matchup": "KC @ BUF",
         "away_abbr": "KC",
         "home_abbr": "BUF",
-        "tip_time": "2026-12-07T21:25:00Z"
+        "tip_time": "2026-11-30T21:25:00Z"
       },
       {
         "event_id": "g_sf_sea",
         "matchup": "SF @ SEA",
         "away_abbr": "SF",
         "home_abbr": "SEA",
-        "tip_time": "2026-12-07T21:25:00Z"
+        "tip_time": "2026-11-30T21:25:00Z"
       }
     ],
     "record": {
@@ -1414,7 +1414,7 @@
         "is_home": false,
         "event_id": "g_dal_phi",
         "matchup": "DAL @ PHI",
-        "tip_time": "2026-12-07T18:00:00Z",
+        "tip_time": "2026-11-30T18:00:00Z",
         "week": 12,
         "game_date": "2026-11-30",
         "market": "passing_yards",
@@ -1514,7 +1514,7 @@
         "is_home": false,
         "event_id": "g_dal_phi",
         "matchup": "DAL @ PHI",
-        "tip_time": "2026-12-07T18:00:00Z",
+        "tip_time": "2026-11-30T18:00:00Z",
         "week": 12,
         "game_date": "2026-11-30",
         "market": "receiving_yards",
@@ -1614,7 +1614,7 @@
         "is_home": true,
         "event_id": "g_kc_buf",
         "matchup": "KC @ BUF",
-        "tip_time": "2026-12-07T21:25:00Z",
+        "tip_time": "2026-11-30T21:25:00Z",
         "week": 12,
         "game_date": "2026-11-30",
         "market": "passing_yards",
@@ -1714,7 +1714,7 @@
         "is_home": true,
         "event_id": "g_dal_phi",
         "matchup": "DAL @ PHI",
-        "tip_time": "2026-12-07T18:00:00Z",
+        "tip_time": "2026-11-30T18:00:00Z",
         "week": 12,
         "game_date": "2026-11-30",
         "market": "passing_yards",

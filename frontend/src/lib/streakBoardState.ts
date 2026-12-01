@@ -1,3 +1,4 @@
+import { parseApiTimestamp } from '@/lib/formatting';
 import type { StreakBoardParams, StreakPick, StreakSide, StreakTier } from '@/lib/api/streaks';
 
 /** Everything the board shows that a shared link must reproduce (lives in the URL query). */
@@ -99,4 +100,28 @@ export function filterByGame(picks: StreakPick[], eventId: string): StreakPick[]
 export function emptyKind(shownCount: number, s: BoardState): 'none' | 'filtered' | 'board' {
   if (shownCount > 0) return 'none';
   return hasActiveFilters(s) ? 'filtered' : 'board';
+}
+
+export interface WeekKey { season: number; week: number }
+export const sameWeek = (a: WeekKey | null, b: WeekKey | null) => !!a && !!b && a.season === b.season && a.week === b.week;
+
+/**
+ * Previous (older) and next (newer) week around `cur`. The API's `weeks` list can omit the current
+ * week when it has no lines yet, so the default week (`def`) and `cur` are merged in.
+ */
+export function weekNav(weeks: WeekKey[], cur: WeekKey | null, def: WeekKey | null): { prev: WeekKey | null; next: WeekKey | null } {
+  const all = [...weeks, ...(def ? [def] : []), ...(cur ? [cur] : [])]
+    .filter((w, i, a) => a.findIndex((x) => sameWeek(x, w)) === i)
+    .sort((a, b) => b.season - a.season || b.week - a.week);
+  const i = cur ? all.findIndex((w) => sameWeek(w, cur)) : -1;
+  if (i < 0) return { prev: null, next: null };
+  return { prev: all[i + 1] ?? null, next: all[i - 1] ?? null };
+}
+
+/**
+ * A week is past once every game on its slate has kicked off (a board with no games is never past).
+ * No "current week" bookkeeping: it holds for the default week after Monday night and for any older week.
+ */
+export function weekIsPast(games: Array<{ tip_time: string | null }>, now: number = Date.now()): boolean {
+  return games.length > 0 && games.every((g) => { const t = parseApiTimestamp(g.tip_time); return !!t && t.getTime() < now; });
 }

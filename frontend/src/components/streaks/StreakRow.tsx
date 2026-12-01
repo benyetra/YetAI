@@ -2,7 +2,7 @@
 
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import type { StreakPick } from '@/lib/api/streaks';
-import { EDGE_TITLE, bookLabel, edgeBreakdown, filterChip, fmtEdge, movedLine, nearMissText, resultText, warningText, withdrawnBanner } from '@/lib/streakDisplay';
+import { EDGE_TITLE, bookLabel, edgeBreakdown, filterChip, fmtEdge, fmtKickoff, movedLine, nearMissText, resultText, warningText, withdrawnBanner } from '@/lib/streakDisplay';
 import { fmtOdds } from '@/lib/yetai-format';
 import { fmtEtTip } from '@/lib/easternDate';
 import { useStreakLeague } from '@/lib/streakLeague';
@@ -31,7 +31,7 @@ export default function StreakRow({
       : null;
   const missText = pick.tier === 'near_miss' ? nearMissText(pick) : '';
   const warnings = pick.warnings.map(warningText).join(' · ');
-  const chips = pick.filters.map(filterChip);
+  const chips = pick.filters.map((f) => filterChip(f, pick.defense));
   const summaryId = `sb-sum-${pick.id}`;
   return (
     // The whole row opens the card for pointer users; keyboard users get the one name button (a single tab stop).
@@ -46,10 +46,10 @@ export default function StreakRow({
           <button type="button" className="sb-open" data-pick-open={pick.id} onClick={() => onOpen(pick)} aria-label={`Open ${pick.player_name}, ${propText}`} aria-describedby={summaryId}>
             <span className="sb-name" title={pick.player_name}>{pick.player_name}</span>
           </button>
-          <div className="sb-sub">
+          <div className="sb-sub" title={`${pick.position ? `${pick.position} · ` : ''}${pick.matchup}${pick.tip_time ? ` · ${league.slateUnit === 'week' ? fmtKickoff(pick.tip_time) : fmtEtTip(pick.tip_time)}` : ''}`}>
             <TeamGlyph abbr={pick.team_abbr} league={league.glyphLeague} size={16} />
             <span className="mono">{pick.position ? `${pick.position} · ` : ''}{pick.matchup}</span>
-            {pick.tip_time ? <span className="mono">· {fmtEtTip(pick.tip_time)}</span> : null}
+            {pick.tip_time ? <span className="mono">· {league.slateUnit === 'week' ? fmtKickoff(pick.tip_time) : fmtEtTip(pick.tip_time)}</span> : null}
           </div>
         </div>
       </div>

@@ -131,3 +131,14 @@
 
 .sb-lad-book { display: none !important; }
 @media (min-width: 700px) { .sb-lad-book { display: block !important; } }
+
+/* Week selector (NFL). Fixed width so the toolbar does not shift between weeks or while loading. */
+.sb-week { display: inline-flex; align-items: center; gap: 6px; }
+.sb-week-btn { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.sb-week-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.sb-week-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sb-week-label { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 92px; height: 34px; line-height: 1.15; }
+.sb-week-name { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+.sb-week-now { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); min-height: 12px; }
+.sb-week-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--accent); }
+.sb-empty-week { display: grid; gap: 12px; justify-items: center; text-align: center; }

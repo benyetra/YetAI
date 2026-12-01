@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { PowerOff } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { PredictionsError, PredictionsPaywall } from '@/components/PredictionsTable';
@@ -14,7 +14,7 @@ import { EDGE_TITLE } from '@/lib/streakDisplay';
 import { NBA_STREAK_LEAGUE, StreakLeagueProvider, useStreakLeague, type StreakLeague } from '@/lib/streakLeague';
 import { easternIso } from '@/lib/easternDate';
 import {
-  boardApiParams, buildBoardQuery, emptyKind, filterByGame, filterByPlayer, hasActiveFilters, orderPicks, parseBoardState, type BoardState,
+  boardApiParams, buildBoardQuery, emptyKind, filterByGame, filterByPlayer, hasActiveFilters, orderPicks, parseBoardState, sameWeek, weekIsPast, type BoardState, type WeekKey,
 } from '@/lib/streakBoardState';
 
 export default function StreakBoard({ league = NBA_STREAK_LEAGUE, ...props }: { onUpgrade: () => void; showGamble?: boolean; league?: StreakLeague }) {
@@ -34,6 +34,8 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [openedPick, setOpenedPick] = useState<StreakPick | null>(null);
+  // Week leagues: the API's current week, learnt from a request that named no week.
+  const [defaultWeek, setDefaultWeek] = useState<WeekKey | null>(null);
 
   // Filters replace the URL; opening a card pushes one entry so Back closes it.
   const update = useCallback(
@@ -72,11 +74,15 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
     fetchStreakRecord(30, league.apiBase).then((r) => setFallbackRecord({ days: r.days, qualified: r.tiers.qualified, near_miss: r.tiers.near_miss })).catch(() => {});
   }, [board, league.apiBase]);
 
-  // Day leagues: a board dated before today. Week leagues: an explicit week whose picks are all settled.
-  const isPast = league.slateUnit === 'week'
-    ? state.week != null && !!board && board.picks.length > 0 && board.picks.every((p) => p.result != null || p.withdrawn_reason != null)
-    : state.date < today;
-  const picks = useMemo(() => orderPicks(filterByPlayer(filterByGame(board?.picks ?? [], state.game), state.q)), [board, state.game, state.q]);
+  useEffect(() => {
+    if (league.slateUnit === 'week' && state.week == null && board && !loading && board.season != null && board.week != null) setDefaultWeek({ season: board.season, week: board.week });
+  }, [league.slateUnit, state.week, board, loading]);
+
+  // Day leagues: a board dated before today. Week leagues: every game of the week has kicked off (see weekIsPast).
+  const isPast = league.slateUnit === 'week' ? !!board && weekIsPast(board.games) : state.date < today;
+  // Typing stays responsive on long boards: the input updates now, the row filter catches up.
+  const deferredQ = useDeferredValue(state.q);
+  const picks = useMemo(() => orderPicks(filterByPlayer(filterByGame(board?.picks ?? [], state.game), deferredQ)), [board, state.game, deferredQ]);
 
   if (error instanceof StreakApiError && error.status === 403) {
     return (
@@ -116,8 +122,8 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      <StreakRecordLine record={record} linesAsOf={board?.lines_as_of ?? null} starters={board?.starters ?? ''} pastDate={isPast ? (league.slateUnit === 'week' ? board?.date ?? state.date : state.date) : null} tier={state.tab === 'all' ? 'qualified' : state.tab} anyPrice={(board?.picks ?? []).some((p) => p.price != null)} />
-      <StreakFilters state={state} board={board} onChange={update} />
+      <StreakRecordLine record={record} linesAsOf={board?.lines_as_of ?? null} starters={board?.starters ?? ''} pastDate={isPast ? (league.slateUnit === 'week' ? board?.date ?? state.date : state.date) : null} pastLabel={isPast && league.slateUnit === 'week' ? board?.week_label ?? null : null} tier={state.tab === 'all' ? 'qualified' : state.tab} anyPrice={(board?.picks ?? []).some((p) => p.price != null)} />
+      <StreakFilters state={state} board={board} onChange={update} defaultWeek={defaultWeek} />
       <div className="tabs sb-tabs" role="tablist" aria-label="Tier" style={{ justifySelf: 'start' }}>
         {tabs.map(([key, label, n]) => (
           <button
@@ -140,7 +146,13 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
           </ul>
         ) : picks.length === 0 ? (
           <div style={{ padding: 24 }}>
-            {empty === 'board' ? (
+            {empty === 'board' && league.slateUnit === 'week' && !isPast && board?.games.length === 0 && board.previous_week && (state.week == null || sameWeek(defaultWeek, { season: state.season ?? 0, week: state.week })) ? (
+              <EmptyState
+                title={`Lines for ${board.week_label ?? `Week ${board.week}`} aren't posted yet`}
+                body="Props appear here once sportsbooks post lines."
+                action={<button type="button" className="btn btn-sm" onClick={() => { const w = board.previous_week as WeekKey; update({ season: w.season, week: w.week, game: '', pick: null }); }}>See Week {board.previous_week.week}</button>}
+              />
+            ) : empty === 'board' ? (
               <EmptyState
                 title={state.tab === 'all' ? 'No props with a posted line yet' : state.tab === 'near_miss' ? `No near misses ${league.copy.slateWord}` : nothingAtAll ? `No props qualified or came close ${league.copy.slateWord}` : `No props cleared the bar ${league.copy.slateWord}`}
                 body={state.tab === 'qualified' && !nothingAtAll ? 'Check the Near Miss tab for props that fell just short.' : undefined}

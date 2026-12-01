@@ -1,4 +1,5 @@
-import type { StreakFilter, StreakPick } from '@/lib/api/streaks';
+import type { StreakDefense, StreakFilter, StreakPick } from '@/lib/api/streaks';
+import { parseApiTimestamp } from '@/lib/formatting';
 import { bookName } from '@/lib/pickQuote';
 import { fmtOdds } from '@/lib/yetai-format';
 
@@ -60,7 +61,29 @@ const VERDICT: Record<FilterChipTone, string> = {
   fallback: 'computed against the whole team (vs team), not the starter', off: 'not available', info: 'for information only',
 };
 
-export function filterChip(f: StreakFilter): FilterChip {
+/** 28 -> "28th". */
+export function ordinal(n: number): string {
+  const v = n % 100;
+  return `${n}${v >= 11 && v <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
+}
+
+/** Def chip detail: "vs soft pass D · PHI 28th of 32 · 251.3 pass yds allowed/g · 2026 to date". Parts a null `defense` lacks are omitted. */
+export function defenseText(note: string | null, defense: StreakDefense | null | undefined): string {
+  if (!defense) return note ?? '';
+  // The API note repeats the rank in parentheses ("vs soft pass D (PHI 28th)"): keep only the tier phrase.
+  const tier = (note ?? '').replace(/\s*\([^)]*\)\s*$/, '');
+  return [tier, `${defense.abbr} ${ordinal(defense.rank)} of ${defense.of}`, `${defense.value} ${defense.stat_label}`, defense.basis].filter(Boolean).join(' · ');
+}
+
+/** "Sun 1:00 PM ET" (kickoff day + time in Eastern); "—" when unknown. */
+export function fmtKickoff(iso: string | null | undefined): string {
+  const d = parseApiTimestamp(iso);
+  if (!d) return '—';
+  const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', ...o }).format(d);
+  return `${f({ weekday: 'short' })} ${f({ hour: 'numeric', minute: '2-digit', hour12: true })} ET`;
+}
+
+export function filterChip(f: StreakFilter, defense?: StreakDefense | null): FilterChip {
   const tone = TONE[f.status] ?? 'off';
   const off = tone === 'off' || f.rate == null;
   const rateText = off ? '—' : fmtRate(f.rate);
@@ -70,7 +93,8 @@ export function filterChip(f: StreakFilter): FilterChip {
   const label = tone === 'fallback' ? `${f.label}·team` : f.label;
   const sampleText = f.games > 0 ? `, ${f.hits} of ${f.games} games` : ', no games';
   const verdict = VERDICT[tone];
-  const note = f.note && tone !== 'fallback' ? ` (${f.note})` : '';
+  const noteText = f.key === 'position' && defense ? defenseText(f.note, defense) : f.note;
+  const note = noteText && tone !== 'fallback' ? ` (${noteText})` : '';
   const lowText = tone === 'low' ? `: ${f.games} of ${f.min_games} needed (min ${f.min_games})` : '';
   const ariaLabel = off
     ? `${f.label} ${verdict}${note}`
