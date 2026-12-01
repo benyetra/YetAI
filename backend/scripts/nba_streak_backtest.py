@@ -120,6 +120,9 @@ class History:
         rows = self.by_player.get(pid, [])
         return rows[: bisect_left(self._dates.get(pid, []), d)]
 
+    def team_dates(self, team_id: int) -> list:
+        return self._team_dates.get(team_id, [])
+
     def projected_five(self, team_id: int, d: date, positions) -> list:
         """The team's projected five as of ``d`` (shared with the run; rows strictly < d)."""
         return projected_five_from_history(
@@ -186,6 +189,7 @@ from app.services.etl.nba.streak_finder import (  # noqa: E402  one shared imple
     line_of_record,
     matchup_game_ids,
     projected_five_from_history,
+    stale_history,
     same_game_other_side,
 )
 
@@ -340,6 +344,15 @@ def run_days(
             cov["skipped_no_history_or_team"] += 1
             continue
         team_id = rows[-1].team_id
+        if stale_history(
+            [H.game(r) for r in rows],
+            H.team_dates(team_id),
+            d,
+            cfg.max_missed_team_games,
+        ):
+            cov["stale_history"] += 1
+            cov.setdefault("_stale", set()).add(pid)
+            continue
         from app.services.etl.nba._espn import NBA_TEAM_NAMES
 
         home, away = obs[0].home_team, obs[0].away_team
@@ -417,6 +430,7 @@ def run_days(
     n_days = (data.end - data.start).days + 1
     cov["days_no_lines"] = n_days - len(days_with_lines)
     cov["unmatched_distinct"] = len(cov.pop("_unmatched", ()))
+    cov["stale_distinct"] = len(cov.pop("_stale", ()))
     return out, cov
 
 
@@ -535,6 +549,8 @@ def build_report(args, cfg, cfg_path, rows, cov, markets, sens=None) -> str:
         f"off {pos['off']} ({_f(pos['off'] / tot, True)})",
         f"- Unmatched names (never guessed): {cov['unmatched_names']} prop-quotes, {cov['unmatched_distinct']} distinct",
         f"- Void (no box row on the day): {sum(r['result'] == 'void' for r in rows)}; ungraded (no box data that day): {sum(r['result'] == 'ungraded' for r in rows)}",
+        f"- Skipped for stale box history (team played {cfg.max_missed_team_games}+ games after the player's newest row): "
+        f"{cov['stale_history']} prop-quotes, {cov['stale_distinct']} distinct players",
         f"- Skipped: no history/team {cov['skipped_no_history_or_team']}, team not in game {cov['skipped_team_mismatch']}, "
         f"unknown opponent {cov['skipped_unknown_opponent']}, line at/after tip {cov['line_after_tip']}",
         f"- Position filter forced off because streak-data's position module is missing: {cov['position_off_module_missing']} props",

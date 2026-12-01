@@ -50,6 +50,8 @@ def test_explicit_path_not_cached(tmp_path):
         (lambda r: r.update(ladder_offsets=[1, "a"]), "ladder_offsets"),
         (lambda r: r.update(markets=["points", "dunks"]), "unknown markets"),
         (lambda r: r.update(l10_window=0), "l10_window"),
+        (lambda r: r.update(max_missed_team_games=0), "max_missed_team_games"),
+        (lambda r: r.pop("max_missed_team_games"), "max_missed_team_games"),
     ],
 )
 def test_rejects_bad_values(tmp_path, mutate, msg):

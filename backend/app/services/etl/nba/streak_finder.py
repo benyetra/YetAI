@@ -197,6 +197,19 @@ def trailing_stats(games, before: date, window: int = 5):
     )
 
 
+def stale_history(player_games, team_game_dates, before: date, max_missed: int) -> bool:
+    """True when the player's team played ``max_missed`` or more games after his newest row.
+    ``player_games``: his ``sc.Game``s; ``team_game_dates``: dates his team played (from other
+    players' box rows with his team_id). Only dates strictly before ``before`` count, and only
+    rows strictly before it. No rows at all is not 'stale' (callers handle that separately).
+    """
+    seen = [g.game_date for g in player_games if g.game_date < before]
+    if not seen:
+        return False
+    last = max(seen)
+    return sum(1 for d in set(team_game_dates) if last < d < before) >= max_missed
+
+
 def projected_five_from_history(
     games_by_player, team_id: int, before: date, positions, *, window: int = 5
 ) -> list[dict]:
@@ -340,6 +353,7 @@ def run(now: Optional[datetime] = None, *, grade: bool = True, db=None) -> dict:
             "candidates": 0,
             "unmatched_names": 0,
             "dropped_inactive": 0,
+            "stale_history": 0,
             "scored": 0,
             "qualified": 0,
             "near_miss": 0,
@@ -434,6 +448,7 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
     ids = sorted({pid_of[c.key] for c in live} | set(actives))
     hist: dict[int, list[sc.Game]] = defaultdict(list)
     starters_idx: dict[tuple, list] = defaultdict(list)
+    team_dates: dict[int, set] = defaultdict(set)
     for row in (
         db.query(*_columns())
         .filter(R.player_id.in_(ids), R.game_date >= hist_start, R.game_date < today)
@@ -441,6 +456,8 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
     ):
         g = _game(row)
         hist[row[1]].append(g)
+        if g.team_id is not None:
+            team_dates[g.team_id].add(g.game_date)
         if g.started and g.team_id is not None:
             starters_idx[(g.game_date, g.team_id)].append((row[1], g))
 
@@ -596,8 +613,22 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
 
     # ---- score
     rows: list[dict] = []
+    stale: dict[int, str] = {}
     for c in live:
         pid = pid_of[c.key]
+        if pid in stale:
+            continue
+        games = hist.get(pid, [])
+        if games and stale_history(
+            games,
+            team_dates.get(
+                max(games, key=lambda g: (g.game_date, g.game_id)).team_id, ()
+            ),
+            today,
+            cfg.max_missed_team_games,
+        ):
+            stale[pid] = c.first.player_name or actives[pid].player_name
+            continue
         tn = tonight_for(pid, c.first.home_team)
         if tn is None:
             logger.info("streak finder: venue unknown for player %s; skipped", pid)
@@ -662,6 +693,13 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
                 withdrawn_reason=None,
                 config_version=cfg.config_version,
             )
+        )
+    out["stale_history"] = len(stale)
+    if stale:
+        logger.warning(
+            "streak finder: %d players skipped, box history stale (ETL gap?): %s",
+            len(stale),
+            sorted(stale.values()),
         )
     out["scored"] = len(rows)
     out["qualified"] = sum(r["tier"] == "qualified" for r in rows)

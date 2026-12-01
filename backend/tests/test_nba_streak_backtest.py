@@ -231,3 +231,18 @@ def test_matchup_games_found_without_api_game_ids_via_the_shared_helper():
         tuple(r[k] for k in key) for r in a
     ]
     assert b[0]["position_status"] == "pass" and b[0]["position_games"] > 0
+
+
+def test_stale_history_is_skipped_and_counted():
+    db = make_db()
+    # Bos Player0's box rows stop; his team keeps playing >= max_missed games
+    cut = LAST - timedelta(days=CFG.max_missed_team_games + 4)
+    db.query(RecentGames).filter(
+        RecentGames.player_id == 1, RecentGames.game_date > cut
+    ).delete()
+    db.commit()
+    rows, cov = run(db)
+    assert rows == [] and cov["stale_history"] == 3 and cov["stale_distinct"] == 1
+    assert "Skipped for stale box history" in bt.build_report(
+        args(), CFG, "cfg", rows, cov, ["points"]
+    )

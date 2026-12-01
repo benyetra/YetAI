@@ -36,6 +36,7 @@ class StreakConfig:
     min_games: Mapping[str, int]
     history_seasons: int
     l10_window: int
+    max_missed_team_games: int
     position_filter_enabled: bool
     default_book: str
     position_overrides: Mapping[str, str]
@@ -116,6 +117,7 @@ def _parse(raw: dict) -> StreakConfig:
         min_games=dict(mg),
         history_seasons=_pos_int(raw, "history_seasons"),
         l10_window=_pos_int(raw, "l10_window"),
+        max_missed_team_games=_pos_int(raw, "max_missed_team_games"),
         position_filter_enabled=enabled,
         default_book=book,
         position_overrides=dict(overrides),

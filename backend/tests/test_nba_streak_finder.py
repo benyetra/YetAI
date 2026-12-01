@@ -331,7 +331,9 @@ def test_all_tiers_are_saved(w):
         2, "Bob Beta", stats={"points": 10.0}
     )  # under hits, over never: both sides scored
     w.line("Bob Beta", line=20.5)
-    w.player(3, "Cy Gamma", stats={"points": 10.0}, n=3)  # too little history
+    w.player(
+        3, "Cy Gamma", stats={"points": 10.0}, n=3, first=date(2026, 11, 6)
+    )  # too little history
     w.line("Cy Gamma", line=20.5)
     r = w.run(grade=False)
     tiers = {p.player_id: p.tier for p in w.picks()}
@@ -930,3 +932,42 @@ def test_projected_five_skips_a_player_who_missed_the_teams_last_three_games():
     # two games missed is still within the window
     five = [p["player_id"] for p in sf.projected_five_from_history(gs, 10, day(7), {})]
     assert 1 in five
+
+
+# ----------------------------------------------------------------------------- stale history
+
+
+def _stale_inputs(missed):
+    mine = [
+        _g(game_id=i, game_date=date(2026, 11, 1 + i)) for i in range(3)
+    ]  # last: Nov 3
+    team = [date(2026, 11, d) for d in (1, 2, 3)] + [
+        date(2026, 11, 4 + k) for k in range(missed)
+    ]
+    return mine, team
+
+
+@pytest.mark.parametrize("missed,want", [(4, False), (5, True), (6, True)])
+def test_stale_history_boundary(missed, want):
+    mine, team = _stale_inputs(missed)
+    assert sf.stale_history(mine, team, date(2026, 12, 1), 5) is want
+
+
+def test_stale_history_ignores_dates_and_rows_on_or_after_before():
+    mine, team = _stale_inputs(5)
+    before = date(2026, 11, 8)  # team dates Nov 4..8: only Nov 4..7 (4) count
+    assert sf.stale_history(mine, team, before, 5) is False
+    late = mine + [_g(game_id=9, game_date=date(2026, 11, 20))]  # row after: ignored
+    assert sf.stale_history(late, team, date(2026, 11, 9), 5) is True
+    assert sf.stale_history([], team, before, 5) is False
+
+
+def test_run_skips_and_counts_stale_history(w, caplog):
+    _basic(w)  # Ann: rows to Nov 12, current
+    w.player(2, "Stale Sam", n=4)  # rows stop Oct 27; teammate Ann played 8 more games
+    w.line("Stale Sam")
+    with caplog.at_level("WARNING"):
+        r = w.run(grade=False)
+    assert r["stale_history"] == 1 and r["scored"] == 1
+    assert {p.player_id for p in w.picks()} == {1}
+    assert "Stale Sam" in caplog.text

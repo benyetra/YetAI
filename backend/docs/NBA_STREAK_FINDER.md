@@ -30,6 +30,10 @@ Rules worth knowing:
 - A filter with 0 games in scope (e.g. first back-to-back of the season tonight) makes the prop tier `none`.
 - Withdrawn reasons emitted: `line_moved`, `ruled_out`, `no_line`, `no_longer_qualifies`. `postponed` is not emitted (no reliable signal in append-only snapshots); grading voids picks for postponed games (no box row).
 
+- **Stale-history guard.** Before scoring, a player is skipped when his team has played `max_missed_team_games` (5) or more games after his newest box row. Team game dates come from other players' box rows that carry his `team_id`, strictly before today. Run and backtest share `streak_finder.stale_history`. A player with no rows is handled separately (no history = no pick).
+  - The run counts these as `stale_history` and logs their names at WARNING. **A nonzero `stale_history` signals an ETL gap**: the box ETL silently stopped storing that player (name resolution, team mapping), so his history is frozen and his picks would later void. Check the box ETL for those names before trusting the board.
+  - Known, deliberate cost: a player returning from a real absence of 5+ team games is skipped until his first game back is stored.
+
 Tiers: **Qualified** = all five at or above `pass_bar` with enough games and no vs-team fallback.
 **Near Miss** = exactly one of: one filter at 80-90% (`rate_short`); one filter short of its minimum games
 (`low_sample`); the position filter on the vs-team fallback at 90%+ (`team_fallback`); L10 at 8/10 (`l10_8of10`).
@@ -50,6 +54,7 @@ Rank: lowest filter rate desc, then edge (lowest rate minus implied probability 
 | `min_games.rest_b2b` / `rest_rested` | 3 / 5 | rest filter, per state |
 | `history_seasons` | 3 | this season plus two earlier |
 | `l10_window` | 10 | games in the L10 filter |
+| `max_missed_team_games` | 5 | stale-history guard: team games after the player's newest row at which he is skipped |
 | `position_filter_enabled` | true | false = four-filter mode, position status `off` |
 | `default_book` | `fanduel` | line of record |
 | `position_overrides` | `{}` | `{player_id: slot}` manual slot fixes |
