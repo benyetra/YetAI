@@ -173,6 +173,7 @@ def _process_day(target_date: date) -> tuple[int, int]:
     games = games_data["response"]
     added = 0
     updated = 0
+    touched_days: set[date] = set()
 
     db = SessionLocal()
     try:
@@ -190,6 +191,7 @@ def _process_day(target_date: date) -> tuple[int, int]:
                 continue
             game_id = game["id"]
             game_day = game_eastern_date(game, target_date)
+            touched_days.add(game_day)
             home_api_id = (game.get("teams", {}).get("home") or {}).get("id")
             away_api_id = (game.get("teams", {}).get("visitors") or {}).get("id")
 
@@ -262,7 +264,7 @@ def _process_day(target_date: date) -> tuple[int, int]:
         # Streak Finder context (team_id where the payload had none, started, days_rest)
         # for the rows just written; game_eastern_date can file a game the day before.
         try:
-            fill_game_context(db, since=target_date - timedelta(days=1))
+            fill_game_context(db, dates=touched_days)
         except Exception:
             db.rollback()
             logger.exception("update_recent_games: game context fill failed")

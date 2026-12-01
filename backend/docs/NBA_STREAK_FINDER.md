@@ -71,6 +71,8 @@ Never hard-code a threshold elsewhere; change the file and bump `config_version`
 | `admin` | runs | admins only; others get the same 404 |
 | `1` / `true` / `all` | runs | paid tiers (403 free tier); admins always |
 
+Anonymous callers get 401 whatever the flag says (auth runs before the flag check, so the flag is not revealed); the 404 only reaches authenticated users.
+
 Frontend link: `NEXT_PUBLIC_NBA_STREAK_FINDER_UI` (off by default; admins always see the link).
 One function, `streak_flag()` in `streak_config.py`, serves the task and the API.
 
@@ -86,7 +88,8 @@ One function, `streak_flag()` in `streak_config.py`, serves the task and the API
 - `GET /{pick_id}` card: pick, game log, ladder, matchup games.
 - `GET /record?days=30` graded record by tier and market.
 
-Board and record responses are cached (`cache_service`, keyed by date + latest `run_at`, 5 min TTL backstop).
+Routes are plain `def` (threadpool, like predictions). Responses use a per-process TTL cache (5 min): board keyed by date + latest `run_at` + filters; record keyed by days + end date, and the board's 30-day header reuses the `days=30` record entry. The record query loads only the columns it needs.
+The card's `rank` is the board's rank for that pick (same newest-row-per-(player, market) set at the date's latest run, same ordering, one light column query); lines/ladder prices read snapshots through `streak_config.odds_market` (internal market -> Odds API key).
 Full shapes: `docs/api/openapi*.json`.
 
 ## Grading and the record
@@ -118,7 +121,7 @@ after the migrations succeed (same mechanism as #191; see `docs/build-2026-11-18
 1. Merge via the deploy workflow; confirm the `migrate` job log shows `alembic current` =
    `20261130_nba_streak_picks` (adds `pred_recent_games` columns `team_id`, `started`, `days_rest`,
    `position`, and the `pred_nba_streak_picks` table).
-2. Backfill the context columns: `PYTHONPATH=. python scripts/nba_streak_backfill.py` (dry run, default), then `--apply` (optionally `--since YYYY-MM-DD`).
+2. Backfill the context columns: `PYTHONPATH=. python scripts/nba_streak_backfill.py` (dry run, default), then `--apply` (optionally `--since YYYY-MM-DD`). It fills NULL columns only, so a stored value never moves and reruns change 0 rows; `--recompute` (with `--apply`) rewrites values that differ. The ETL fill is scoped to the dates it just wrote.
 3. Set `NBA_STREAK_FINDER_ENABLED=admin`; deploy.
 4. Check the board as an admin by 11:00 ET: games present, lines recent, positions/starters sensible, no unmatched-name spike in logs.
 5. Once enough days have accumulated, backtest on prod snapshots (below). Review the record endpoint honestly; do not tune to it.

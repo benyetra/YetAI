@@ -221,16 +221,19 @@ def _has_position(row: dict) -> bool:
     return bool((row["position"] or "").strip())
 
 
-def compute_context(rows: Iterable[dict]) -> dict[Any, dict]:
+def compute_context(rows: Iterable[dict], keep_stored: bool = True) -> dict[Any, dict]:
     """{row id: {"team_id", "started", "days_rest"}} for every row, from the rows alone.
 
     Rows need: id, player_id, game_date, opponent_team_id, home_game, api_game_id, team_id,
-    minutes, position. Only a stored ``team_id`` on a row with an api_game_id (written from
-    the payload, or from the other side of that game) is an anchor; a team derived for an older
-    row is worked out again each run, so the answer depends on the payload rows alone and a
-    wrong pairing can be corrected by later data.
+    minutes, position. Every stored ``team_id`` is an anchor, so a team-game's rows group the
+    same way whatever window was loaded (a team derived from neighbours and votes would shift
+    with the window and flip ``started``). ``keep_stored=False`` (recompute) anchors only
+    payload teams, those on rows with an api_game_id, and works the rest out again.
     """
-    rows = [r if r["api_game_id"] is not None else {**r, "team_id": None} for r in rows]
+    rows = [
+        r if keep_stored or r["api_game_id"] is not None else {**r, "team_id": None}
+        for r in rows
+    ]
     teams = _resolve_teams(rows)
     # Derived teams can anchor more pairings: repeat until a pass changes nothing.
     for _ in range(MAX_PASSES):
@@ -269,20 +272,32 @@ def compute_context(rows: Iterable[dict]) -> dict[Any, dict]:
     }
 
 
-def _changes(rows: list[dict], computed: dict[Any, dict], since: date | None):
-    """Per-row updates (only values that differ) for rows in the write window."""
+def _changes(
+    rows: list[dict],
+    computed: dict[Any, dict],
+    since: date | None,
+    recompute: bool = False,
+    dates: set[date] | None = None,
+):
+    """Per-row updates for rows in the write window.
+
+    Default: only NULL columns are filled, so a value, once written, never moves.
+    recompute: every value that differs is rewritten (a computed NULL never erases one).
+    """
     updates: list[dict] = []
     for r in rows:
         if since is not None and r["game_date"] < since:
             continue
+        if dates is not None and r["game_date"] not in dates:
+            continue
         new, upd = computed[r["id"]], {}
-        # Never erase a team (a run with ``since`` sees less history than a full one), and
-        # never replace one that came with the game's api_game_id.
-        if new["team_id"] is not None and new["team_id"] != r["team_id"]:
-            if r["team_id"] is None or r["api_game_id"] is None:
-                upd["team_id"] = new["team_id"]
-        for col in ("started", "days_rest"):
-            if new[col] != r[col]:
+        for col in ("team_id", "started", "days_rest"):
+            if new[col] is None or new[col] == r[col]:
+                continue
+            # A payload team (row has an api_game_id) is never replaced.
+            if recompute and not (col == "team_id" and r[col] and r["api_game_id"]):
+                upd[col] = new[col]
+            elif r[col] is None:
                 upd[col] = new[col]
         if upd:
             updates.append({"id": r["id"], **upd})
@@ -317,23 +332,71 @@ _COLUMNS = (
 )
 
 
-def fill_game_context(db, since: date | None = None, dry_run: bool = False) -> dict:
-    """Fill team_id / started / days_rest where they are missing or stale. Idempotent.
+def _load_rows(db, since: date | None, dates: set[date] | None) -> list[dict]:
+    """Rows needed for the fill. ``dates``: the touched date range plus each of its players'
+    previous row (for days_rest and votes) instead of whole seasons."""
+    from sqlalchemy import func
+
+    from app.models.predictions_models import RecentGames as R
+
+    cols = tuple(getattr(R, c) for c in _COLUMNS)
+    if dates is not None:
+        if not dates:
+            return []
+        lo, hi = min(dates), max(dates)
+        rows = db.query(*cols).filter(R.game_date.between(lo, hi)).all()
+        players = sorted({r.player_id for r in rows})
+        for i in range(0, len(players), CHUNK // 2):
+            ids = players[i : i + CHUNK // 2]
+            prev = (
+                db.query(R.player_id, func.max(R.game_date).label("d"))
+                .filter(R.player_id.in_(ids), R.game_date < lo)
+                .group_by(R.player_id)
+                .subquery()
+            )
+            rows += (
+                db.query(*cols)
+                .join(
+                    prev, (R.player_id == prev.c.player_id) & (R.game_date == prev.c.d)
+                )
+                .all()
+            )
+    else:
+        query = db.query(*cols)
+        if since is not None:
+            query = query.filter(R.game_date >= season_opener(since))
+        rows = query.all()
+    return [dict(zip(_COLUMNS, row)) for row in rows]
+
+
+def fill_game_context(
+    db,
+    since: date | None = None,
+    dry_run: bool = False,
+    recompute: bool = False,
+    dates: Iterable[date] | None = None,
+) -> dict:
+    """Fill NULL team_id / started / days_rest. Idempotent; a stored value never moves.
 
     Rows from the opening night of ``since``'s season are loaded (a team-game or a rest gap
-    needs its neighbours) but only rows with game_date >= since are written. dry_run counts
-    the same changes and writes nothing.
+    needs its neighbours) but only rows with game_date >= since are written. ``dates``
+    (the ETL's touched dates) loads and writes only that date range, plus each player's
+    previous row. recompute=True rewrites values that differ, not just NULLs. dry_run
+    counts the same changes and writes nothing.
     """
     from app.models.predictions_models import RecentGames
 
-    query = db.query(*(getattr(RecentGames, c) for c in _COLUMNS))
-    if since is not None:
-        query = query.filter(RecentGames.game_date >= season_opener(since))
-    rows = [dict(zip(_COLUMNS, row)) for row in query.all()]
-    computed = compute_context(rows)
-    updates = _changes(rows, computed, since)
+    date_set = set(dates) if dates is not None else None
+    rows = _load_rows(db, since, date_set)
+    computed = compute_context(rows, keep_stored=not recompute)
+    updates = _changes(rows, computed, since, recompute, date_set)
 
-    window = [r for r in rows if since is None or r["game_date"] >= since]
+    window = [
+        r
+        for r in rows
+        if (since is None or r["game_date"] >= since)
+        and (date_set is None or r["game_date"] in date_set)
+    ]
     result = {
         "rows": len(rows),
         "team_id": sum("team_id" in u for u in updates),
@@ -344,6 +407,7 @@ def fill_game_context(db, since: date | None = None, dry_run: bool = False) -> d
             for r in window
         ),
         "dry_run": dry_run,
+        "recompute": recompute,
         "by_season": _coverage(rows, computed),
     }
     if not dry_run:
