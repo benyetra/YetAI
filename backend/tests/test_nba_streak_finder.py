@@ -1305,3 +1305,22 @@ def test_grade_board_and_record_all_use_the_published_line(w, monkeypatch):  # A
         for t in api.TIERS
     }
     assert live["qualified"] == 2
+
+
+def test_sticky_copy_refreshes_warnings_but_nothing_published(w):  # r5
+    _basic(w)
+    w.run(grade=False)
+    first = w.pick(1)
+    assert first.warnings == []
+    w.injury(1, "questionable", "Knee - minutes restriction")
+    w.run(LATER, grade=False)
+    p = w.pick(1, run_at=LATER.replace(second=0))
+    assert p.warnings == ["questionable", "minutes_restriction"]
+    assert (p.tier, p.side, p.line, p.price, p.book, p.rank_score) == (
+        first.tier,
+        first.side,
+        first.line,
+        first.price,
+        first.book,
+        first.rank_score,
+    )

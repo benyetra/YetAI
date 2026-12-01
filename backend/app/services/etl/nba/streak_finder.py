@@ -825,6 +825,10 @@ def _build(db, now_utc: datetime, today: date, cfg, out: dict) -> None:
                 None if c is None or gone else _current_price(c, p.book, p.side)
             ),
         )
+        if cur is not None:
+            row["warnings"] = cur[
+                "warnings"
+            ]  # warnings track today's injury report, nothing else
         if shown and not flipped:
             row["withdrawn_reason"] = None
             sticky.append(row)
@@ -885,10 +889,21 @@ def _out(inj: dict, pid: int) -> bool:
 
 
 _GRADE_COLS = (
-    "id", "game_date", "player_id", "player_name", "team_id", "opponent_team_id", "market",
+    "id", "game_date", "player_id", "player_name", "team_id", "api_game_id", "opponent_team_id",
+    "market",
     "side", "line", "price", "book", "result", "actual_value", "graded_at", "closing_line",
     "closing_price", "line_clv", "prob_clv",
 )  # fmt: skip
+
+
+def _pick_row(p, rows: list):
+    """The player-date box row for the pick's game: api_game_id when both sides know it, else the
+    row with the most minutes (a 0-minute stub beside the real row must not void the pick).
+    """
+    if p.api_game_id is not None:
+        same = [r for r in rows if r[_GAME_COLS.index("api_game_id")] == p.api_game_id]
+        rows = same or rows
+    return max(rows, key=lambda r: r[_GAME_COLS.index("minutes")] or 0, default=None)
 
 
 def _grade(db, today: date) -> dict:
@@ -924,7 +939,7 @@ def _grade(db, today: date) -> dict:
     now = datetime.now(timezone.utc)
     for p in picks:
         mine = box.get((p.player_id, p.game_date), [])
-        row = mine[0] if mine else None
+        row = _pick_row(p, mine)
         if row is not None and not row[_GAME_COLS.index("minutes")]:
             row = None  # a 0-minute row is a did-not-play: the book voids the prop
             dnp = True

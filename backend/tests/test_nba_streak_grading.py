@@ -250,3 +250,39 @@ def test_grading_never_loads_the_json_of_unshown_rows(db):
         q for q in seen if "FROM pred_nba_streak_picks" in q and "SELECT" in q
     ][0]
     assert "filters" not in grade_sql and "warnings" not in grade_sql
+
+
+@pytest.fixture
+def dup_db():
+    """Like ``db`` but pred_recent_games without its unique constraints, to model ETL duplicates."""
+    from sqlalchemy import MetaData, UniqueConstraint
+
+    engine = create_engine("sqlite://")
+    for t in (StreakPick, OddsLineSnapshot):
+        t.__table__.create(engine)
+    t = RecentGames.__table__.to_metadata(MetaData())
+    for c in [c for c in t.constraints if isinstance(c, UniqueConstraint)]:
+        t.constraints.discard(c)
+    t.create(engine)
+    s = sessionmaker(bind=engine)()
+    yield s
+    s.close()
+
+
+def test_zero_minute_stub_beside_the_real_row_does_not_void(dup_db):
+    db = dup_db
+    _pick(db, 40, "over")
+    _box(db, 40, 0, minutes=0)  # stub first
+    _box(db, 40, 25, minutes=30.0)
+    sf.grade(db, today=TODAY)
+    p = _by(db, 40)
+    assert (p.result, p.actual_value) == ("hit", 25)
+
+
+def test_pick_game_row_wins_by_api_game_id(dup_db):
+    db = dup_db
+    _pick(db, 41, "over", api_game_id=7)
+    _box(db, 41, 10, minutes=40.0, api_game_id=8)  # other game, more minutes
+    _box(db, 41, 25, minutes=20.0, api_game_id=7)
+    sf.grade(db, today=TODAY)
+    assert _by(db, 41).actual_value == 25
