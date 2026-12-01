@@ -165,3 +165,13 @@ def test_regrade_changes_nothing(db):
     assert [
         (p.result, p.actual_value, p.graded_at) for p in db.query(StreakPick)
     ] == snap
+
+
+@pytest.mark.parametrize("minutes", [0.0, None])
+def test_a_zero_minute_box_row_is_void_not_a_miss(db, minutes):
+    # the book voids a player prop when he does not play; a 0-minute row must not grade as an Over miss
+    _pick(db, 1)
+    _box(db, 1, 0, minutes=minutes)
+    r = sf.grade(db, TODAY)
+    p = _by(db, 1)
+    assert (p.result, p.actual_value, r["void"]) == ("void", None, 1)

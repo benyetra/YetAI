@@ -668,6 +668,8 @@ def _grade(db, today: date) -> dict:
         mine = box.get((p.player_id, p.game_date), [])
         row = next((r for r in mine if p.api_game_id and r[3] == p.api_game_id), None)
         row = row or (mine[0] if mine else None)
+        if row is not None and not row[_GAME_COLS.index("minutes")]:
+            row = None  # a 0-minute row is a did-not-play: the book voids the prop
         if row is None:
             if p.game_date in days_with_box:
                 p.result, p.graded_at = "void", now
