@@ -19,6 +19,7 @@ from sqlalchemy import (
     Integer,
     JSON,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -1227,6 +1228,11 @@ class RecentGames(Base):
     home_game = Column(Boolean, nullable=True)  # True if home game, False if away
     # API-Sports game id: identifies the game regardless of which date it was filed under
     api_game_id = Column(Integer, nullable=True)
+    # Streak Finder context (migration 20261130_recent_games_streak_cols)
+    team_id = Column(Integer, nullable=True)  # NBA.com id of the player's team
+    started = Column(Boolean, nullable=True)
+    days_rest = Column(SmallInteger, nullable=True)  # NULL: first row / new season
+    position = Column(String(8), nullable=True)  # raw API-Sports `pos`
 
     # Advanced metrics
     true_shooting_percentage = Column(Float, nullable=True)
