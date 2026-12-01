@@ -191,7 +191,7 @@ export const ladderLabel = (line: number, market?: string): string => {
   return `${n}+ ${n === 1 ? 'TD' : 'TDs'}`;
 };
 
-export function ladderRows(ladder: StreakLadderStep[], market?: string): LadderRow[] {
+export function ladderRows(ladder: StreakLadderStep[], market?: string, nowLabel = 'Today'): LadderRow[] {
   return [...ladder]
     .sort((a, b) => a.offset - b.offset)
     .map((s) => {
@@ -209,7 +209,7 @@ export function ladderRows(ladder: StreakLadderStep[], market?: string): LadderR
         priceOnly: s.price != null ? fmtOdds(s.price) : null,
         bookText: s.price != null && s.book ? bookLabel(s.book) : null,
         sample,
-        text: `${market === 'anytime_td' ? ladderLabel(s.line, market) : `Line ${s.line}`}${s.offset === 0 ? ' (today)' : ''}: ${fmtRate(rate)} · ${sample}${price ? ` · ${price}` : ' · no price'}`,
+        text: `${market === 'anytime_td' ? ladderLabel(s.line, market) : `Line ${s.line}`}${s.offset === 0 ? ` (${nowLabel.toLowerCase()})` : ''}: ${fmtRate(rate)} · ${sample}${price ? ` · ${price}` : ' · no price'}`,
       };
     });
 }

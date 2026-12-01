@@ -24,6 +24,7 @@ describe('NFL card helpers', () => {
     expect(rows[1].priceOnly).toBeNull();
     expect(rows[1].text).toContain('no price');
   });
+  it('NFL ladder readout says this week, not today', () => expect(ladderRows(td.ladder, 'anytime_td', 'This week').find((r) => r.text.includes('('))!.text).toContain('(this week)'));
   it('yardage ladder keeps numeric lines', () => expect(ladderRows(yds.ladder)[0].label).toBe(String(yds.ladder[0].line)));
   it('week ticks and snap readout', () => {
     const rows = seasonRows(yds.game_log, 'all');

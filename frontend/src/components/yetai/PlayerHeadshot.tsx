@@ -8,8 +8,10 @@ export function headshotUrl(playerId: number): string {
   return `https://cdn.nba.com/headshots/nba/latest/260x190/${playerId}.png`;
 }
 
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+export function initials(name: string): string {
+  // Generational suffixes are not surnames: "Marvin Mims Jr." -> "MM".
+  const all = name.trim().split(/\s+/).filter(Boolean);
+  const parts = all.length > 2 ? all.filter((p, i) => i === 0 || !/^(jr|sr|ii|iii|iv|v)\.?$/i.test(p)) : all;
   if (!parts.length) return '?';
   const first = parts[0][0];
   const last = parts.length > 1 ? parts[parts.length - 1][0] : '';

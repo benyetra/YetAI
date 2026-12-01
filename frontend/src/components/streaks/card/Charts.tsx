@@ -248,7 +248,7 @@ function TodayTag({ x, y, width, index, today, label }: { x?: number | string; y
 
 export function LadderChart({ ladder, side = 'over', market }: { ladder: StreakLadderStep[]; side?: 'over' | 'under'; market?: string }) {
   const league = useStreakLeague();
-  const rows = ladderRows(ladder, market);
+  const rows = ladderRows(ladder, market, league.copy.ladderNow);
   const [sel, setSel] = useState<string | null>(null);
   const reduced = usePrefersReducedMotion();
   const anyPrice = rows.some((r) => r.priceOnly != null);

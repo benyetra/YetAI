@@ -114,7 +114,7 @@ export const NFL_STREAK_LEAGUE: StreakLeague = {
   copy: {
     paywallTitle: 'Streak Finder is a PRO feature',
     paywallBody: "Rules-based NFL props that clear 90% on five filters, with the sample behind every number. Upgrade to see this week's board.",
-    subtitle: "A rules-based filter: five hit-rate checks against this week's line. NFL samples are small, so each is shown.",
+    subtitle: "A rules-based filter: five hit-rate checks against the posted line. NFL samples are small, so every sample size is shown.",
     slateWord: 'this week',
     pastSlateWord: 'that week',
     excludedLabel: 'Under 25% snaps (not counted)',

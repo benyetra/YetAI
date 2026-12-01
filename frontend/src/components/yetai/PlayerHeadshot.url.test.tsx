@@ -28,3 +28,13 @@ describe('PlayerHeadshot URL mode', () => {
     expect([el.tagName, el.textContent]).toEqual(['SPAN', 'CL']);
   });
 });
+
+import { initials } from './PlayerHeadshot';
+describe('initials', () => {
+  it('skips generational suffixes', () => {
+    expect(initials('Marvin Mims Jr.')).toBe('MM');
+    expect(initials('Michael Pittman Jr.')).toBe('MP');
+    expect(initials('Kenneth Walker III')).toBe('KW');
+    expect(initials('LeBron James')).toBe('LJ');
+  });
+});
