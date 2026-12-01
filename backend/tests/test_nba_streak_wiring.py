@@ -67,9 +67,9 @@ def test_task_returns_error_dict_when_run_raises(monkeypatch):
 def test_one_head_and_chain():
     script = ScriptDirectory.from_config(Config(str(BACKEND / "alembic.ini")))
     assert script.get_heads() == [REV]
-    assert script.get_revision(REV).down_revision == "20261130_recent_games_streak_cols"
+    assert script.get_revision(REV).down_revision == "20261130_recent_games_streak"
     assert (
-        script.get_revision("20261130_recent_games_streak_cols").down_revision
+        script.get_revision("20261130_recent_games_streak").down_revision
         == "20261118_game_best_price"
     )
 

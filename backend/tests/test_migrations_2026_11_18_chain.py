@@ -33,6 +33,10 @@ def test_one_head_and_the_chain_order():
     # One head; the consensus-price migration is the one revision after this chain
     # (later builds stack on top of it, so the head itself is not pinned here).
     assert len(script.get_heads()) == 1
+    # alembic_version.version_num is varchar(32) in production; a longer id only
+    # fails there (sqlite does not enforce the length).
+    too_long = [r.revision for r in script.walk_revisions() if len(r.revision) > 32]
+    assert too_long == []
     assert script.get_revision("20261118_game_best_price").down_revision == CHAIN[-1]
     downs = [script.get_revision(r).down_revision for r in CHAIN]
     assert downs == ["20261115_fair_price_shadow", *CHAIN[:-1]]
