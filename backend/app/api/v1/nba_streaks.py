@@ -562,7 +562,9 @@ def _build_card(db: Session, pick: StreakPick) -> dict:
         pick.game_date,
         _latest_run(db, pick.game_date) or pick.run_at,
     )
-    rank = dict((r.id, k) for r, k in _order_and_rank(same)).get(pick.id)
+    rank = dict(((r.player_id, r.market), k) for r, k in _order_and_rank(same)).get(
+        (pick.player_id, pick.market)
+    )
 
     stored = {f.get("key"): set(f.get("game_ids") or []) for f in pick.filters or []}
     used = set().union(*stored.values()) if stored else set()

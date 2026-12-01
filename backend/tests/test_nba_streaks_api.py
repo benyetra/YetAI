@@ -1018,3 +1018,16 @@ def test_void_result_passes_through_and_is_excluded_from_the_record(env):
     assert sorted(p["result"] for p in body["picks"]) == ["hit", "void"]
     tier = env.get("/record", days=30).json()["tiers"]["qualified"]
     assert (tier["picks"], tier["hits"]) == (1, 1)
+
+
+def test_card_of_an_earlier_runs_row_ranks_like_the_prop_on_the_board(env):  # r4
+    """Every run writes a new row per published prop; a link to an earlier run's id still gets
+    the prop's board rank."""
+    _seed_board(env)
+    old = {(p["player_id"], p["market"]): p["id"] for p in _board(env)["picks"]}
+    env.pick(player_id=2, market="assists", side="under", rank_score=40, run_at=R2,
+             team_id=NYK, opponent_team_id=BOS, is_home=True)  # fmt: skip
+    board = {(p["player_id"], p["market"]): p for p in _board(env)["picks"]}
+    key = (2, "assists")
+    assert key in old and board[key]["id"] != old[key]
+    assert env.get(f"/{old[key]}").json()["pick"]["rank"] == board[key]["rank"]
