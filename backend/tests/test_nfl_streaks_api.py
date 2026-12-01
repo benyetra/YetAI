@@ -803,3 +803,21 @@ def test_fixture_key_sets_match_endpoints(env):
         fx["card_receiving"]["matchup_games"][0]
     )
     assert set(env.get("/record").json()) == set(fx["record"])
+
+
+def test_card_matchup_games_find_the_rams_stored_as_la(env):
+    """The table keeps nflverse's 'LA'; picks store the normalised 'LAR'. The card must bridge it."""
+    for wk, d, val in ((3, date(2026, 9, 27), 80), (5, date(2025, 10, 5), 60)):
+        env.db.add(
+            NFLPlayerGame(
+                player_id="00-1", season=2026 if wk == 3 else 2025, week=wk, game_date=d,
+                team="DAL", opponent="LA", is_home=True, days_rest=7, receiving_yards=val,
+                offense_pct=0.8, position="WR",
+            )
+        )  # fmt: skip
+    env.db.commit()
+    pick = env.pick(opponent="LAR")
+    card = env.get(f"/{pick.id}").json()
+    assert [m["value"] for m in card["matchup_games"]] == [60, 80]
+    assert {m["opponent_abbr"] for m in card["matchup_games"]} == {"LAR"}
+    assert {g["opponent_abbr"] for g in card["game_log"]} == {"LAR"}

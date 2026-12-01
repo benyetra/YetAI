@@ -539,7 +539,7 @@ def _build_card(db: Session, pick: NFLStreakPick) -> dict:
                 "date": g.game_date.isoformat(),
                 "season": scoring.season_label(g.season),
                 "week": g.week,
-                "opponent_abbr": g.opponent,
+                "opponent_abbr": streak_finder._abbr(g.opponent),
                 "is_home": g.is_home,
                 "days_rest": g.days_rest,
                 "minutes": None,
@@ -576,7 +576,7 @@ def _build_card(db: Session, pick: NFLStreakPick) -> dict:
             "date": g.game_date.isoformat(),
             "season": scoring.season_label(g.season),
             "week": g.week,
-            "opponent_abbr": g.opponent,
+            "opponent_abbr": streak_finder._abbr(g.opponent),
             "value": _num(scoring.stat_value(g, pick.market)),
             "snap_pct": _r3(g.snap_pct),
             "result": _result(g, pick),
@@ -594,12 +594,14 @@ def _build_card(db: Session, pick: NFLStreakPick) -> dict:
 def _vs_opponent(db: Session, pick: NFLStreakPick) -> list[scoring.Game]:
     if not pick.opponent:
         return []
+    # the table keeps nflverse's "LA"; the pick stores the normalised "LAR"
+    spellings = {pick.opponent, "LA" if pick.opponent == "LAR" else pick.opponent}
     return [
         scoring.Game.from_row(r)
         for r in db.query(NFLPlayerGame)
         .filter(
             NFLPlayerGame.player_id == pick.player_id,
-            NFLPlayerGame.opponent == pick.opponent,
+            NFLPlayerGame.opponent.in_(spellings),
             NFLPlayerGame.game_date < pick.game_date,
         )
         .order_by(NFLPlayerGame.game_date, NFLPlayerGame.id)
