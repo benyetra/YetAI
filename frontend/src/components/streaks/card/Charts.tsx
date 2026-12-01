@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import type { StreakGameLogEntry, StreakLadderStep, StreakPick } from '@/lib/api/streaks';
+import { Bar, BarChart, Cell, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import type { StreakFilter, StreakGameLogEntry, StreakLadderStep, StreakPick } from '@/lib/api/streaks';
 import { PASS_RATE, fmtRate } from '@/lib/streakDisplay';
 import ChartFrame, { Legend, ScrollRegion, usePrefersReducedMotion } from './ChartFrame';
 import {
-  TONE_FILL, seasonFilterOptions, barFill, highlightCount, ladderRows, last10Rows, seasonRows,
+  MIN_BAR_PX, TONE_FILL, seasonFilterOptions, barFill, highlightCount, ladderRows, last10Rows, seasonRows,
   type GameRow, type SeasonFilterKey,
 } from './chartData';
 
@@ -17,7 +17,8 @@ const LINE_COLOR = 'var(--text)';
 function Tip({ active, payload, onActive }: { active?: boolean; payload?: { payload: { text: string } }[]; onActive?: (text: string) => void }) {
   const text = active && payload?.length ? payload[0].payload.text : null;
   useEffect(() => { if (text && onActive) onActive(text); }, [text, onActive]);
-  if (!text) return null;
+  // On a phone the floating tooltip clips inside the scrolling chart: the readout under the chart carries the value instead.
+  if (!text || (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches)) return null;
   return (
     <div className="mono" style={{ background: 'var(--surface-2)', border: '1px solid var(--border-strong)', borderRadius: 6, padding: '6px 8px', fontSize: 12, color: 'var(--text)' }}>
       {text}
@@ -27,12 +28,35 @@ function Tip({ active, payload, onActive }: { active?: boolean; payload?: { payl
 
 const HATCH_ID = 'streak-hatch';
 
+/** Vertical rule at the right edge of a season's span, labelled "2025-26 | 2026-27". */
+type VB = { x?: number; y?: number; width?: number; height?: number };
+function SeasonBoundary({ vb, from, to }: { vb?: VB; from: string; to: string }) {
+  if (!vb || vb.x == null || vb.y == null) return null;
+  const x = vb.x + (vb.width ?? 0);
+  const t = { ...AXIS, fontSize: 10 };
+  return (
+    <g data-testid="streak-season-boundary" aria-label={`Season boundary ${from} | ${to}`}>
+      <line x1={x} x2={x} y1={vb.y - 12} y2={vb.y + (vb.height ?? 0)} stroke="var(--text-3)" strokeWidth={1} />
+      <text x={x - 5} y={vb.y - 3} textAnchor="end" style={t}>{from}</text>
+      <text x={x + 5} y={vb.y - 3} textAnchor="start" style={t}>{to}</text>
+    </g>
+  );
+}
+
 function GameBars({
   rows, line, width, height = 200, readoutSet, animate, tickKey = 'tick', tickEvery = 0,
 }: {
   rows: GameRow[]; line: number; width?: number; height?: number; readoutSet: (text: string) => void; animate: boolean;
   tickKey?: 'tick' | 'date'; tickEvery?: number;
 }) {
+  const ticks = new Map(rows.map((r) => [r.key, r[tickKey]]));
+  // Contiguous runs of one season: each gets a labelled span, the edge between two is the season boundary.
+  const runs = rows.reduce<{ season: string; first: string; last: string }[]>((acc, r) => {
+    const t = acc[acc.length - 1];
+    if (t && t.season === r.season) t.last = r.key; else acc.push({ season: r.season, first: r.key, last: r.key });
+    return acc;
+  }, []);
+  const multi = runs.length > 1;
   return (
     <div style={{ width: width ?? '100%', height }}>
       <ResponsiveContainer width="100%" height="100%">
@@ -43,15 +67,22 @@ function GameBars({
               <line x1="0" y1="0" x2="0" y2="5" stroke="var(--surface)" strokeWidth="2" />
             </pattern>
           </defs>
-          <XAxis dataKey={tickKey} tick={AXIS} tickLine={false} axisLine={{ stroke: 'var(--surface-3)' }} interval={tickEvery} />
+          <XAxis dataKey="key" tickFormatter={(k: string) => String(ticks.get(k) ?? '')} tick={AXIS} tickLine={false} axisLine={{ stroke: 'var(--surface-3)' }} interval={tickEvery} />
           <YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} domain={[0, (max: number) => Math.max(max, Math.ceil(line) + 2)]} />
+          {multi ? runs.map((run, i) => (
+            <ReferenceArea key={run.season} x1={run.first} x2={run.last} fill="var(--text)" fillOpacity={i % 2 === 0 ? 0.04 : 0} stroke="none" ifOverflow="visible"
+              label={i < runs.length - 1 ? { content: (p: { viewBox?: unknown }) => <SeasonBoundary vb={p.viewBox as VB | undefined} from={run.season} to={runs[i + 1].season} /> } : undefined} />
+          )) : null}
           <Tooltip content={<Tip onActive={readoutSet} />} cursor={{ fill: 'rgba(255,255,255,0.05)' }} isAnimationActive={false} />
           <ReferenceLine y={line} stroke={LINE_COLOR} strokeDasharray="4 3" strokeOpacity={0.8} />
-          <Bar dataKey="value" isAnimationActive={animate} radius={[2, 2, 0, 0]} onClick={(_d, i) => readoutSet(rows[i].text)} cursor="pointer">
+          <Bar dataKey="value" minPointSize={MIN_BAR_PX} isAnimationActive={animate} radius={[2, 2, 0, 0]} onClick={(_d, i) => readoutSet(rows[i].text)} cursor="pointer">
             {rows.map((r) => (
               r.excluded
                 ? <Cell key={r.key} fill={`url(#${HATCH_ID})`} stroke="var(--text-3)" strokeWidth={1} />
-                : <Cell key={r.key} fill={barFill(r)} fillOpacity={r.highlighted ? 1 : 0.22} />
+                : r.result === 'push'
+                  // Push = outlined bar, no fill: it lands on the line and is not counted.
+                  ? <Cell key={r.key} fill="none" stroke="var(--text-2)" strokeWidth={1.5} fillOpacity={r.highlighted ? 1 : 0.4} />
+                  : <Cell key={r.key} fill={barFill(r)} fillOpacity={r.highlighted ? 1 : 0.22} />
             ))}
           </Bar>
         </BarChart>
@@ -66,18 +97,23 @@ const HIT_LEGEND = [
   { color: LINE_COLOR, label: 'Line', line: true },
 ];
 
-export function Last10Chart({ log, line, side = 'over' }: { log: StreakGameLogEntry[]; line: number; side?: 'over' | 'under' }) {
+export function Last10Chart({ log, line, side = 'over', filter }: { log: StreakGameLogEntry[]; line: number; side?: 'over' | 'under'; filter?: Pick<StreakFilter, 'hits' | 'games' | 'note'> }) {
   const rows = last10Rows(log);
   const [sel, setSel] = useState<string | null>(null);
   const reduced = usePrefersReducedMotion();
-  const hits = rows.filter((r) => r.result === 'hit').length;
+  const counted = rows.filter((r) => !r.notCounted);
+  // Title numbers come from the L10 filter itself (the same ones as the chip), never recounted from the bars.
+  const games = filter && filter.games > 0 ? filter.games : counted.length;
+  const hits = filter && filter.games > 0 ? filter.hits : counted.filter((r) => r.result === 'hit').length;
+  const pushes = rows.filter((r) => r.result === 'push').length;
+  const legend = [...HIT_LEGEND.slice(0, 2), ...(pushes ? [{ color: 'var(--text-2)', label: 'Push (not counted)', outline: true }] : []), { color: LINE_COLOR, label: `Line ${line}`, line: true }];
   return (
-    <ChartFrame title={`Last ${rows.length || 10} · ${hits} of ${rows.length || 10} ${side} ${line}`} testId="streak-last10" readout={sel}
-      legend={<Legend items={[...HIT_LEGEND.slice(0, 2), { color: LINE_COLOR, label: `Line ${line}`, line: true }]} />} rows={rows.map((r) => ({ label: r.date, text: r.text }))}>
+    <ChartFrame title={`Last ${games || 10} · ${hits} of ${games || 10} ${side} ${line}`} note={filter?.note} testId="streak-last10" readout={sel}
+      legend={<Legend items={legend} />} rows={rows.map((r) => ({ label: r.date, text: r.text }))}>
       {rows.length ? (
         <>
           <GameBars rows={rows} line={line} readoutSet={setSel} animate={!reduced} />
-          <span className="sr-only" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>{hits} of {rows.length} games cleared the line</span>
+          <span className="sr-only" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>{hits} of {games} games cleared the line{pushes ? `, ${pushes} push not counted` : ''}</span>
         </>
       ) : (
         <p className="dim" style={{ fontSize: 13 }}>No games yet.</p>
@@ -86,7 +122,7 @@ export function Last10Chart({ log, line, side = 'over' }: { log: StreakGameLogEn
   );
 }
 
-const BAR_PX = 16;
+const BAR_PX = 22;
 
 export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[]; line: number; pick: Pick<StreakPick, 'filters' | 'matchup_player'> }) {
   const options = seasonFilterOptions(pick, log);
@@ -96,9 +132,10 @@ export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[];
   const rows = seasonRows(log, filter);
   const behind = highlightCount(rows);
   const counted = rows.filter((r) => !r.excluded).length;
+  const seasons = Array.from(new Set(rows.map((r) => r.season)));
   return (
-    <ChartFrame title="Season game log" testId="streak-season" readout={sel}
-      legend={<Legend items={[...HIT_LEGEND.slice(0, 2), { color: LINE_COLOR, label: `Line ${line}`, line: true }, { color: 'var(--text-4)', label: 'Under 10 min (not counted)', hatch: true }]} />}
+    <ChartFrame title="Season game log" note={seasons.length > 1 ? seasons.join(' + ') : seasons[0]} testId="streak-season" readout={sel}
+      legend={<Legend items={[...HIT_LEGEND.slice(0, 2), { color: LINE_COLOR, label: `Line ${line}`, line: true }, { color: 'var(--text-2)', label: 'Push', outline: true }, { color: 'var(--text-4)', label: 'Under 10 min (not counted)', hatch: true }]} />}
       controls={
         <div style={{ marginBottom: 8 }}>
           <div role="group" aria-label="Highlight games" data-testid="streak-season-toggles"
@@ -119,8 +156,9 @@ export function SeasonLogChart({ log, line, pick }: { log: StreakGameLogEntry[];
       }
       rows={rows.map((r, i) => ({ label: `${i + 1}`, text: r.text }))}>
       {rows.length ? (
-        <ScrollRegion testId="streak-season-scroll" label="Season game log (scrolls sideways)">
-          <GameBars rows={rows} line={line} width={Math.max(rows.length * BAR_PX, 280)} height={220} readoutSet={setSel} animate={!reduced} tickKey="date" tickEvery={4} />
+        <ScrollRegion testId="streak-season-scroll" label="Season game log (scrolls sideways)" endKey={`${filter}-${rows.length}`}>
+          <GameBars rows={rows} line={line} width={Math.max(rows.length * BAR_PX, 280)} height={220} readoutSet={setSel} animate={!reduced} tickKey="date" tickEvery={seasons.length > 1 ? 5 : 3} />
+          {seasons.length > 1 ? <span className="sr-only">Season boundary {seasons.join(' | ')}</span> : null}
         </ScrollRegion>
       ) : (
         <p className="dim" style={{ fontSize: 13 }}>No games logged yet.</p>

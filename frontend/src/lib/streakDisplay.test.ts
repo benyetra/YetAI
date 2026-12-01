@@ -12,6 +12,11 @@ import { fmtWeekdayDate,
   rateTone,
   warningText,
   withdrawnText,
+  withdrawnBanner,
+  movedLineText,
+  edgeBreakdown,
+  edgeSentence,
+  RESULT_TEXT,
 } from '@/lib/streakDisplay';
 import type { StreakFilter } from '@/lib/api/streaks';
 
@@ -57,12 +62,14 @@ describe('filterChip', () => {
   it('fallback reads "vs team"', () => {
     const c = filterChip(filt({ key: 'position', label: 'Pos', status: 'fallback', note: 'vs team', hits: 8, games: 9, rate: 0.889 }));
     expect(c.tone).toBe('fallback');
-    expect(c.label).toBe('Pos');
-    expect(c.value).toBe('vs team');
+    expect(c.label).toBe('Pos·team');
+    expect(c.value).toBe('89%');
+    expect(c.sample).toBe('8/9');
   });
-  it('low sample keeps the rate and shows "2/2 · min 10"', () => {
+  it('low sample keeps the rate, a plain sample, and "min 10" in title/aria', () => {
     const c = filterChip(filt({ status: 'low_sample', hits: 2, games: 2, rate: 1 }));
-    expect(c).toMatchObject({ tone: 'low', value: '100%', rateText: '100%', sample: '2/2 · min 10' });
+    expect(c).toMatchObject({ tone: 'low', value: '100%', rateText: '100%', sample: '2/2', marked: true });
+    expect(c.sample).not.toContain('min');
     expect(c.title).toContain('too few games to count: 2 of 10 needed');
     expect(c.ariaLabel).toContain('too few games to count: 2 of 10 needed');
   });
@@ -81,6 +88,10 @@ describe('labels', () => {
     expect(warningText('questionable')).toMatch(/Questionable/);
     expect(warningText('new_code')).toBe('new code');
     expect(withdrawnText('line_moved')).toBe('Line moved');
+    expect(withdrawnText('stale_history')).toBe('Box score history is out of date');
+    expect(withdrawnText('some_new_code')).toBe('Withdrawn');
+    expect(withdrawnBanner('some_new_code')).toBe('Withdrawn');
+    expect(withdrawnBanner('line_moved')).toBe('Withdrawn · Line moved');
     expect(bookLabel('fanduel')).toBe('FanDuel');
     expect(bookLabel(null)).toBe('');
   });
@@ -109,4 +120,22 @@ describe('fmtWeekdayDate', () => {
   it('formats an ISO date without a timezone shift', () => {
     expect(fmtWeekdayDate('2026-11-29')).toBe('Sun Nov 29');
   });
+});
+
+describe('moved line / edge wording', () => {
+  const base = { line: 25.5, price: -110, current_line: 25.5, current_price: -110 };
+  it('shows "now" only when the line or price differs', () => {
+    expect(movedLineText(base)).toBeNull();
+    expect(movedLineText({ ...base, current_line: null, current_price: null })).toBeNull();
+    expect(movedLineText({ ...base, current_line: 26.5, current_price: -105 })).toBe('now 26.5 (-105)');
+    expect(movedLineText({ ...base, current_line: 26.5, current_price: null })).toBe('now 26.5');
+    expect(movedLineText({ ...base, current_price: 100 })).toBe('now 25.5 (+100)');
+  });
+  it('edge is shown with what it is made of', () => {
+    const p = { edge: 0.32, min_rate: 0.9, implied_prob: 0.58, price: -140 };
+    expect(edgeBreakdown(p)).toBe('90% hit · 58% implied');
+    expect(edgeSentence(p)).toBe('Lowest hit rate 90% vs 58% implied by -140 (edge +32.0%)');
+    expect(edgeBreakdown({ ...p, edge: null })).toBe('');
+  });
+  it('void is a known result', () => { expect(RESULT_TEXT.void).toBe('Void'); });
 });

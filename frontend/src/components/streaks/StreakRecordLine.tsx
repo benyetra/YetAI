@@ -29,6 +29,7 @@ export default function StreakRecordLine({
             <span className="mono">{fmtRate(q.hit_rate)}</span> hit rate ·{' '}
             <span className={`mono${tone(q.units)}`}>{fmtSigned(q.units, 'u')}</span> · ROI{' '}
             <span className={`mono${tone(q.roi)}`}>{q.roi != null ? fmtSigned(q.roi * 100, '%') : '—'}</span> at posted price
+            {q.avg_line_clv != null ? <> · avg CLV <span className={`mono${tone(q.avg_line_clv)}`} data-testid="streak-record-clv">{fmtSigned(q.avg_line_clv, '')}</span></> : null}
           </>
         ) : (
           <span>No graded picks yet</span>

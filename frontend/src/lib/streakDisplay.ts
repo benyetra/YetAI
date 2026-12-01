@@ -1,5 +1,6 @@
 import type { StreakFilter, StreakPick } from '@/lib/api/streaks';
 import { bookName } from '@/lib/pickQuote';
+import { fmtOdds } from '@/lib/yetai-format';
 
 const TRUTHY_ENV = new Set(['1', 'true', 'all']);
 
@@ -35,6 +36,8 @@ export interface FilterChip {
   /** Plain hit-rate text ("93%" or "—"), whatever the chip shows. */
   rateText: string;
   sample: string;
+  /** Low-sample chip: the visible sample line carries a dotted underline; "min N" lives in title and aria. */
+  marked: boolean;
   ariaLabel: string;
   title: string;
   icon?: string;
@@ -43,29 +46,30 @@ export interface FilterChip {
 const TONE: Record<string, FilterChipTone> = {
   pass: 'pass', near: 'near', fail: 'fail', low_sample: 'low', fallback: 'fallback', off: 'off', info: 'info',
 };
-const ICON: Partial<Record<FilterChipTone, string>> = { pass: '✓', near: '≈', fail: '✕', low: '…', fallback: '↔', off: '–' };
+// low gets its glyph in the chip corner (CSS), fallback a "·team" tag on the label: neither is inline in the value line.
+const ICON: Partial<Record<FilterChipTone, string>> = { pass: '✓', near: '≈', fail: '✕', off: '–' };
 const VERDICT: Record<FilterChipTone, string> = {
   pass: 'passes', near: 'just short of the bar', fail: 'fails', low: 'too few games to count',
-  fallback: 'computed against the whole team', off: 'not available', info: 'for information only',
+  fallback: 'computed against the whole team (vs team), not the starter', off: 'not available', info: 'for information only',
 };
 
 export function filterChip(f: StreakFilter): FilterChip {
   const tone = TONE[f.status] ?? 'off';
   const off = tone === 'off' || f.rate == null;
   const rateText = off ? '—' : fmtRate(f.rate);
-  const value = tone === 'fallback' ? 'vs team' : rateText;
+  const value = rateText;
   const base = f.games > 0 ? `${f.hits}/${f.games}` : '—';
-  const sample = tone === 'low' && f.games > 0 ? `${base} · min ${f.min_games}` : base;
-  const label = f.label;
+  const sample = base;
+  const label = tone === 'fallback' ? `${f.label}·team` : f.label;
   const sampleText = f.games > 0 ? `, ${f.hits} of ${f.games} games` : ', no games';
   const verdict = VERDICT[tone];
   const note = f.note && tone !== 'fallback' ? ` (${f.note})` : '';
-  const lowText = tone === 'low' ? `: ${f.games} of ${f.min_games} needed` : '';
+  const lowText = tone === 'low' ? `: ${f.games} of ${f.min_games} needed (min ${f.min_games})` : '';
   const ariaLabel = off
     ? `${f.label} ${verdict}${note}`
     : `${f.label} ${rateText}${sampleText}, ${verdict}${lowText}${note}`;
   const title = off ? `${f.label}: ${verdict}` : `${f.label} ${rateText} · ${base} games · ${verdict}${lowText}${note}`;
-  return { tone, label, value, rateText, sample, ariaLabel, title, icon: ICON[tone] };
+  return { tone, label, value, rateText, sample, marked: tone === 'low' && f.games > 0, ariaLabel, title, icon: ICON[tone] };
 }
 
 const MARKET_SHORT: Record<string, string> = {
@@ -102,9 +106,27 @@ const WITHDRAWN: Record<string, string> = {
   no_line: 'No line available',
   no_longer_qualifies: 'No longer qualifies',
   postponed: 'Game postponed',
+  stale_history: 'Box score history is out of date',
 };
+/** Known reason in words; anything else is just "Withdrawn", never a raw key. */
 export function withdrawnText(code: string): string {
-  return WITHDRAWN[code] ?? code.replace(/_/g, ' ');
+  return WITHDRAWN[code] ?? 'Withdrawn';
+}
+/** "Withdrawn · Line moved", or plain "Withdrawn" for an unknown reason. */
+export function withdrawnBanner(code: string): string {
+  const t = withdrawnText(code);
+  return t === 'Withdrawn' ? t : `Withdrawn · ${t}`;
+}
+
+/** "now 25.5 (-105)" when the live line/price differs from the published one; null otherwise. */
+export function movedLineText(
+  pick: Pick<StreakPick, 'line' | 'price' | 'current_line' | 'current_price'>,
+): string | null {
+  const lineMoved = pick.current_line != null && pick.current_line !== pick.line;
+  const priceMoved = pick.current_price != null && pick.current_price !== pick.price;
+  if (!lineMoved && !priceMoved) return null;
+  const line = pick.current_line ?? pick.line;
+  return `now ${line}${pick.current_price != null ? ` (${fmtOdds(pick.current_price)})` : ''}`;
 }
 
 export function bookLabel(book: string | null | undefined): string {
@@ -121,6 +143,18 @@ export function fmtEdge(edge: number | null | undefined): string {
   const pts = Math.round(edge * 1000) / 10;
   return `${pts >= 0 ? '+' : '−'}${Math.abs(pts).toFixed(1)}%`;
 }
+/** Row second line: "90% hit · 58% implied" (what the edge is made of). Empty when there is no edge. */
+export function edgeBreakdown(pick: Pick<StreakPick, 'edge' | 'min_rate' | 'implied_prob'>): string {
+  if (pick.edge == null || pick.min_rate == null || pick.implied_prob == null) return '';
+  return `${fmtRate(pick.min_rate)} hit · ${fmtRate(pick.implied_prob)} implied`;
+}
+/** Card sentence: "Lowest hit rate 90% vs 58% implied by -140 (edge +32.0%)". */
+export function edgeSentence(pick: Pick<StreakPick, 'edge' | 'min_rate' | 'implied_prob' | 'price'>): string {
+  if (pick.edge == null || pick.min_rate == null || pick.implied_prob == null) return '';
+  const by = pick.price != null ? ` implied by ${fmtOdds(pick.price)}` : ' implied';
+  return `Lowest hit rate ${fmtRate(pick.min_rate)} vs ${fmtRate(pick.implied_prob)}${by} (edge ${fmtEdge(pick.edge)})`;
+}
+export const EDGE_NOTE = 'Past hit rates tend to fall back toward average; this is a filter, not a probability.';
 export const EDGE_TITLE = 'Edge: lowest of the five hit rates minus the probability implied by the price';
 
 /** "Sat Nov 29" for an ISO date (no timezone shift). */
@@ -139,7 +173,7 @@ export function fmtShortDate(iso: string): string {
   return mon ? `${mon} ${Number(m[3])} '${m[1].slice(2)}` : iso;
 }
 
-export const RESULT_TEXT = { hit: 'Hit', miss: 'Miss', push: 'Push' } as const;
+export const RESULT_TEXT = { hit: 'Hit', miss: 'Miss', push: 'Push', void: 'Void' } as const;
 
 /** Money line "+5.0u" / "−1.2u" with the sign as text. */
 export function fmtSigned(n: number, suffix: string, digits = 1): string {

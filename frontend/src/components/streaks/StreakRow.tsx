@@ -2,7 +2,7 @@
 
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import type { StreakPick } from '@/lib/api/streaks';
-import { EDGE_TITLE, RESULT_TEXT, bookLabel, filterChip, fmtEdge, nearMissText, propLabel, warningText, withdrawnText } from '@/lib/streakDisplay';
+import { EDGE_TITLE, RESULT_TEXT, bookLabel, edgeBreakdown, filterChip, fmtEdge, movedLineText, nearMissText, propLabel, warningText, withdrawnBanner } from '@/lib/streakDisplay';
 import { fmtOdds } from '@/lib/yetai-format';
 import { fmtEtTip } from '@/lib/easternDate';
 import { gamblyLegFromProp } from '@/lib/gambly';
@@ -20,6 +20,9 @@ export default function StreakRow({
   onOpen: (pick: StreakPick) => void;
 }) {
   const withdrawn = !!pick.withdrawn_reason;
+  const moved = isPast ? null : movedLineText(pick);
+  const hasPrice = pick.price != null;
+  const breakdown = hasPrice ? edgeBreakdown(pick) : '';
   const betterBest =
     pick.best_price != null && pick.price != null && pick.best_price > pick.price
       ? pick
@@ -48,9 +51,12 @@ export default function StreakRow({
           </div>
         </div>
       </div>
-      <div className="sb-prop">{propLabel(pick)}</div>
+      <div className="sb-prop">
+        {propLabel(pick)}
+        {moved ? <span className="sb-moved" data-testid="streak-row-moved" title="The line and price have moved since this pick was published">{moved}</span> : null}
+      </div>
       <div className="sb-pricebox">
-        <span className="sb-price">{pick.price != null ? fmtOdds(pick.price) : '—'}</span>
+        {hasPrice ? <span className="sb-price">{fmtOdds(pick.price as number)}</span> : <span className="sb-price sb-noprice" data-testid="streak-row-noprice">No price</span>}
         {pick.book ? <span className="sb-book">{bookLabel(pick.book)}</span> : null}
         <span className="sb-best">
           {betterBest ? <><span className="sb-best-label">Best</span> {fmtOdds(betterBest.best_price as number)} {bookLabel(betterBest.best_book)}</> : null}
@@ -65,14 +71,18 @@ export default function StreakRow({
               {c.icon ? <span aria-hidden>{c.icon}</span> : null}
               {c.value}
             </span>
-            <span className="sb-chip-n">{c.sample}</span>
+            <span className={`sb-chip-n${c.marked ? ' is-marked' : ''}`}>{c.sample}</span>
           </span>
         ))}
       </div>
       <div className="sb-edge" title={EDGE_TITLE}>
-        {pick.edge != null ? <span className="sb-edge-label">Edge </span> : null}
-        {fmtEdge(pick.edge)}
-        {pick.edge != null ? <span className="sr-only"> ({EDGE_TITLE.replace('Edge: ', '')})</span> : null}
+        {hasPrice && pick.edge != null ? (
+          <>
+            <span className="sb-edge-val"><span className="sb-edge-label">Edge </span>{fmtEdge(pick.edge)}</span>
+            {breakdown ? <span className="sb-edge-parts" data-testid="streak-row-edge-parts">{breakdown.split(' · ').map((part, i) => <span key={part} className={i ? 'sb-edge-part2' : undefined}>{i ? <span className="sb-edge-sep"> · </span> : null}{part}</span>)}</span> : null}
+            <span className="sr-only"> ({EDGE_TITLE.replace('Edge: ', '')})</span>
+          </>
+        ) : null}
       </div>
       <div className="sb-actions">
         {isPast && pick.result ? (
@@ -81,7 +91,7 @@ export default function StreakRow({
             {pick.actual_value != null ? ` · ${pick.actual_value}` : ''}
           </span>
         ) : null}
-        {!isPast && !withdrawn ? (
+        {!isPast && !withdrawn && hasPrice ? (
           <GambleItButton
             legs={[gamblyLegFromProp({ player: pick.player_name, side: pick.side, line: pick.line, market: pick.market, price: pick.price, book: pick.book })]}
           />
@@ -89,7 +99,7 @@ export default function StreakRow({
         <ChevronRight size={18} className="sb-chev" aria-hidden />
       </div>
       {withdrawn ? (
-        <div className="sb-detail"><span className="badge badge-loss">Withdrawn · {withdrawnText(pick.withdrawn_reason as string)}</span></div>
+        <div className="sb-detail"><span className="badge badge-loss" data-testid="streak-row-withdrawn">{withdrawnBanner(pick.withdrawn_reason as string)}</span></div>
       ) : (
         <>
           {missText ? <div className="sb-detail sb-warn sb-near"><AlertTriangle size={13} aria-hidden /> Near miss: {missText}</div> : null}

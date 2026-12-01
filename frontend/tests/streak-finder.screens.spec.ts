@@ -1,9 +1,21 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync } from 'fs';
+import boardDerived from './fixtures/streak-real/board-today-derived.json';
+import boardPast from './fixtures/streak-real/board-past-graded.json';
+import boardToday from './fixtures/streak-real/board-today.json';
+import push961 from './fixtures/streak-real/card-push-l10-961.json';
+import zero835 from './fixtures/streak-real/card-zero-undermin-835.json';
+import fallback1088 from './fixtures/streak-real/card-fallback-1088.json';
+import low964 from './fixtures/streak-real/card-lowsample-964.json';
+import withdrawn1057 from './fixtures/streak-real/card-withdrawn-moved-1057.json';
+import pastVoid1227 from './fixtures/streak-real/card-past-void-1227.json';
 import { collectErrors, fixtures, mockStreaks } from './fixtures/streak-mock';
 
 // Not in test:ci. Run: STREAK_SCREENS=1 npx playwright test tests/streak-finder.screens.spec.ts --project=chromium
 const OUT = '/Users/byetz/Development/YetAI/YetAI/.factory/streak-ui/artifacts/screens';
+const OUT3 = '/Users/byetz/Development/YetAI/YetAI/.factory/streak-ui/artifacts/screens-r3';
+type J = Record<string, unknown>;
+const details = { 961: push961, 835: zero835, 1088: fallback1088, 964: low964, 1057: withdrawn1057, 1227: pastVoid1227 } as unknown as Record<number, J>;
 const URL = '/predictions/nba/streaks';
 const SIZES = [
   { w: 1440, h: 900, mobile: false },
@@ -96,6 +108,73 @@ for (const s of SIZES) {
       await go(page, `${URL}?date=2026-11-29`);
       await expect(page.getByTestId('streak-row').first()).toBeVisible();
       await shoot(page, 'past-date');
+    });
+
+    // ---- round 3 (real backend responses) ----
+    const shoot3 = async (page: Page, state: string, fullPage = false) => {
+      await settle(page);
+      await noOverflow(page, state);
+      mkdirSync(OUT3, { recursive: true });
+      await page.screenshot({ path: `${OUT3}/${state}-${s.w}.png`, fullPage });
+    };
+    const go3 = (page: Page, path: string, board: J = boardToday as unknown as J) => go(page, path, { board, details });
+    const inCard = async (page: Page) => { await expect(page.getByTestId('streak-ladder')).toBeVisible(); await page.waitForTimeout(1500); };
+    const panelTo = (page: Page, testId: string) => page.getByTestId('streak-card-panel').evaluate((el, id) => { const t = document.querySelector(`[data-testid="${id}"]`) as HTMLElement; el.scrollTop = t.offsetTop - 70; }, testId);
+
+    test('r3-board-moved-withdrawn', async ({ page }) => {
+      await go3(page, URL, boardDerived as unknown as J);
+      await expect(page.getByTestId('streak-row-moved').first()).toBeVisible();
+      await shoot3(page, 'board-moved-withdrawn', true);
+    });
+    test('r3-card-push-l10', async ({ page }) => {
+      await go3(page, `${URL}?pick=961`);
+      await inCard(page);
+      await shoot3(page, 'card-push-l10-top');
+      await panelTo(page, 'streak-season');
+      await shoot3(page, 'card-push-l10-season');
+    });
+    test('r3-card-zero-undermin', async ({ page }) => {
+      await go3(page, `${URL}?pick=835`);
+      await inCard(page);
+      await panelTo(page, 'streak-season');
+      await shoot3(page, 'card-zero-undermin');
+    });
+    test('r3-card-multiseason', async ({ page }) => {
+      await go3(page, `${URL}?pick=961`);
+      await inCard(page);
+      await page.getByTestId('streak-season-toggle-position').click();
+      await page.waitForTimeout(1200);
+      await panelTo(page, 'streak-season');
+      await shoot3(page, 'card-multiseason');
+      await page.getByTestId('streak-season-scroll').evaluate((el) => { el.scrollLeft = 0; });
+      await shoot3(page, 'card-multiseason-left');
+    });
+    test('r3-card-fallback', async ({ page }) => {
+      await go3(page, `${URL}?pick=1088`);
+      await inCard(page);
+      await shoot3(page, 'card-fallback-top');
+      await panelTo(page, 'streak-matchup');
+      await shoot3(page, 'card-fallback-matchup');
+    });
+    test('r3-card-lowsample', async ({ page }) => {
+      await go3(page, `${URL}?pick=964`);
+      await inCard(page);
+      await shoot3(page, 'card-lowsample');
+    });
+    test('r3-chips-near-miss', async ({ page }) => {
+      await go3(page, `${URL}?tab=near_miss`);
+      await expect(page.getByTestId('streak-row').first()).toBeVisible();
+      await shoot3(page, 'board-chips-nearmiss', true);
+    });
+    test('r3-card-withdrawn', async ({ page }) => {
+      await go3(page, `${URL}?pick=1057`);
+      await inCard(page);
+      await shoot3(page, 'card-withdrawn');
+    });
+    test('r3-past-void', async ({ page }) => {
+      await go3(page, `${URL}?date=2026-11-29`, boardPast as unknown as J);
+      await expect(page.getByTestId('streak-row').first()).toBeVisible();
+      await shoot3(page, 'past-void', true);
     });
   });
 }

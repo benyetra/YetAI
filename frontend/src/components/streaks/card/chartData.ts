@@ -16,6 +16,10 @@ export interface GameRow {
   excluded: boolean;
   minutes: number | null;
   home: boolean;
+  /** "2026-27"; used for boundaries and year-bearing ticks when more than one season is shown. */
+  season: string;
+  /** Push or under-minutes game shown in the chart but not counted by the filter. */
+  notCounted: boolean;
   /** Season log only: false when a toggle is on and this game is not behind it. */
   highlighted: boolean;
   /** Screen-reader / readout text, e.g. "11/2 vs MIA: 31 — hit (36 min)". */
@@ -27,9 +31,15 @@ function mdate(iso: string): string {
   return m && d ? `${Number(m)}/${Number(d)}` : iso;
 }
 
+function mdateYear(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  return m && d ? `${Number(m)}/${Number(d)}/${(y ?? '').slice(2)}` : iso;
+}
+
 function toRow(g: StreakGameLogEntry, highlighted = true): GameRow {
   const where = g.is_home ? 'vs' : '@';
-  const res = g.excluded_reason === 'under_minutes' ? 'under 10 min, not counted' : (g.result ?? 'no result');
+  const excluded = g.excluded_reason === 'under_minutes' || !g.counted;
+  const res = g.excluded_reason === 'under_minutes' ? 'under 10 min, not counted' : excluded ? 'not counted' : g.result === 'push' ? 'push, not counted' : (g.result ?? 'no result');
   const min = g.minutes != null ? ` (${Math.round(g.minutes)} min)` : '';
   return {
     key: `${g.game_id}`,
@@ -38,7 +48,9 @@ function toRow(g: StreakGameLogEntry, highlighted = true): GameRow {
     opponent: g.opponent_abbr,
     value: g.value,
     result: g.result,
-    excluded: g.excluded_reason === 'under_minutes' || !g.counted,
+    excluded,
+    season: g.season,
+    notCounted: excluded || g.result === 'push',
     minutes: g.minutes,
     home: g.is_home,
     highlighted,
@@ -46,9 +58,42 @@ function toRow(g: StreakGameLogEntry, highlighted = true): GameRow {
   };
 }
 
-/** Last 10 counted games (the log may include borrowed games from last season, so take from the end). */
+/** Season of the newest game: the pick's current season. */
+export function currentSeason(log: StreakGameLogEntry[]): string {
+  return log.reduce((best, g) => (g.date > best.date ? g : best), log[0] ?? { date: '', season: '' } as StreakGameLogEntry).season;
+}
+
+/** Add the year to dates (ticks and readout) once more than one season is on screen. */
+function withYears(rows: GameRow[], log: StreakGameLogEntry[]): GameRow[] {
+  if (new Set(rows.map((r) => r.season)).size < 2) return rows;
+  const byKey = new Map(log.map((g) => [String(g.game_id), g]));
+  return rows.map((r) => {
+    const g = byKey.get(r.key);
+    if (!g) return r;
+    return { ...r, date: mdateYear(g.date), text: r.text.replace(mdate(g.date), mdateYear(g.date)) };
+  });
+}
+
+/**
+ * The games behind the L10 filter (`in.l10`), plus pushes / under-minutes games lying between the first and last of them
+ * (drawn but marked "not counted"). Logs without `in.l10` flags fall back to the last 10 counted games.
+ */
 export function last10Rows(log: StreakGameLogEntry[]): GameRow[] {
-  return log.filter((g) => g.counted).slice(-10).map((g) => toRow(g));
+  const idx = log.map((g, i) => (g.in?.l10 === true ? i : -1)).filter((i) => i >= 0);
+  if (!idx.length) return withYears(log.filter((g) => g.counted).slice(-10).map((g) => toRow(g)), log);
+  const [first, last] = [idx[0], idx[idx.length - 1]];
+  const rows = log
+    .slice(first, last + 1)
+    .filter((g) => g.in?.l10 === true || g.result === 'push' || g.excluded_reason === 'under_minutes' || !g.counted)
+    .map((g) => toRow(g));
+  return withYears(rows, log);
+}
+
+/** Season name boundaries in a row list: index of each row whose season differs from the previous one. */
+export function seasonBoundaries(rows: GameRow[]): { index: number; from: string; to: string }[] {
+  const out: { index: number; from: string; to: string }[] = [];
+  rows.forEach((r, i) => { if (i > 0 && r.season !== rows[i - 1].season) out.push({ index: i, from: rows[i - 1].season, to: r.season }); });
+  return out;
 }
 
 export interface SeasonFilterOption { key: SeasonFilterKey; label: string; count: number }
@@ -61,12 +106,13 @@ const shortName = (n: string) => {
 /** Toggle options named after this pick's own filters ("vs J. Brunson", "Away", "Rested"), each with its game count. */
 export function seasonFilterOptions(pick: Pick<StreakPick, 'filters' | 'matchup_player'>, log: StreakGameLogEntry[]): SeasonFilterOption[] {
   const counted = log.filter((g) => g.counted);
+  const cur = currentSeason(log);
   const f = (key: string) => pick.filters.find((x) => x.key === key);
   const count = (key: string) => counted.filter((g) => g.in?.[key] === true).length;
   const pos = f('position');
   const vs = pos?.note && pos.note !== 'vs team' ? pos.note : pick.matchup_player ? `vs ${shortName(pick.matchup_player.name)}` : 'vs starter';
   return [
-    { key: 'all', label: 'All', count: counted.length },
+    { key: 'all', label: 'All', count: counted.filter((g) => g.season === cur).length },
     { key: 'position', label: vs, count: count('position') },
     { key: 'venue', label: f('venue')?.label ?? 'Home/Away', count: count('venue') },
     { key: 'rest', label: f('rest')?.label ?? 'Rested', count: count('rest') },
@@ -74,9 +120,16 @@ export function seasonFilterOptions(pick: Pick<StreakPick, 'filters' | 'matchup_
   ];
 }
 
-/** Every game as a bar; the active toggle highlights games behind that filter and dims the rest. */
+/**
+ * Current season only by default. A toggle brings in the earlier-season games behind that filter (the current
+ * season's other games stay, dimmed). More than one season on screen puts the year in ticks and readouts.
+ */
 export function seasonRows(log: StreakGameLogEntry[], filter: SeasonFilterKey): GameRow[] {
-  return log.map((g) => toRow(g, filter === 'all' ? true : g.in?.[filter] === true));
+  const cur = currentSeason(log);
+  const rows = log
+    .filter((g) => g.season === cur || (filter !== 'all' && g.in?.[filter] === true))
+    .map((g) => toRow(g, filter === 'all' ? true : g.in?.[filter] === true));
+  return withYears(rows, log);
 }
 
 export function highlightCount(rows: GameRow[]): number {
@@ -122,10 +175,14 @@ export function ladderRows(ladder: StreakLadderStep[]): LadderRow[] {
     });
 }
 
-export const BAR_FILL: Record<'hit' | 'miss' | 'push' | 'none', string> = {
+/** Tallest bar a zero still shows: bars draw at least this many px so a 0 is visible (exact value stays in the readout). */
+export const MIN_BAR_PX = 3;
+
+export const BAR_FILL: Record<'hit' | 'miss' | 'push' | 'void' | 'none', string> = {
   hit: 'var(--accent)',
   miss: 'var(--text-4)',
   push: 'var(--text-2)',
+  void: 'var(--surface-3)',
   none: 'var(--surface-3)',
 };
 

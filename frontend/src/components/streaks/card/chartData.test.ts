@@ -1,15 +1,64 @@
 import { streakPickDetailFixture as d } from '../../../../tests/fixtures/streak-finder';
 import type { StreakGameLogEntry } from '@/lib/api/streaks';
-import { seasonFilterOptions, last10Rows, seasonRows, highlightCount, ladderRows } from './chartData';
+import push961 from '../../../../tests/fixtures/streak-real/card-push-l10-961.json';
+import zero835 from '../../../../tests/fixtures/streak-real/card-zero-undermin-835.json';
+import single963 from '../../../../tests/fixtures/streak-real/card-single-season-963.json';
+import { seasonFilterOptions, last10Rows, seasonRows, highlightCount, ladderRows, seasonBoundaries, currentSeason, MIN_BAR_PX } from './chartData';
+
+const real = (d: unknown) => (d as { game_log: StreakGameLogEntry[] }).game_log;
 
 const log = d.game_log as unknown as StreakGameLogEntry[];
 
 describe('chartData', () => {
-  it('last10 takes the last 10 counted games', () => {
+  it('last10 = the games behind in.l10 (plus not-counted games between them)', () => {
     const rows = last10Rows(log);
-    const counted = log.filter((g) => g.counted);
-    expect(rows).toHaveLength(Math.min(10, counted.length));
-    expect(rows[rows.length - 1].key).toBe(String(counted[counted.length - 1].game_id));
+    const l10 = log.filter((g) => g.in.l10);
+    expect(rows.filter((r) => !r.notCounted)).toHaveLength(l10.filter((g) => g.counted && g.result !== 'push').length);
+    expect(rows[rows.length - 1].key).toBe(String(l10[l10.length - 1].game_id));
+  });
+  it('real push in L10: the push is drawn, marked not counted; the 10 counted games stay 10', () => {
+    const rows = last10Rows(real(push961));
+    expect(rows).toHaveLength(11);
+    const push = rows.filter((r) => r.result === 'push');
+    expect(push).toHaveLength(1);
+    expect(push[0].notCounted).toBe(true);
+    expect(push[0].text).toContain('push, not counted');
+    expect(rows.filter((r) => !r.notCounted)).toHaveLength(10);
+    // pushes older than the window are not dragged in
+    expect(real(push961).filter((g) => g.result === 'push')).toHaveLength(3);
+  });
+  it('last10 falls back to the last 10 counted games when the log has no l10 flags', () => {
+    const noFlags = log.map((g) => ({ ...g, in: {} }));
+    expect(last10Rows(noFlags)).toHaveLength(Math.min(10, noFlags.filter((g) => g.counted).length));
+  });
+  it('season log defaults to the current season only; a toggle brings earlier-season games in with years and a boundary', () => {
+    const l = real(push961);
+    expect(currentSeason(l)).toBe('2026-27');
+    const def = seasonRows(l, 'all');
+    expect(new Set(def.map((r) => r.season))).toEqual(new Set(['2026-27']));
+    expect(def.length).toBeLessThan(l.length);
+    expect(seasonBoundaries(def)).toEqual([]);
+    const pos = seasonRows(l, 'position');
+    const behind = l.filter((g) => g.season !== '2026-27' && g.in.position).length;
+    expect(behind).toBeGreaterThan(0);
+    expect(pos.length).toBe(def.length + behind);
+    const b = seasonBoundaries(pos);
+    expect(b.length).toBeGreaterThan(0);
+    expect(b[b.length - 1].to).toBe('2026-27');
+    expect(pos[0].date).toMatch(/^\d+\/\d+\/\d{2}$/);
+    expect(pos[0].text).toMatch(/\d+\/\d+\/\d{2} /);
+    expect(def[0].date).toMatch(/^\d+\/\d+$/);
+  });
+  it('real log with only the current season has no boundary on any toggle', () => {
+    for (const f of ['all', 'position', 'l10'] as const) expect(seasonBoundaries(seasonRows(real(single963), f))).toEqual([]);
+  });
+  it('zero and under-minutes games are real rows with an exact 0 in the text (bars draw a min stub)', () => {
+    const rows = seasonRows(real(zero835), 'all');
+    const zero = rows.filter((r) => r.value === 0);
+    expect(zero.length).toBeGreaterThan(0);
+    expect(zero.some((r) => r.excluded)).toBe(true);
+    zero.forEach((r) => expect(r.text).toContain(': 0 '));
+    expect(MIN_BAR_PX).toBeGreaterThanOrEqual(2);
   });
   it('last10 skips uncounted games', () => {
     const extra = [{ ...log[0], game_id: 9999, counted: false, excluded_reason: 'under_minutes' }, ...log];
@@ -43,7 +92,7 @@ describe('chartData', () => {
     const pick = d.pick as never as Parameters<typeof seasonFilterOptions>[0];
     const o = seasonFilterOptions(pick, log);
     expect(o.map((x) => x.label)).toEqual(['All', 'vs J. Brunson', 'Away', 'Rested', 'L10']);
-    expect(o[0].count).toBe(log.filter((g) => g.counted).length);
+    expect(o[0].count).toBe(log.filter((g) => g.counted && g.season === currentSeason(log)).length);
     expect(o[2].count).toBe(log.filter((g) => g.counted && g.in.venue).length);
   });
 });
