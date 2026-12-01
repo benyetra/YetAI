@@ -12,6 +12,7 @@ import BreakdownBars, { type BreakdownItem } from '@/components/yetai/BreakdownB
 import GambleItButton from '@/components/yetai/GambleItButton';
 import PlayerHeadshot from '@/components/yetai/PlayerHeadshot';
 import { TeamGlyph } from '@/components/yetai/primitives';
+import { defenseLine } from './card/chartData';
 import { LadderChart, Last10Chart, SeasonLogChart } from './card/Charts';
 
 export interface StreakPlayerCardProps {
@@ -107,6 +108,7 @@ function Header({ pick, showGamble, isPast }: { pick: StreakPick; showGamble?: b
         ) : null}
         <span className="mono" style={{ color: 'var(--text-3)' }}>{pick.position ? `${pick.position} · ` : ''}{pick.matchup}{tip ? ` · ${tip}` : ''}</span>
       </div>
+      {defenseLine(pick) ? <div data-testid="streak-card-defense" className="mono" style={{ fontSize: 12.5, color: 'var(--text-2)' }}>{defenseLine(pick)}</div> : null}
       {edge ? (
         <div data-testid="streak-card-edge" title={EDGE_TITLE} style={{ fontSize: 12.5, color: withdrawn ? 'var(--text-3)' : 'var(--text-2)' }}>
           <span className="mono">{edge}</span>
@@ -114,6 +116,38 @@ function Header({ pick, showGamble, isPast }: { pick: StreakPick; showGamble?: b
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** Week-league head-to-head: "Games vs PHI" with season/week, value, snap share and result; no minutes columns. */
+function OpponentGamesTable({ detail }: { detail: StreakPickDetail }) {
+  const league = useStreakLeague();
+  const opp = detail.pick.opponent_abbr;
+  const rows = detail.matchup_games;
+  return (
+    <section data-testid="streak-matchup" aria-label={`Games vs ${opp}`}>
+      <h3 style={{ ...label, margin: '0 0 8px' }}>{league.copy.matchupTitle.replace('opponent', opp)}</h3>
+      {rows.length ? (
+        <div className="data-table-wrap">
+          <table className="data-table sb-matchup">
+            <thead><tr><th>Date</th><th>Season</th><th className="text-right">{detail.pick.market_label}</th><th className="text-right">Snap %</th><th>Result</th></tr></thead>
+            <tbody>
+              {rows.map((g) => (
+                <tr key={`${g.date}-${g.opponent_abbr}`}>
+                  <td className="mono">{fmtShortDate(g.date)}</td>
+                  <td className="mono">{g.season}{g.week != null ? ` · W${g.week}` : ''}</td>
+                  <td className="mono text-right">{g.value}</td>
+                  <td className="mono text-right">{g.snap_pct != null ? `${Math.round(g.snap_pct * 100)}%` : '—'}</td>
+                  <td>{g.result ? <span className={`badge ${g.result === 'hit' ? 'badge-ai' : 'badge-pending'}`}>{RESULT_TEXT[g.result]}</span> : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="dim" data-testid="streak-matchup-empty" style={{ fontSize: 13 }}>No previous games against {opp}</p>
+      )}
+    </section>
   );
 }
 
@@ -209,14 +243,14 @@ export default function StreakPlayerCard({ pickId, initialPick, onClose, showGam
           ) : (
             <div data-testid="streak-card-body" data-muted={pick?.withdrawn_reason ? 'true' : undefined}
               style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 22, marginTop: 14, ...(pick?.withdrawn_reason ? { opacity: 0.5, filter: 'saturate(0.25)' } : null) }}>
-              <Last10Chart log={detail.game_log} line={detail.pick.line} side={detail.pick.side} filter={detail.pick.filters.find((f) => f.key === 'l10')} />
+              <Last10Chart log={detail.game_log} line={detail.pick.line} side={detail.pick.side} filter={detail.pick.filters.find((f) => f.key === 'l10')} market={detail.pick.market} />
               <section data-testid="streak-scorecard" aria-label="Five-filter scorecard">
                 <h3 style={{ ...label, margin: '0 0 8px' }}>Five filters <span className="mono" style={{ textTransform: 'none', letterSpacing: 0 }}>· bar at {Math.round(PASS_RATE * 100)}%</span></h3>
                 <BreakdownBars items={scorecardItems(detail.pick)} scale={{ max: 1 }} threshold={{ value: PASS_RATE, label: '90% bar' }} />
               </section>
               <SeasonLogChart log={detail.game_log} line={detail.pick.line} pick={detail.pick} />
-              <LadderChart ladder={detail.ladder} side={detail.pick.side} />
-              <MatchupTable detail={detail} />
+              <LadderChart ladder={detail.ladder} side={detail.pick.side} market={detail.pick.market} />
+              {league.logColumns.minutes ? <MatchupTable detail={detail} /> : <OpponentGamesTable detail={detail} />}
             </div>
           )}
         </DialogPanel>

@@ -7,7 +7,7 @@ import { PASS_RATE, fmtRate } from '@/lib/streakDisplay';
 import { useStreakLeague } from '@/lib/streakLeague';
 import ChartFrame, { Legend, ScrollRegion, usePrefersReducedMotion } from './ChartFrame';
 import {
-  MIN_BAR_PX, TONE_FILL, seasonFilterOptions, seasonSummary, barFill, highlightCount, ladderRows, last10Rows, seasonRows,
+  MIN_BAR_PX, tdTitle, TONE_FILL, seasonFilterOptions, seasonSummary, barFill, highlightCount, ladderRows, last10Rows, seasonRows,
   type GameRow, type SeasonFilterKey,
 } from './chartData';
 
@@ -90,7 +90,7 @@ function GameBars({
   rows: GameRow[]; line: number; width?: number | string; yAxis?: boolean; height?: number; readoutSet: (text: string) => void; animate: boolean;
   tickKey?: 'tick' | 'date'; tickEvery?: number; top?: number;
 }) {
-  const ticks = new Map(rows.map((r) => [r.key, r[tickKey]]));
+  const ticks = new Map(rows.map((r) => [r.key, (tickKey === 'date' ? r.wk : null) ?? r[tickKey]]));
   // Contiguous runs of one season: each gets a labelled span, the edge between two is the season boundary.
   const runs = rows.reduce<{ season: string; first: string; last: string }[]>((acc, r) => {
     const t = acc[acc.length - 1];
@@ -155,7 +155,7 @@ const HIT_LEGEND = [
   { color: LINE_COLOR, label: 'Line', line: true },
 ];
 
-export function Last10Chart({ log, line, side = 'over', filter }: { log: StreakGameLogEntry[]; line: number; side?: 'over' | 'under'; filter?: Pick<StreakFilter, 'hits' | 'games' | 'note'> }) {
+export function Last10Chart({ log, line, side = 'over', filter, market }: { log: StreakGameLogEntry[]; line: number; side?: 'over' | 'under'; market?: string; filter?: Pick<StreakFilter, 'hits' | 'games' | 'note'> }) {
   const league = useStreakLeague();
   const rows = last10Rows(log);
   const [sel, setSel] = useState<string | null>(null);
@@ -167,7 +167,7 @@ export function Last10Chart({ log, line, side = 'over', filter }: { log: StreakG
   const pushes = rows.filter((r) => r.result === 'push').length;
   const legend = [...HIT_LEGEND.slice(0, 2), ...(pushes ? [{ color: 'var(--text-2)', label: 'Push (not counted)', outline: true }] : []), ...(rows.some((r) => r.underMin) ? [{ color: 'var(--text-4)', label: league.copy.excludedLabel, hatch: true }] : []), { color: LINE_COLOR, label: `Line ${line}`, line: true }];
   return (
-    <ChartFrame title={`Last ${games || 10} · ${hits} of ${games || 10} ${side} ${line}${pushes ? `, ${pushes} ${pushes === 1 ? 'push' : 'pushes'} not counted` : ''}`} note={filter?.note} testId="streak-last10" readout={sel}
+    <ChartFrame title={market === 'anytime_td' ? tdTitle(hits, games || 10) : `Last ${games || 10} · ${hits} of ${games || 10} ${side} ${line}${pushes ? `, ${pushes} ${pushes === 1 ? 'push' : 'pushes'} not counted` : ''}`} note={filter?.note} testId="streak-last10" readout={sel}
       legend={<Legend items={legend} />} rows={rows.map((r) => ({ label: r.date, text: r.text }))}>
       {rows.length ? (
         <>
@@ -243,8 +243,8 @@ function TodayTag({ x, y, width, index, today }: { x?: number | string; y?: numb
   return <text x={Number(x) + Number(width) / 2} y={Number(y) - 5} textAnchor="middle" data-testid="streak-ladder-today" style={{ ...AXIS, fill: 'var(--text)', fontWeight: 600 }}>Today</text>;
 }
 
-export function LadderChart({ ladder, side = 'over' }: { ladder: StreakLadderStep[]; side?: 'over' | 'under' }) {
-  const rows = ladderRows(ladder);
+export function LadderChart({ ladder, side = 'over', market }: { ladder: StreakLadderStep[]; side?: 'over' | 'under'; market?: string }) {
+  const rows = ladderRows(ladder, market);
   const [sel, setSel] = useState<string | null>(null);
   const reduced = usePrefersReducedMotion();
   const anyPrice = rows.some((r) => r.priceOnly != null);
@@ -252,7 +252,7 @@ export function LadderChart({ ladder, side = 'over' }: { ladder: StreakLadderSte
   return (
     <ChartFrame title={side === 'under' ? `Line ladder · hit rate Under X · this season, counted games` : 'Line ladder · this season, counted games'} testId="streak-ladder" readout={sel}
       legend={<Legend items={[{ color: 'var(--win)', label: '≥ 90%' }, { color: 'var(--warn)', label: '80–90%' }, { color: 'var(--text-3)', label: '< 80%' }, { color: LINE_COLOR, label: '90% bar', line: true }]} />}
-      rows={rows.map((r) => ({ label: String(r.line), text: r.text }))}>
+      rows={rows.map((r) => ({ label: r.label, text: r.text }))}>
       {rows.length ? (
         <div>
           <div style={{ height: 190 }}>

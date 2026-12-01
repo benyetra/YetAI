@@ -10,6 +10,8 @@ export interface GameRow {
   tick: string;
   /** Second tick line, e.g. "11/2". */
   date: string;
+  /** NFL only: week tick "W7"; replaces the date on the season-log axis. */
+  wk: string | null;
   opponent: string;
   value: number;
   result: StreakResult | null;
@@ -38,11 +40,13 @@ function toRow(g: StreakGameLogEntry, highlighted = true): GameRow {
   const under = g.excluded_reason === 'under_minutes' || g.excluded_reason === 'under_snaps';
   const excluded = under || !g.counted;
   const res = g.excluded_reason === 'under_minutes' ? 'under 10 min, not counted' : g.excluded_reason === 'under_snaps' ? 'under 25% snaps, not counted' : excluded ? 'not counted' : g.result === 'push' ? 'push, not counted' : (g.result ?? 'no result');
+  const wk = g.week != null ? `W${g.week}` : null;
   const min = g.minutes != null ? ` (${Math.round(g.minutes)} min)` : g.snap_pct != null ? ` (${Math.round(g.snap_pct * 100)}% snaps)` : '';
   return {
     key: `${g.game_id}`,
     tick: g.opponent_abbr,
     date: mdate(g.date),
+    wk,
     opponent: g.opponent_abbr,
     value: g.value,
     result: g.result,
@@ -54,7 +58,7 @@ function toRow(g: StreakGameLogEntry, highlighted = true): GameRow {
     minutes: g.minutes,
     home: g.is_home,
     highlighted,
-    text: `${mdate(g.date)} ${where} ${g.opponent_abbr}: ${g.value} — ${res}${min}`,
+    text: `${wk ?? mdate(g.date)} ${where} ${g.opponent_abbr}: ${g.value} — ${res}${min}`,
   };
 }
 
@@ -71,7 +75,7 @@ function withYears(rows: GameRow[], log: StreakGameLogEntry[]): GameRow[] {
     const g = byKey.get(r.key);
     if (!g) return r;
     const d = fmtShortDate(g.date);
-    return { ...r, date: d, text: r.text.replace(mdate(g.date), d) };
+    return { ...r, date: d, text: g.week != null ? r.text.replace(`W${g.week}`, `${g.season} W${g.week}`) : r.text.replace(mdate(g.date), d) };
   });
 }
 
@@ -179,7 +183,14 @@ export interface LadderRow {
   text: string;
 }
 
-export function ladderRows(ladder: StreakLadderStep[]): LadderRow[] {
+/** Anytime-TD rungs read "1+ TD" / "2+ TDs" (line 0.5 / 1.5); other markets show the line itself. */
+export const ladderLabel = (line: number, market?: string): string => {
+  if (market !== 'anytime_td') return String(line);
+  const n = Math.ceil(line);
+  return `${n}+ ${n === 1 ? 'TD' : 'TDs'}`;
+};
+
+export function ladderRows(ladder: StreakLadderStep[], market?: string): LadderRow[] {
   return [...ladder]
     .sort((a, b) => a.offset - b.offset)
     .map((s) => {
@@ -188,7 +199,7 @@ export function ladderRows(ladder: StreakLadderStep[]): LadderRow[] {
       const sample = `${s.hits}/${s.games}`;
       return {
         key: `${s.offset}`,
-        label: String(s.line),
+        label: ladderLabel(s.line, market),
         line: s.line,
         rate,
         tone: rateTone(s.rate),
@@ -197,7 +208,7 @@ export function ladderRows(ladder: StreakLadderStep[]): LadderRow[] {
         priceOnly: s.price != null ? fmtOdds(s.price) : null,
         bookText: s.price != null && s.book ? bookLabel(s.book) : null,
         sample,
-        text: `Line ${s.line}${s.offset === 0 ? ' (today)' : ''}: ${fmtRate(rate)} · ${sample}${price ? ` · ${price}` : ' · no price'}`,
+        text: `${market === 'anytime_td' ? ladderLabel(s.line, market) : `Line ${s.line}`}${s.offset === 0 ? ' (today)' : ''}: ${fmtRate(rate)} · ${sample}${price ? ` · ${price}` : ' · no price'}`,
       };
     });
 }
@@ -222,3 +233,16 @@ export const TONE_FILL: Record<RateTone, string> = {
   near: 'var(--warn)',
   neutral: 'var(--text-3)',
 };
+
+const ordinal = (n: number) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
+
+/** Card header defense-tier line: the Def filter's tier note plus the defense object ("vs soft pass D · PHI 28th of 32 · 251.3 pass yds allowed/g · 2026 to date"). */
+export function defenseLine(pick: Pick<StreakPick, 'filters' | 'defense'>): string {
+  const d = pick.defense;
+  if (!d) return '';
+  const note = pick.filters.find((f) => f.key === 'position')?.note?.replace(/\s*\([^)]*\)\s*$/, '') ?? '';
+  return [note, `${d.abbr} ${ordinal(d.rank)} of ${d.of}`, `${d.value} ${d.stat_label}`, d.basis].filter(Boolean).join(' · ');
+}
+
+/** Anytime-TD Last 10 title: bars are TDs scored, so the count is "scored in" and no line is named. */
+export const tdTitle = (hits: number, games: number): string => `Last ${games} · scored in ${hits} of ${games}`;
