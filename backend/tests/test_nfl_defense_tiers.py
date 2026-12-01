@@ -229,3 +229,28 @@ def test_week_beyond_newest_cut_falls_back_to_newest_cut_not_a_later_one():
     assert dt.tier_for(tiers, 2026, 5, "passing_yards", None, "T01", CFG)[0] == 1
     # no current-season data at all -> still None
     assert dt.tier_for(tiers, 2027, 9, "passing_yards", None, "T01", CFG) is None
+
+
+def _td_rank(pos, rows_by_team):
+    rows = [R(2025, 1, t, pos, rushing_tds=0, **st) for t, st in rows_by_team.items()]
+    return dt.build_tiers(rows, CFG, ["anytime_td"])[(2025, None, "anytime_td", pos)]
+
+
+def test_anytime_td_ties_break_by_group_yards_then_abbreviation():
+    # Every defense allowed 0 TDs; the tie-break is yards allowed to that group.
+    wr = _td_rank("WR", {"AAA": dict(receiving_yards=300), "ZZZ": dict(receiving_yards=100),
+                         "MMM": dict(receiving_yards=100)})  # fmt: skip
+    assert [wr[t][0] for t in ("MMM", "ZZZ", "AAA")] == [1, 2, 3]  # yards, then abbr
+    rb = _td_rank("RB", {"AAA": dict(rushing_yards=50, receiving_yards=50),
+                         "BBB": dict(rushing_yards=10, receiving_yards=20)})  # fmt: skip
+    assert rb["BBB"][0] == 1  # RB counts rushing + receiving
+    qb = _td_rank("QB", {"AAA": dict(rushing_yards=30, receiving_yards=0),
+                         "BBB": dict(rushing_yards=5, receiving_yards=999)})  # fmt: skip
+    assert qb["BBB"][0] == 1  # QB counts rushing only
+
+
+def test_td_tiebreak_never_overrides_fewer_tds():
+    rows = [R(2025, 1, "AAA", "WR", receiving_tds=1, receiving_yards=0),
+            R(2025, 1, "BBB", "WR", receiving_tds=0, receiving_yards=900)]  # fmt: skip
+    t = dt.build_tiers(rows, CFG, ["anytime_td"])[(2025, None, "anytime_td", "WR")]
+    assert t["BBB"][0] == 1 and t["BBB"][1] == 0

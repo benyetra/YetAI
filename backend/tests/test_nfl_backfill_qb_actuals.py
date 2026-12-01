@@ -109,9 +109,14 @@ def test_weekly_qb_rows_from_pbp_filters_low_attempts():
             },
         ]
     )
-    with patch("app.services.etl.nfl.backfill_qb_actuals.nfl") as nfl_mod:
+    with (
+        patch("app.services.etl.nfl.backfill_qb_actuals.nfl") as nfl_mod,
+        patch(
+            "app.services.etl.nfl.backfill_qb_actuals.load_schedules_or_raise",
+            return_value=schedules,
+        ),
+    ):
         nfl_mod.import_pbp_data.return_value = pbp
-        nfl_mod.import_schedules.return_value = schedules
         rows = _weekly_qb_rows_from_pbp(2025, 1)
     assert len(rows) == 1
     assert rows[0]["qb_player_name"] == "B. Volume"
