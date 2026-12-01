@@ -11,7 +11,7 @@ async function open(page: Page, path = URL, mode: Parameters<typeof mockStreaks>
   return { errors, urls };
 }
 
-const EDGE = `+${(fixtures.streakPickDetailFixture.pick.edge! * 100).toFixed(1)} pts`;
+const EDGE = `+${(fixtures.streakPickDetailFixture.pick.edge! * 100).toFixed(1)}%`;
 const rows = (page: Page) => page.getByTestId('streak-row');
 
 /** The card must show real content, not an empty shell: header, bars, scorecard, ladder, matchup. */

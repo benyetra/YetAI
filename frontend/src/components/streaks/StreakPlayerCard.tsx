@@ -85,7 +85,7 @@ function Header({ pick, showGamble }: { pick: StreakPick; showGamble?: boolean }
           {pick.tier === 'qualified' ? 'Qualified' : 'Near miss'}
         </span>
         {miss ? <span style={warn}><AlertTriangle size={13} aria-hidden />{miss}</span> : null}
-        {pick.edge != null ? <span className="mono" title={EDGE_TITLE}>Edge {fmtEdge(pick.edge)}</span> : null}
+        {pick.edge != null ? <span className="mono" title={EDGE_TITLE}>Edge {fmtEdge(pick.edge)}<span className="sr-only"> ({EDGE_TITLE.replace('Edge: ', '')})</span></span> : null}
         {pick.warnings.map((w) => <span key={w} style={warn}><AlertTriangle size={13} aria-hidden />{warningText(w)}</span>)}
         {pick.withdrawn_reason ? <span className="badge badge-loss">Withdrawn: {withdrawnText(pick.withdrawn_reason)}</span> : null}
         {pick.result ? <span className={`badge ${pick.result === 'hit' ? 'badge-win' : pick.result === 'miss' ? 'badge-loss' : 'badge-pending'}`}>{RESULT_TEXT[pick.result]}{pick.actual_value != null ? ` · ${pick.actual_value}` : ''}</span> : null}

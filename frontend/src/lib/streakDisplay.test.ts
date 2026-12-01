@@ -88,11 +88,11 @@ describe('labels', () => {
 
 describe('fmtEdge', () => {
   it('shows a rate difference in percentage points', () => {
-    expect(fmtEdge(0.306)).toBe('+30.6 pts');
-    expect(fmtEdge(0.05)).toBe('+5.0 pts');
-    expect(fmtEdge(-0.021)).toBe('−2.1 pts');
+    expect(fmtEdge(0.306)).toBe('+30.6%');
+    expect(fmtEdge(0.05)).toBe('+5.0%');
+    expect(fmtEdge(-0.021)).toBe('−2.1%');
     expect(fmtEdge(null)).toBe('');
-    expect(EDGE_TITLE).toMatch(/weakest filter hit rate minus implied probability/);
+    expect(EDGE_TITLE).toMatch(/Lowest of the five hit rates minus the probability implied by the price/i);
   });
 });
 

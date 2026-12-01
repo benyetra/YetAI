@@ -70,7 +70,9 @@ export default function StreakRow({
         ))}
       </div>
       <div className="sb-edge" title={EDGE_TITLE}>
+        {pick.edge != null ? <span className="sb-edge-label">Edge </span> : null}
         {fmtEdge(pick.edge)}
+        {pick.edge != null ? <span className="sr-only"> ({EDGE_TITLE.replace('Edge: ', '')})</span> : null}
       </div>
       <div className="sb-actions">
         {isPast && pick.result ? (

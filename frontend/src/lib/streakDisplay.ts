@@ -115,13 +115,13 @@ export function bookLabel(book: string | null | undefined): string {
   return name === raw ? name.charAt(0).toUpperCase() + name.slice(1) : name;
 }
 
-/** Edge is a rate difference, so it reads in percentage points: 0.306 -> "+30.6 pts". */
+/** Edge is a rate difference shown as a percentage: 0.306 -> "+30.6%". */
 export function fmtEdge(edge: number | null | undefined): string {
   if (edge == null || !Number.isFinite(edge)) return '';
   const pts = Math.round(edge * 1000) / 10;
-  return `${pts >= 0 ? '+' : '−'}${Math.abs(pts).toFixed(1)} pts`;
+  return `${pts >= 0 ? '+' : '−'}${Math.abs(pts).toFixed(1)}%`;
 }
-export const EDGE_TITLE = 'Edge: weakest filter hit rate minus implied probability at the posted price';
+export const EDGE_TITLE = 'Edge: lowest of the five hit rates minus the probability implied by the price';
 
 /** "Sat Nov 29" for an ISO date (no timezone shift). */
 export function fmtWeekdayDate(iso: string): string {

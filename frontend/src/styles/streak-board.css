@@ -55,6 +55,7 @@
 .sb-chip.t-fallback .sb-chip-val { font-size: 10px; letter-spacing: -0.02em; }
 .sb-chip.t-off { opacity: 0.5; background: transparent; }
 .sb-chip .sb-chip-label { color: var(--text-3); }
+.sb-edge-label { display: none; font-family: var(--sans); font-size: var(--type-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); margin-right: 4px; }
 .sb-edge { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 12.5px; text-align: right; justify-self: end; color: var(--text-2); white-space: nowrap; }
 .sb-actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; position: relative; z-index: 1; min-width: 0; }
 .sb-warn { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--warn); }
@@ -86,6 +87,7 @@
   .sb-edge { grid-column: 1; text-align: left; }
   .sb-actions { grid-column: 2; }
   .sb-head { display: none; }
+  .sb-edge-label { display: inline; }
 }
 @media (max-width: 640px) {
   .sb-record { flex-direction: column; align-items: flex-start; }

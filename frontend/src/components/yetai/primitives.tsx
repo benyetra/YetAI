@@ -67,7 +67,9 @@ export function TeamGlyph({
         background: glyphColor,
         width: size,
         height: size,
-        fontSize: Math.max(9, size * 0.42),
+        // Mono glyphs are ~0.62em wide: shrink small badges so the text never spills past the box.
+        fontSize: Math.min(Math.max(9, size * 0.42), size / (Math.max(abbr.slice(0, 3).length, 2) * 0.62)),
+        overflow: 'hidden',
         ...teamColorStyle(label, { league, sportKey, abbr }),
       }}
       aria-hidden
