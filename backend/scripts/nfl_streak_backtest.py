@@ -108,7 +108,7 @@ def score_player_week(hist, tiers, cfg, pid, row, market, line, price):
     )
     hit = dt.tier_for(tiers, row.season, row.week, market, group, row.opponent, cfg)
     wk = ss.Week(
-        season=row.season, week=row.week, game_date=row.game_date, is_home=bool(row.is_home),
+        season=row.season, week=row.week, game_date=row.game_date, is_home=None if row.is_home is None else bool(row.is_home),
         days_rest=row.days_rest, opponent=row.opponent, position_group=group, defense=None,
         defense_tier=hit[2] if hit else None,
         defense_note=(

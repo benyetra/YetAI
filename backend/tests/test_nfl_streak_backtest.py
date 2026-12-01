@@ -203,3 +203,14 @@ def test_host_guard(monkeypatch):
     monkeypatch.setattr(bt, "bootstrap_env", lambda: None)
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@db.prod.example.com:5432/x")
     assert bt.main(["--start", "2026-09-01", "--end", "2026-09-30"]) == 2
+
+
+def test_neutral_site_week_has_no_venue_filter_like_the_run():
+    db = make_db()
+    for r in db.query(NFLPlayerGame).filter(
+        NFLPlayerGame.week == LAST_WEEK, NFLPlayerGame.season == SEASON
+    ):
+        r.is_home = None  # Super Bowl / international game
+    db.commit()
+    rows, _ = run(db)
+    assert rows and all(r["venue_status"] == "off" for r in rows)
