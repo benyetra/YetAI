@@ -13,7 +13,7 @@ const SIZES = [
 test.skip(!process.env.STREAK_SCREENS, 'set STREAK_SCREENS=1 to capture screenshots');
 
 async function settle(page: Page) {
-  await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}' });
+  await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important} nextjs-portal{display:none!important}' });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForFunction(() => Array.from(document.images).every((i) => i.complete));
   await page.waitForTimeout(600);
@@ -76,7 +76,7 @@ for (const s of SIZES) {
 
     test('empty', async ({ page }) => {
       await go(page, URL, { board: fixtures.streakEmptyBoardFixture });
-      await expect(page.getByText('No props cleared the bar today')).toBeVisible();
+      await expect(page.getByText('No props qualified or came close today')).toBeVisible();
       await shoot(page, 'empty');
     });
 

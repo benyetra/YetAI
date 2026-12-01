@@ -1,36 +1,40 @@
 import type { StreakBoardRecord } from '@/lib/api/streaks';
-import { fmtRate, fmtSigned } from '@/lib/streakDisplay';
+import { fmtRate, fmtSigned, fmtWeekdayDate } from '@/lib/streakDisplay';
 import { fmtEtClock } from '@/lib/easternDate';
 
 export default function StreakRecordLine({
   record,
   linesAsOf,
   starters,
+  pastDate,
 }: {
   record: StreakBoardRecord | null;
   linesAsOf: string | null;
   starters: string;
+  /** ISO date when viewing a past board: freshness then reads "Graded results", not "Lines as of". */
+  pastDate?: string | null;
 }) {
   const q = record?.qualified;
-  const units = q ? fmtSigned(q.units, 'u') : '';
   const tone = (n: number | null | undefined) => (n == null || n === 0 ? '' : n > 0 ? ' up' : ' down');
+  const fresh = pastDate
+    ? `Graded results · ${fmtWeekdayDate(pastDate)}`
+    : `${linesAsOf ? `Lines as of ${fmtEtClock(linesAsOf)}` : 'Lines not yet posted'}${starters ? ` · starters ${starters}` : ''}`;
   return (
     <div className="sb-record" data-testid="streak-record">
-      <span>
-        {linesAsOf ? `Lines as of ${fmtEtClock(linesAsOf)}` : 'Lines not yet posted'}
-        {starters ? ` · starters ${starters}` : ''}
+      <span className="sb-record-group">
+        <span className="sb-record-label">Method record · last {record?.days ?? 30} days</span>
+        {q && q.picks > 0 ? (
+          <>
+            <span className="mono" title="Hits–misses–pushes">{q.hits}–{q.misses}–{q.pushes}</span> ·{' '}
+            <span className="mono">{fmtRate(q.hit_rate)}</span> hit rate ·{' '}
+            <span className={`mono${tone(q.units)}`}>{fmtSigned(q.units, 'u')}</span> · ROI{' '}
+            <span className={`mono${tone(q.roi)}`}>{q.roi != null ? fmtSigned(q.roi * 100, '%') : '—'}</span> at posted price
+          </>
+        ) : (
+          <span>No graded picks yet</span>
+        )}
       </span>
-      {q && q.picks > 0 ? (
-        <span>
-          <span className="sb-record-label">Last {record?.days ?? 30} days</span>
-          <span className="mono">{fmtRate(q.hit_rate)}</span> hit rate ·{' '}
-          <span className={`mono${tone(q.units)}`}>{units}</span> · ROI{' '}
-          <span className={`mono${tone(q.roi)}`}>{q.roi != null ? fmtSigned(q.roi * 100, '%') : '—'}</span> at posted price ·{' '}
-          <span className="mono">{q.hits + q.misses + q.pushes} graded</span>
-        </span>
-      ) : (
-        <span><span className="sb-record-label">Last {record?.days ?? 30} days</span>No graded picks yet</span>
-      )}
+      <span className="sb-record-group sb-record-fresh" data-testid="streak-freshness">{fresh}</span>
     </div>
   );
 }

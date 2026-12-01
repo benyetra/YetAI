@@ -1,4 +1,4 @@
-import {
+import { fmtWeekdayDate,
   EDGE_TITLE,
   bookLabel,
   fmtEdge,
@@ -60,9 +60,9 @@ describe('filterChip', () => {
     expect(c.label).toBe('Pos');
     expect(c.value).toBe('vs team');
   });
-  it('low sample shows a visible "2g" sample, not a percentage', () => {
+  it('low sample shows a visible "2/10g" sample, not a percentage', () => {
     const c = filterChip(filt({ status: 'low_sample', hits: 2, games: 2, rate: 1 }));
-    expect(c).toMatchObject({ tone: 'low', value: '2g', rateText: '100%', sample: '2/2' });
+    expect(c).toMatchObject({ tone: 'low', value: '2/10g', rateText: '100%', sample: '2/2' });
   });
   it('off has a dash and no sample', () => {
     const c = filterChip(filt({ status: 'off', hits: 0, games: 0, rate: null }));
@@ -100,5 +100,11 @@ describe('fmtShortDate / fmtSigned', () => {
     expect(fmtShortDate('bad')).toBe('bad');
     expect(fmtSigned(2.14, 'u')).toBe('+2.1u');
     expect(fmtSigned(-0.5, '%')).toBe('−0.5%');
+  });
+});
+
+describe('fmtWeekdayDate', () => {
+  it('formats an ISO date without a timezone shift', () => {
+    expect(fmtWeekdayDate('2026-11-29')).toBe('Sun Nov 29');
   });
 });

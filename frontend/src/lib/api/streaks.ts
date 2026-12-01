@@ -99,7 +99,7 @@ export interface StreakBoard {
   counts: { qualified: number; near_miss: number };
   markets: string[];
   games: StreakGame[];
-  record: StreakBoardRecord;
+  record: StreakBoardRecord | null;
   picks: StreakPick[];
 }
 
@@ -226,14 +226,14 @@ function normalizePick(raw: Raw): StreakPick {
     tip_time: strOrNull(raw.tip_time),
     market: str(raw.market),
     market_label: str(raw.market_label, str(raw.market)),
-    side: raw.side === 'under' ? 'under' : 'over',
+    side: raw.side as StreakSide,
     line: num(raw.line),
     price: numOrNull(raw.price),
     book: strOrNull(raw.book),
     best_price: numOrNull(raw.best_price),
     best_book: strOrNull(raw.best_book),
     current_line: numOrNull(raw.current_line),
-    tier: raw.tier === 'near_miss' ? 'near_miss' : 'qualified',
+    tier: raw.tier as StreakPick['tier'],
     near_miss_reason: strOrNull(raw.near_miss_reason),
     near_miss_detail: strOrNull(raw.near_miss_detail),
     filters: arr(raw.filters).map(normalizeFilter),
@@ -286,20 +286,28 @@ export function normalizeStreakBoard(raw: unknown): StreakBoard {
       home_abbr: str(g.home_abbr),
       tip_time: strOrNull(g.tip_time),
     })),
-    record: {
-      days: num(record.days, 30),
-      qualified: normalizeTierRecord(record.qualified),
-      near_miss: normalizeTierRecord(record.near_miss),
-    },
-    picks: arr(r.picks).map(normalizePick),
+    record: r.record && typeof r.record === 'object' && !Array.isArray(r.record)
+      ? {
+          days: num(record.days, 30),
+          qualified: normalizeTierRecord(record.qualified),
+          near_miss: normalizeTierRecord(record.near_miss),
+        }
+      : null,
+    // Drop malformed picks (no id/name/market, unknown side or tier) rather than coerce them into fake ones.
+    picks: arr(r.picks).filter(isValidPick).map(normalizePick),
   };
+}
+
+function isValidPick(r: Raw): boolean {
+  return num(r.id) > 0 && !!str(r.player_name) && !!str(r.market)
+    && (r.side === 'over' || r.side === 'under') && (r.tier === 'qualified' || r.tier === 'near_miss');
 }
 
 /** A pick without an id, player and market is a malformed payload, not a pick. */
 function validPick(raw: unknown): StreakPick {
   const r = rec(raw);
   const p = normalizePick(r);
-  if (!(p.id > 0) || !p.player_name || !p.market) {
+  if (!isValidPick(r)) {
     throw new StreakApiError(502, 'Malformed pick payload');
   }
   return p;

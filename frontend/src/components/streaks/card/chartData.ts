@@ -92,6 +92,9 @@ export interface LadderRow {
   tone: RateTone;
   today: boolean;
   price: string | null;
+  /** Price without the book ("-140"), and the book on its own, for the stacked label under each bar. */
+  priceOnly: string | null;
+  bookText: string | null;
   sample: string;
   text: string;
 }
@@ -111,6 +114,8 @@ export function ladderRows(ladder: StreakLadderStep[]): LadderRow[] {
         tone: rateTone(s.rate),
         today: s.offset === 0,
         price,
+        priceOnly: s.price != null ? fmtOdds(s.price) : null,
+        bookText: s.price != null && s.book ? bookLabel(s.book) : null,
         sample,
         text: `Line ${s.line}${s.offset === 0 ? ' (today)' : ''}: ${fmtRate(rate)} · ${sample}${price ? ` · ${price}` : ' · no price'}`,
       };

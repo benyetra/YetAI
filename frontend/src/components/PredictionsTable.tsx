@@ -3,13 +3,13 @@
 import { ReactNode, useMemo, useState } from 'react';
 import { AlertCircle, ChevronDown, ChevronRight, Lock } from 'lucide-react';
 
-export function PredictionsPaywall({ onUpgrade }: { onUpgrade: () => void }) {
+export function PredictionsPaywall({ onUpgrade, title, body }: { onUpgrade: () => void; title?: string; body?: string }) {
   return (
     <section className="card" style={{ padding: 40, textAlign: 'center' }}>
       <Lock size={40} style={{ margin: '0 auto 12px', color: 'var(--accent)' }} />
-      <h3 className="type-section-title" style={{ marginBottom: 8 }}>Predictions are a PRO feature</h3>
+      <h3 className="type-section-title" style={{ marginBottom: 8 }}>{title ?? 'Predictions are a PRO feature'}</h3>
       <p className="dim" style={{ maxWidth: 400, margin: '0 auto 20px', fontSize: 13 }}>
-        Upgrade to PRO to unlock ML-powered projections across MLB, NBA, NFL, and NHL.
+        {body ?? 'Upgrade to PRO to unlock ML-powered projections across MLB, NBA, NFL, and NHL.'}
       </p>
       <button type="button" className="btn btn-primary" onClick={onUpgrade}>
         Upgrade Now

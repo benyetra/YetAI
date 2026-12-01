@@ -20,6 +20,10 @@ export type BreakdownItem = {
   separated?: boolean;
   /** Extended mode: accessible description of the bar. */
   ariaLabel?: string;
+  /** Extended mode: bar treatment. 'hatch' = striped, dim (low sample), 'dim' = faded (can't qualify), 'none' = no bar (off). */
+  barStyle?: 'hatch' | 'dim' | 'none';
+  /** Extended mode: small heading shown above a separated row. */
+  sectionLabel?: string;
 };
 
 export type BreakdownTone = 'pass' | 'near' | 'neutral' | 'fail';
@@ -58,6 +62,11 @@ function ScaledBars({
                 : undefined
             }
           >
+            {item.sectionLabel ? (
+              <div style={{ fontSize: 10.5, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-3)', marginBottom: 6 }}>
+                {item.sectionLabel}
+              </div>
+            ) : null}
             <div
               style={{
                 display: 'flex',
@@ -86,14 +95,21 @@ function ScaledBars({
               aria-valuenow={item.value ?? 0}
               style={{ position: 'relative', height: 6, background: 'var(--surface-3)', borderRadius: 999 }}
             >
-              <div
-                style={{
-                  height: '100%',
-                  width: `${pct}%`,
-                  background: TONE_COLOR[item.tone ?? 'neutral'],
-                  borderRadius: 999,
-                }}
-              />
+              {item.barStyle === 'none' ? null : (
+                <div
+                  data-bar-style={item.barStyle}
+                  style={{
+                    height: '100%',
+                    width: `${pct}%`,
+                    background:
+                      item.barStyle === 'hatch'
+                        ? `repeating-linear-gradient(135deg, ${TONE_COLOR[item.tone ?? 'neutral']} 0 3px, transparent 3px 6px)`
+                        : TONE_COLOR[item.tone ?? 'neutral'],
+                    opacity: item.barStyle === 'dim' ? 0.4 : 1,
+                    borderRadius: 999,
+                  }}
+                />
+              )}
               {threshold ? (
                 <div
                   data-testid="breakdown-threshold"
@@ -137,7 +153,7 @@ export default function BreakdownBars({
     scale != null ||
     threshold != null ||
     items.some(
-      (i) => i.value != null || i.tone || i.rightText != null || i.separated || i.ariaLabel,
+      (i) => i.value != null || i.tone || i.rightText != null || i.separated || i.ariaLabel || i.barStyle || i.sectionLabel,
     );
   if (extended) return <ScaledBars items={items} scale={scale} threshold={threshold} />;
 

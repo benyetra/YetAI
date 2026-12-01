@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, ChevronRight } from 'lucide-react';
 import type { StreakPick } from '@/lib/api/streaks';
 import { EDGE_TITLE, RESULT_TEXT, bookLabel, filterChip, fmtEdge, nearMissText, propLabel, warningText, withdrawnText } from '@/lib/streakDisplay';
 import { fmtOdds } from '@/lib/yetai-format';
@@ -26,12 +26,19 @@ export default function StreakRow({
       : null;
   const missText = pick.tier === 'near_miss' ? nearMissText(pick) : '';
   const warnings = pick.warnings.map(warningText).join(' · ');
+  const chips = pick.filters.map(filterChip);
+  const summaryId = `sb-sum-${pick.id}`;
   return (
-    <li className={`sb-row${withdrawn ? ' is-withdrawn' : ''}`} data-testid="streak-row">
+    // The whole row opens the card for pointer users; keyboard users get the one name button (a single tab stop).
+    <li
+      className={`sb-row${withdrawn ? ' is-withdrawn' : ''}`}
+      data-testid="streak-row"
+      onClick={(e) => { if (!(e.target as HTMLElement).closest('a,button')) onOpen(pick); }}
+    >
       <div className="sb-who">
         <PlayerHeadshot playerId={pick.player_id} name={pick.player_name} size={40} />
         <div style={{ minWidth: 0 }}>
-          <button type="button" className="sb-open" onClick={() => onOpen(pick)} aria-label={`Open ${pick.player_name}, ${propLabel(pick)}`}>
+          <button type="button" className="sb-open" data-pick-open={pick.id} onClick={() => onOpen(pick)} aria-label={`Open ${pick.player_name}, ${propLabel(pick)}`} aria-describedby={summaryId}>
             <span className="sb-name">{pick.player_name}</span>
           </button>
           <div className="sb-sub">
@@ -45,23 +52,22 @@ export default function StreakRow({
       <div className="sb-pricebox">
         <span className="sb-price">{pick.price != null ? fmtOdds(pick.price) : '—'}</span>
         {pick.book ? <span className="sb-book">{bookLabel(pick.book)}</span> : null}
-        {betterBest ? (
-          <span className="sb-best"><span className="sb-best-label">Best</span> {fmtOdds(betterBest.best_price as number)} {bookLabel(betterBest.best_book)}</span>
-        ) : null}
+        <span className="sb-best">
+          {betterBest ? <><span className="sb-best-label">Best</span> {fmtOdds(betterBest.best_price as number)} {bookLabel(betterBest.best_book)}</> : null}
+        </span>
       </div>
-      <div className="sb-chips" role="group" aria-label="Filter hit rates">
-        {pick.filters.map((f) => {
-          const c = filterChip(f);
-          return (
-            <span key={f.key} className={`sb-chip t-${c.tone}`} title={c.title} aria-label={c.ariaLabel} tabIndex={0} role="img">
-              <span className="sb-chip-label">{c.label}</span>
-              <span className="sb-chip-val">
-                {c.icon ? <span aria-hidden>{c.icon}</span> : null}
-                {c.value}
-              </span>
+      <span id={summaryId} className="sr-only">{chips.map((c) => c.ariaLabel).join('. ')}</span>
+      <div className="sb-chips" aria-hidden="true">
+        {chips.map((c, i) => (
+          <span key={pick.filters[i].key} className={`sb-chip t-${c.tone}${pick.tier === 'near_miss' && c.tone !== 'pass' ? ' is-short' : ''}`} title={c.title}>
+            <span className="sb-chip-label">{c.label}</span>
+            <span className="sb-chip-val">
+              {c.icon ? <span aria-hidden>{c.icon}</span> : null}
+              {c.value}
             </span>
-          );
-        })}
+            <span className="sb-chip-n">{c.sample}</span>
+          </span>
+        ))}
       </div>
       <div className="sb-edge" title={EDGE_TITLE}>
         {fmtEdge(pick.edge)}
@@ -78,12 +84,13 @@ export default function StreakRow({
             legs={[gamblyLegFromProp({ player: pick.player_name, side: pick.side, line: pick.line, market: pick.market, price: pick.price, book: pick.book })]}
           />
         ) : null}
+        <ChevronRight size={18} className="sb-chev" aria-hidden />
       </div>
       {withdrawn ? (
         <div className="sb-detail"><span className="badge badge-loss">Withdrawn · {withdrawnText(pick.withdrawn_reason as string)}</span></div>
       ) : (
         <>
-          {missText ? <div className="sb-detail">Near miss: {missText}</div> : null}
+          {missText ? <div className="sb-detail sb-warn"><AlertTriangle size={13} aria-hidden /> Near miss: {missText}</div> : null}
           {warnings ? (
             <div className="sb-detail sb-warn" title={warnings}>
               <AlertTriangle size={13} aria-hidden /> {warnings}

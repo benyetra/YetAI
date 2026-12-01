@@ -53,7 +53,7 @@ export function filterChip(f: StreakFilter): FilterChip {
   const tone = TONE[f.status] ?? 'off';
   const off = tone === 'off' || f.rate == null;
   const rateText = off ? '—' : fmtRate(f.rate);
-  const value = tone === 'low' ? `${f.games}g` : tone === 'fallback' ? 'vs team' : rateText;
+  const value = tone === 'low' ? `${f.games}/${f.min_games}g` : tone === 'fallback' ? 'vs team' : rateText;
   const sample = f.games > 0 ? `${f.hits}/${f.games}` : '—';
   const label = f.label;
   const sampleText = f.games > 0 ? `, ${f.hits} of ${f.games} games` : ', no games';
@@ -120,6 +120,14 @@ export function fmtEdge(edge: number | null | undefined): string {
   return `${pts >= 0 ? '+' : '−'}${Math.abs(pts).toFixed(1)} pts`;
 }
 export const EDGE_TITLE = 'Edge: weakest filter hit rate minus implied probability at the posted price';
+
+/** "Sat Nov 29" for an ISO date (no timezone shift). */
+export function fmtWeekdayDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!m) return iso;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).replace(',', '');
+}
 
 /** "Jan 14, 2026" for an ISO date (no timezone shift). */
 export function fmtShortDate(iso: string): string {

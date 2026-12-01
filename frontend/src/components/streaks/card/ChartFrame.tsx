@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 export function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
@@ -28,7 +28,7 @@ export default function ChartFrame({
   title,
   testId,
   readout,
-  hint = 'Hover, tap or use arrow keys on a bar for the exact value',
+  hint = 'Hover, tap or focus a bar (arrow keys) for the exact value',
   legend,
   controls,
   rows,
@@ -76,12 +76,38 @@ export default function ChartFrame({
   );
 }
 
-export function Legend({ items }: { items: { color: string; label: string; line?: boolean }[] }) {
+/** Horizontal scroller that is keyboard-reachable and fades its right edge while more content is off-screen. */
+export function ScrollRegion({ label, testId, children }: { label: string; testId: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const check = useCallback(() => {
+    const el = ref.current;
+    if (el) setMore(el.scrollWidth - el.clientWidth - el.scrollLeft > 4);
+  }, []);
+  useEffect(() => {
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, [check]);
+  return (
+    <div style={{ position: 'relative' }}>
+      <div ref={ref} onScroll={check} data-testid={testId} role="region" aria-label={label} tabIndex={0} style={{ overflowX: 'auto', maxWidth: '100%' }}>
+        {children}
+      </div>
+      {more ? (
+        <div aria-hidden data-testid={`${testId}-fade`}
+          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 36, pointerEvents: 'none', background: 'linear-gradient(to right, transparent, var(--surface))' }} />
+      ) : null}
+    </div>
+  );
+}
+
+export function Legend({ items }: { items: { color: string; label: string; line?: boolean; hatch?: boolean }[] }) {
   return (
     <span style={{ display: 'inline-flex', gap: 12, fontSize: 11, color: 'var(--text-3)', flexWrap: 'wrap' }}>
       {items.map((i) => (
         <span key={i.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-          <span aria-hidden style={{ width: i.line ? 12 : 8, height: i.line ? 0 : 8, borderTop: i.line ? `2px dashed ${i.color}` : undefined, background: i.line ? undefined : i.color, borderRadius: 2 }} />
+          <span aria-hidden style={{ width: i.line ? 12 : 8, height: i.line ? 0 : 8, borderTop: i.line ? `2px dashed ${i.color}` : undefined, background: i.line ? undefined : i.color, borderRadius: 2, outline: i.hatch ? '1px solid var(--text-3)' : undefined }} />
           {i.label}
         </span>
       ))}

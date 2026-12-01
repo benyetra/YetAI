@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
-import { X } from 'lucide-react';
+import { AlertTriangle, X } from 'lucide-react';
 import { fetchStreakPick, StreakApiError, type StreakPick, type StreakPickDetail } from '@/lib/api/streaks';
 import { fmtEtTip } from '@/lib/easternDate';
 import { fmtOdds } from '@/lib/yetai-format';
@@ -11,6 +11,7 @@ import { EDGE_TITLE, PASS_RATE, RESULT_TEXT, bookLabel, fmtEdge, fmtShortDate, f
 import BreakdownBars, { type BreakdownItem } from '@/components/yetai/BreakdownBars';
 import GambleItButton from '@/components/yetai/GambleItButton';
 import PlayerHeadshot from '@/components/yetai/PlayerHeadshot';
+import { TeamGlyph } from '@/components/yetai/primitives';
 import { LadderChart, Last10Chart, SeasonLogChart } from './card/Charts';
 
 export interface StreakPlayerCardProps {
@@ -31,7 +32,11 @@ export function scorecardItems(pick: StreakPick): BreakdownItem[] {
     const c = filterChip(f);
     const off = c.tone === 'off' || f.rate == null;
     const tone = c.tone === 'pass' ? 'pass' : c.tone === 'near' ? 'near' : 'neutral';
-    const marker = c.tone === 'low' ? ' · low sample' : c.tone === 'off' ? ' · off' : '';
+    let rightText = `${c.sample} · ${c.rateText}`;
+    let barStyle: BreakdownItem['barStyle'];
+    if (off) { rightText = 'off'; barStyle = 'none'; }
+    else if (c.tone === 'low') { rightText = `low sample (${f.games} of ${f.min_games} needed)`; barStyle = 'hatch'; }
+    else if (c.tone === 'fallback') { rightText = "vs team · can't qualify"; barStyle = 'dim'; }
     return {
       key: f.key,
       label: f.label,
@@ -40,8 +45,10 @@ export function scorecardItems(pick: StreakPick): BreakdownItem[] {
       value: off ? 0 : (f.rate ?? 0),
       tone,
       separated,
+      barStyle,
+      sectionLabel: separated ? 'Context · not one of the five filters' : undefined,
       ariaLabel: c.ariaLabel,
-      rightText: off ? 'off' : `${c.sample} · ${c.rateText}${marker}`,
+      rightText,
     };
   };
   return [...pick.filters.map((f) => toItem(f)), ...pick.info_filters.map((f) => toItem(f, true))];
@@ -50,47 +57,43 @@ export function scorecardItems(pick: StreakPick): BreakdownItem[] {
 function Header({ pick, showGamble }: { pick: StreakPick; showGamble?: boolean }) {
   const better = pick.best_price != null && pick.price != null && pick.best_price > pick.price;
   const tip = pick.tip_time ? fmtEtTip(pick.tip_time) : '';
+  const miss = pick.tier === 'near_miss' ? nearMissText(pick) : '';
+  const canGamble = !!showGamble && !pick.withdrawn_reason && !pick.result && pick.price != null;
+  const warn = { display: 'inline-flex', gap: 5, alignItems: 'center', color: 'var(--warn)' } as const;
   return (
-    <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-      <PlayerHeadshot playerId={pick.player_id} name={pick.player_name} size={56} />
-      <div style={{ flex: 1, minWidth: 200 }}>
-        <DialogTitle as="h2" style={{ margin: 0, fontSize: 20, fontWeight: 600, color: 'var(--text)' }}>{pick.player_name}</DialogTitle>
-        <div style={{ fontSize: 12.5, color: 'var(--text-3)' }}>
-          {pick.team_abbr} · {pick.matchup}{tip ? ` · ${tip}` : ''}
-        </div>
-        <div className="mono" data-testid="streak-card-prop" style={{ fontSize: 22, fontWeight: 600, margin: '6px 0 2px', color: 'var(--text)' }}>
-          {propLabel(pick)}
-        </div>
-        <div className="mono" style={{ fontSize: 13, color: 'var(--text-2)' }}>
-          {pick.price != null ? `${fmtOdds(pick.price)}${pick.book ? ` @ ${bookLabel(pick.book)}` : ''}` : 'No price'}
-          {better ? <span style={{ color: 'var(--text-3)' }}> · best {fmtOdds(pick.best_price as number)} @ {bookLabel(pick.best_book)}</span> : null}
-        </div>
-        {pick.edge != null ? (
-          <div className="mono" title={EDGE_TITLE} style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 4 }}>Edge {fmtEdge(pick.edge)}</div>
-        ) : null}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
-          <span className={`badge ${pick.tier === 'qualified' ? 'badge-ai' : 'badge-pending'}`} data-testid="streak-card-tier">
-            {pick.tier === 'qualified' ? 'Qualified' : 'Near miss'}
-          </span>
-          {pick.tier === 'near_miss' && nearMissText(pick) ? <span style={{ fontSize: 12, color: 'var(--text-2)' }}>{nearMissText(pick)}</span> : null}
-          {pick.withdrawn_reason ? <span className="badge badge-loss">Withdrawn: {withdrawnText(pick.withdrawn_reason)}</span> : null}
-          {pick.result ? <span className={`badge ${pick.result === 'hit' ? 'badge-win' : pick.result === 'miss' ? 'badge-loss' : 'badge-pending'}`}>{RESULT_TEXT[pick.result]}{pick.actual_value != null ? ` · ${pick.actual_value}` : ''}</span> : null}
-        </div>
-        {pick.matchup_player ? (
-          <div style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 8 }}>
-            vs {pick.matchup_player.name}
-            {pick.matchup_player.source === 'projected' ? <span style={{ color: 'var(--text-3)' }}> · projected</span> : null}
+    <div style={{ display: 'grid', gap: 6 }}>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <PlayerHeadshot playerId={pick.player_id} name={pick.player_name} size={40} />
+        <DialogTitle as="h2" style={{ margin: 0, fontSize: 19, fontWeight: 600, color: 'var(--text)', display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pick.player_name}</span>
+          <TeamGlyph abbr={pick.team_abbr} league="NBA" size={18} />
+        </DialogTitle>
+        {canGamble ? (
+          <div style={{ marginLeft: 'auto', flexShrink: 0 }}>
+            <GambleItButton legs={[gamblyLegFromProp({ player: pick.player_name, side: pick.side, line: pick.line, market: pick.market, price: pick.price, book: pick.book })]} />
           </div>
         ) : null}
-        {pick.warnings.length ? (
-          <ul style={{ margin: '8px 0 0', padding: 0, listStyle: 'none', fontSize: 12, color: 'var(--warn)' }}>
-            {pick.warnings.map((w) => <li key={w}>⚠ {warningText(w)}</li>)}
-          </ul>
-        ) : null}
       </div>
-      {showGamble && pick.price != null ? (
-        <GambleItButton legs={[gamblyLegFromProp({ player: pick.player_name, side: pick.side, line: pick.line, market: pick.market, price: pick.price, book: pick.book })]} />
-      ) : null}
+      <div className="mono" style={{ fontSize: 14, color: 'var(--text-2)' }}>
+        <span data-testid="streak-card-prop" style={{ fontSize: 18, fontWeight: 600, color: 'var(--text)' }}>{propLabel(pick)}</span>
+        {' · '}
+        {pick.price != null ? `${fmtOdds(pick.price)}${pick.book ? ` ${bookLabel(pick.book)}` : ''}` : 'No price'}
+        {better ? <span style={{ color: 'var(--text-3)' }}> · best {fmtOdds(pick.best_price as number)} {bookLabel(pick.best_book)}</span> : null}
+      </div>
+      <div style={{ display: 'flex', gap: '4px 10px', flexWrap: 'wrap', alignItems: 'center', fontSize: 12.5, color: 'var(--text-2)' }}>
+        <span className={`badge ${pick.tier === 'qualified' ? 'badge-ai' : 'badge-pending'}`} data-testid="streak-card-tier">
+          {pick.tier === 'qualified' ? 'Qualified' : 'Near miss'}
+        </span>
+        {miss ? <span style={warn}><AlertTriangle size={13} aria-hidden />{miss}</span> : null}
+        {pick.edge != null ? <span className="mono" title={EDGE_TITLE}>Edge {fmtEdge(pick.edge)}</span> : null}
+        {pick.warnings.map((w) => <span key={w} style={warn}><AlertTriangle size={13} aria-hidden />{warningText(w)}</span>)}
+        {pick.withdrawn_reason ? <span className="badge badge-loss">Withdrawn: {withdrawnText(pick.withdrawn_reason)}</span> : null}
+        {pick.result ? <span className={`badge ${pick.result === 'hit' ? 'badge-win' : pick.result === 'miss' ? 'badge-loss' : 'badge-pending'}`}>{RESULT_TEXT[pick.result]}{pick.actual_value != null ? ` · ${pick.actual_value}` : ''}</span> : null}
+        {pick.matchup_player ? (
+          <span>vs {pick.matchup_player.name}{pick.matchup_player.source === 'projected' ? <span style={{ color: 'var(--text-3)' }}> · projected</span> : null}</span>
+        ) : null}
+        <span className="mono" style={{ color: 'var(--text-3)' }}>{pick.matchup}{tip ? ` · ${tip}` : ''}</span>
+      </div>
     </div>
   );
 }
@@ -154,7 +157,7 @@ export default function StreakPlayerCard({ pickId, initialPick, onClose, showGam
         <DialogPanel
           data-testid="streak-card-panel"
           className="w-full sm:max-w-[880px] h-full sm:h-auto sm:max-h-[92vh] overflow-y-auto sm:rounded-xl border border-[var(--border-strong)] shadow-2xl"
-          style={{ background: 'var(--surface)', padding: 20, position: 'relative' }}
+          style={{ background: 'var(--surface)', padding: 16, position: 'relative' }}
         >
           <button type="button" onClick={onClose} aria-label="Close" data-testid="streak-card-close"
             className="p-2 rounded-lg hover:bg-[var(--surface-2)]" style={{ position: 'absolute', top: 10, right: 10 }}>
@@ -173,8 +176,8 @@ export default function StreakPlayerCard({ pickId, initialPick, onClose, showGam
               <Skeleton h={250} /><Skeleton h={190} /><Skeleton h={290} />
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 24, marginTop: 20 }}>
-              <Last10Chart log={detail.game_log} line={detail.pick.line} />
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 22, marginTop: 14 }}>
+              <Last10Chart log={detail.game_log} line={detail.pick.line} side={detail.pick.side} />
               <section data-testid="streak-scorecard" aria-label="Five-filter scorecard">
                 <h3 style={{ ...label, margin: '0 0 8px' }}>Five filters <span className="mono" style={{ textTransform: 'none', letterSpacing: 0 }}>· bar at {Math.round(PASS_RATE * 100)}%</span></h3>
                 <BreakdownBars items={scorecardItems(detail.pick)} scale={{ max: 1 }} threshold={{ value: PASS_RATE, label: '90% bar' }} />

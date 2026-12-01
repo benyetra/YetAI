@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+import { SlidersHorizontal } from 'lucide-react';
 import type { StreakBoard, StreakSide } from '@/lib/api/streaks';
 import type { BoardState } from '@/lib/streakBoardState';
 import { hasActiveFilters } from '@/lib/streakBoardState';
@@ -17,6 +19,8 @@ export default function StreakFilters({
   board: StreakBoard | null;
   onChange: (patch: Partial<BoardState>) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const active = [state.market, state.game, state.side, state.minPrice != null].filter(Boolean).length;
   return (
     <div className="card sb-toolbar" role="group" aria-label="Streak filters">
       <input
@@ -27,6 +31,17 @@ export default function StreakFilters({
         onChange={(e) => e.target.value && onChange({ date: e.target.value, pick: null })}
         style={{ width: 'auto' }}
       />
+      <button
+        type="button"
+        className="btn btn-sm sb-filters-btn"
+        aria-expanded={open}
+        aria-controls="sb-filter-controls"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <SlidersHorizontal size={14} aria-hidden /> Filters
+        {active > 0 ? <span className="sb-count" aria-label={`${active} active`}>{active}</span> : null}
+      </button>
+      <div id="sb-filter-controls" className={`sb-filter-controls${open ? ' is-open' : ''}`}>
       <select className="select" aria-label="Market" value={state.market} onChange={(e) => onChange({ market: e.target.value })}>
         <option value="">All markets</option>
         {(board?.markets ?? []).map((m) => (
@@ -52,12 +67,13 @@ export default function StreakFilters({
       <select
         className="select"
         aria-label="Minimum price"
+        title="Hide anything priced worse than this"
         value={state.minPrice == null ? '' : String(state.minPrice)}
         onChange={(e) => onChange({ minPrice: e.target.value === '' ? null : Number(e.target.value) })}
       >
-        <option value="">Any price</option>
-        {[-200, -175, -150, -125, -110].map((p) => (
-          <option key={p} value={p}>{`${p} or better`}</option>
+        <option value="">Min price: Any</option>
+        {[-250, -200, -150, 100].map((p) => (
+          <option key={p} value={p}>{`Min price: ${p > 0 ? `+${p}` : p}`}</option>
         ))}
       </select>
       {hasActiveFilters(state) ? (
@@ -65,6 +81,7 @@ export default function StreakFilters({
           Clear filters
         </button>
       ) : null}
+      </div>
     </div>
   );
 }
