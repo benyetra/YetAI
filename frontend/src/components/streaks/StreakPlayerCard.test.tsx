@@ -6,18 +6,15 @@ const byId = (id: number) => board.picks.find((p) => p.id === id) as unknown as 
 
 describe('scorecardItems', () => {
   const items = scorecardItems(d.pick as unknown as StreakPick);
-  it('five filters then a separated info row with its role named', () => {
-    expect(items).toHaveLength(6);
-    expect(items.filter((i) => i.separated).map((i) => i.key)).toEqual(['position_all']);
-    expect(items[5].sectionLabel).toBe('Context · not one of the five filters');
+  it('exactly the five filters, no informational rows', () => {
+    expect(items.map((i) => i.key)).toEqual(['l10', 'position', 'season', 'venue', 'rest']);
   });
   it('qualified pick: every filter is a pass bar with its sample', () => {
-    items.slice(0, 5).forEach((i) => {
+    items.forEach((i) => {
       expect(i.tone).toBe('pass');
       expect(i.barStyle).toBeUndefined();
       expect(i.rightText).toMatch(/\d+\/\d+ · \d+%/);
     });
-    expect(items[5].tone).toBe('neutral');
   });
   it('near filter is amber', () => {
     const it = scorecardItems(byId(201)).find((i) => i.key === 'venue');

@@ -16,16 +16,10 @@ export type BreakdownItem = {
   tone?: BreakdownTone;
   /** Extended mode: replaces the profit figure on the right. */
   rightText?: ReactNode;
-  /** Extended mode: visually separate this row (e.g. an informational row). */
-  separated?: boolean;
   /** Extended mode: accessible description of the bar. */
   ariaLabel?: string;
   /** Extended mode: bar treatment. 'hatch' = striped, dim (low sample), 'dim' = faded (can't qualify), 'none' = no bar (off). */
   barStyle?: 'hatch' | 'dim' | 'none';
-  /** Extended mode: skip the threshold tick on this row (e.g. an informational row that is not held to the bar). */
-  noThreshold?: boolean;
-  /** Extended mode: small heading shown above a separated row. */
-  sectionLabel?: string;
 };
 
 export type BreakdownTone = 'pass' | 'near' | 'neutral' | 'fail';
@@ -56,19 +50,7 @@ function ScaledBars({
       {items.map((item) => {
         const pct = clamp(item.value ?? 0);
         return (
-          <div
-            key={item.key}
-            style={
-              item.separated
-                ? { marginTop: 4, paddingTop: 12, borderTop: '1px dashed var(--border, var(--surface-3))' }
-                : undefined
-            }
-          >
-            {item.sectionLabel ? (
-              <div style={{ fontSize: 10.5, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-3)', marginBottom: 6 }}>
-                {item.sectionLabel}
-              </div>
-            ) : null}
+          <div key={item.key}>
             <div
               style={{
                 display: 'flex',
@@ -112,7 +94,7 @@ function ScaledBars({
                   }}
                 />
               )}
-              {threshold && !item.noThreshold ? (
+              {threshold ? (
                 <div
                   data-testid="breakdown-threshold"
                   title={threshold.label}
@@ -155,7 +137,7 @@ export default function BreakdownBars({
     scale != null ||
     threshold != null ||
     items.some(
-      (i) => i.value != null || i.tone || i.rightText != null || i.separated || i.ariaLabel || i.barStyle || i.sectionLabel,
+      (i) => i.value != null || i.tone || i.rightText != null || i.ariaLabel || i.barStyle,
     );
   if (extended) return <ScaledBars items={items} scale={scale} threshold={threshold} />;
 

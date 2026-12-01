@@ -17,7 +17,7 @@ describe('engine fixtures through normalizers and display helpers', () => {
   it('renders every filter chip and label without throwing', () => {
     for (const p of board.picks) {
       expect(propLabel(p)).toMatch(/\S/);
-      for (const f of [...p.filters, ...p.info_filters]) {
+      for (const f of p.filters) {
         const c = filterChip(f);
         expect(c.label).toBeTruthy();
         expect(c.ariaLabel).toBeTruthy();

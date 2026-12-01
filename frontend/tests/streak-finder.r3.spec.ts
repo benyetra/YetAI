@@ -80,7 +80,8 @@ test.describe('round 3: board', () => {
     const errors = await open(page, `${URL}?date=2026-11-29`, { board: b as Json });
     await expect(row(page, 'Jamal Murray').locator('.sb-result')).toHaveText('Void');
     await expect(row(page, 'Jamal Murray').locator('.sb-result')).toHaveClass(/r-void/);
-    await expect(row(page, 'Jayson Tatum').locator('.sb-result')).toHaveCount(0);
+    // An unrecognised result is treated as not graded yet: neutral "Pending", never the raw value.
+    await expect(row(page, 'Jayson Tatum').filter({ hasText: 'PTS' }).locator('.sb-result')).toHaveText('Pending');
     await expect(page.getByText('something_new')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
@@ -117,7 +118,7 @@ test.describe('round 3: card', () => {
   });
 
   test('season log: current season by default; toggle adds earlier seasons with a labelled boundary and years', async ({ page }) => {
-    await open(page, `${URL}?pick=961`);
+    const errors = await open(page, `${URL}?pick=961`);
     const season = card(page).getByTestId('streak-season');
     const bars = season.locator('.recharts-bar-rectangle');
     await expect(bars.first()).toBeVisible();
@@ -136,6 +137,12 @@ test.describe('round 3: card', () => {
     await card(page).getByTestId('streak-season-toggle-all').click();
     await expect(season.getByTestId('streak-season-boundary')).toHaveCount(0);
     await expect(bars).toHaveCount(before);
+    // Every toggle, across seasons and back, renders without SVG attribute errors (NaN coordinates).
+    for (const k of ['position', 'venue', 'rest', 'l10', 'position', 'all']) {
+      await card(page).getByTestId(`streak-season-toggle-${k}`).click();
+      await page.waitForTimeout(150);
+    }
+    expect(errors).toEqual([]);
   });
 
   test('season log: fills the card when bars fit, keeps a y-axis, boundary label renders with earlier seasons', async ({ page }) => {
@@ -346,11 +353,11 @@ test.describe('r3-f2: card', () => {
     await expect(card(page).getByTestId('streak-season-summary')).toHaveText(/^\d+ games · \d+ counted · 2 under 10 min$/);
   });
 
-  test('#8 context row: no 90% tick, slot in the label', async ({ page }) => {
+  test('scorecard shows exactly the five filters (no informational rows)', async ({ page }) => {
     await open(page, `${URL}?pick=961`);
     const score = card(page).getByTestId('streak-scorecard');
-    await expect(score).toContainText('Context · not one of the five filters');
-    await expect(score).toContainText('vs all starting PFs');
+    await expect(score.getByRole('meter')).toHaveCount(5);
+    await expect(score).not.toContainText('Context');
     await expect(score.getByTestId('breakdown-threshold')).toHaveCount(5);
   });
 
@@ -434,5 +441,48 @@ test.describe('r3-f2: phone', () => {
     await expect(card(page).getByTestId('streak-season-pills-fade')).toBeAttached();
     await card(page).getByTestId('streak-season-pills').evaluate((el) => { el.scrollLeft = el.scrollWidth; });
     await expect(card(page).getByTestId('streak-season-pills-fade')).toHaveCount(0);
+  });
+});
+
+test.describe('round 4', () => {
+  test('past date: a moved line keeps its tag on row and card; an ungraded pick shows Pending', async ({ page }) => {
+    const b = JSON.parse(JSON.stringify(boardPast)) as { picks: Json[] };
+    const moved = b.picks.find((p) => p.id === 837)!; // Eric Gordon AST Under 2.5 (qualified)
+    moved.current_line = 3.5;
+    moved.result = null;
+    moved.actual_value = null;
+    const d = JSON.parse(JSON.stringify(push961)) as { pick: Json };
+    Object.assign(d.pick, { ...moved, line: 2.5, current_line: 3.5, result: null, actual_value: null });
+    const errors = await open(page, `${URL}?date=2026-11-29`, { board: b as Json, details: { ...details, 837: d as Json } });
+    const r = row(page, 'Eric Gordon');
+    await expect(r.getByTestId('streak-row-moved')).toContainText('Line moved 2.5 → 3.5');
+    await expect(r.locator('.sb-result')).toHaveText('Pending');
+    await r.getByRole('button', { name: /Open Eric Gordon/ }).click();
+    await expect(card(page)).toContainText('Line moved 2.5 → 3.5');
+    await expect(card(page).getByTestId('streak-card-result')).toHaveText('Pending');
+    await expect(card(page).locator(GAMBLE)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('round 4: phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('a game-log toggle scrolls its first highlighted game into view', async ({ page }) => {
+    await open(page, `${URL}?pick=961`);
+    const scroll = card(page).getByTestId('streak-season-scroll');
+    await expect(scroll.locator('.recharts-bar-rectangle').first()).toBeAttached();
+    await page.waitForTimeout(300);
+    const atEnd = await scroll.evaluate((el) => el.scrollLeft);
+    await card(page).getByTestId('streak-season-toggle-position').click();
+    await page.waitForTimeout(400);
+    const v = await scroll.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const bars = Array.from(el.querySelectorAll('.recharts-bar-rectangle path, .recharts-bar-rectangle rect')) as SVGGraphicsElement[];
+      const lit = bars.find((b) => Number(getComputedStyle(b).opacity) > 0.9 && Number(b.getAttribute('opacity') ?? b.getAttribute('fill-opacity') ?? 1) > 0.9);
+      const r = lit?.getBoundingClientRect();
+      return { left: el.scrollLeft, inView: !!r && r.right > box.left && r.left < box.right };
+    });
+    expect(v.left).toBeLessThan(atEnd);
+    expect(v.inView).toBe(true);
   });
 });

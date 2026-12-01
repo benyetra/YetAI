@@ -20,7 +20,7 @@ export default function StreakRow({
   onOpen: (pick: StreakPick) => void;
 }) {
   const withdrawn = !!pick.withdrawn_reason;
-  const moved = isPast ? null : movedLine(pick);
+  const moved = movedLine(pick);
   const hasPrice = pick.price != null;
   const breakdown = hasPrice ? edgeBreakdown(pick) : '';
   const betterBest =
@@ -89,6 +89,8 @@ export default function StreakRow({
           <span className={`sb-result r-${pick.result}`}>
             {resultText(pick)}
           </span>
+        ) : isPast ? (
+          <span className="sb-result r-pending">Pending</span>
         ) : null}
         {!isPast && !withdrawn && hasPrice && moved?.kind !== 'line' ? (
           <GambleItButton

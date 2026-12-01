@@ -19,6 +19,8 @@ export interface StreakPlayerCardProps {
   initialPick?: StreakPick | null;
   onClose: () => void;
   showGamble?: boolean;
+  /** Board is on a past date: an ungraded pick shows "Pending". */
+  isPast?: boolean;
 }
 
 const label = { fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-3)' } as const;
@@ -28,7 +30,7 @@ function Skeleton({ h }: { h: number }) {
 }
 
 export function scorecardItems(pick: StreakPick): BreakdownItem[] {
-  const toItem = (f: StreakPick['filters'][number], separated = false): BreakdownItem => {
+  const toItem = (f: StreakPick['filters'][number]): BreakdownItem => {
     const c = filterChip(f);
     const off = c.tone === 'off' || f.rate == null;
     const tone = c.tone === 'pass' ? 'pass' : c.tone === 'near' ? 'near' : 'neutral';
@@ -40,28 +42,25 @@ export function scorecardItems(pick: StreakPick): BreakdownItem[] {
     else if (c.tone === 'fallback') { rightText = `${sampleRate} · vs team (fallback) · can't qualify`; barStyle = 'hatch'; }
     return {
       key: f.key,
-      label: separated ? f.label.replace(/^vs (\w+)$/, 'vs all starting $1s') : f.label,
+      label: f.label,
       sublabel: f.note ?? undefined,
       profit: 0,
       value: off ? 0 : (f.rate ?? 0),
       tone,
-      separated,
-      noThreshold: separated,
       barStyle,
-      sectionLabel: separated ? 'Context · not one of the five filters' : undefined,
       ariaLabel: c.ariaLabel,
       rightText,
     };
   };
-  return [...pick.filters.map((f) => toItem(f)), ...pick.info_filters.map((f) => toItem(f, true))];
+  return pick.filters.map(toItem);
 }
 
-function Header({ pick, showGamble }: { pick: StreakPick; showGamble?: boolean }) {
+function Header({ pick, showGamble, isPast }: { pick: StreakPick; showGamble?: boolean; isPast?: boolean }) {
   const better = pick.best_price != null && pick.price != null && pick.best_price > pick.price;
   const tip = pick.tip_time ? fmtEtTip(pick.tip_time) : '';
   const miss = pick.tier === 'near_miss' ? nearMissText(pick) : '';
   const withdrawn = !!pick.withdrawn_reason;
-  const moved = pick.result ? null : movedLine(pick);
+  const moved = movedLine(pick);
   const canGamble = !!showGamble && !withdrawn && !pick.result && pick.price != null && moved?.kind !== 'line';
   const edge = withdrawn ? edgeWithheld(pick) : pick.price != null ? edgeSentence(pick) : '';
     const warn = { display: 'inline-flex', gap: 5, alignItems: 'center', color: 'var(--warn)' } as const;
@@ -101,7 +100,7 @@ function Header({ pick, showGamble }: { pick: StreakPick; showGamble?: boolean }
         </span>
         {miss ? <span style={warn}><AlertTriangle size={13} aria-hidden />{miss}</span> : null}
         {pick.warnings.map((w) => <span key={w} style={warn}><AlertTriangle size={13} aria-hidden />{warningText(w)}</span>)}
-        {pick.result ? <span data-testid="streak-card-result" className={`badge ${pick.result === 'hit' ? 'badge-win' : pick.result === 'miss' ? 'badge-loss' : 'badge-pending'}`}>{resultText(pick)}</span> : null}
+        {pick.result ? <span data-testid="streak-card-result" className={`badge ${pick.result === 'hit' ? 'badge-win' : pick.result === 'miss' ? 'badge-loss' : 'badge-pending'}`}>{resultText(pick)}</span> : isPast ? <span data-testid="streak-card-result" className="badge badge-pending">Pending</span> : null}
         {pick.matchup_player ? (
           <span>vs {pick.matchup_player.name}{pick.matchup_player.source === 'projected' ? <span style={{ color: 'var(--text-3)' }}> · projected</span> : null}</span>
         ) : null}
@@ -158,7 +157,7 @@ function MatchupTable({ detail }: { detail: StreakPickDetail }) {
   );
 }
 
-export default function StreakPlayerCard({ pickId, initialPick, onClose, showGamble }: StreakPlayerCardProps) {
+export default function StreakPlayerCard({ pickId, initialPick, onClose, showGamble, isPast }: StreakPlayerCardProps) {
   const [detail, setDetail] = useState<StreakPickDetail | null>(null);
   const [error, setError] = useState<StreakApiError | Error | null>(null);
 
@@ -191,7 +190,7 @@ export default function StreakPlayerCard({ pickId, initialPick, onClose, showGam
             className="p-2 rounded-lg hover:bg-[var(--surface-2)]" style={{ position: 'absolute', top: 10, right: 10 }}>
             <X className="w-5 h-5" style={{ color: 'var(--text-3)' }} />
           </button>
-          {pick ? <div style={{ paddingRight: 36 }}><Header pick={pick} showGamble={showGamble} /></div> : (
+          {pick ? <div style={{ paddingRight: 36 }}><Header pick={pick} showGamble={showGamble} isPast={isPast} /></div> : (
             <>
               <DialogTitle className="sr-only">Pick details</DialogTitle>
               <Skeleton h={120} />

@@ -54,7 +54,6 @@ export interface StreakPick {
   near_miss_reason: string | null;
   near_miss_detail: string | null;
   filters: StreakFilter[];
-  info_filters: StreakFilter[];
   min_rate: number | null;
   implied_prob: number | null;
   edge: number | null;
@@ -240,7 +239,6 @@ function normalizePick(raw: Raw): StreakPick {
     near_miss_reason: strOrNull(raw.near_miss_reason),
     near_miss_detail: strOrNull(raw.near_miss_detail),
     filters: arr(raw.filters).map(normalizeFilter),
-    info_filters: arr(raw.info_filters).map(normalizeFilter),
     min_rate: numOrNull(raw.min_rate),
     implied_prob: numOrNull(raw.implied_prob),
     edge: numOrNull(raw.edge),
