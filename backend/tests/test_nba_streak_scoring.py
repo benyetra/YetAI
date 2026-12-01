@@ -463,8 +463,31 @@ def test_rank_score_matches_rank_key_order():
 
 
 def test_near_miss_detail_rounding_and_none():
-    f = lambda h, n: [{"key": "season", "label": "Season", "hits": h, "games": n, "rate": h / n,  # noqa: E731
+    f = lambda h, n: [{"key": "season", "label": "Szn", "hits": h, "games": n, "rate": h / n,  # noqa: E731
                        "min_games": 10, "status": "low_sample", "note": None, "game_ids": []}]  # fmt: skip
-    assert ss.near_miss_detail(f(8, 9), "low_sample") == "Season 8/9 (89%)"
-    assert ss.near_miss_detail(f(7, 8), "low_sample") == "Season 7/8 (88%)"
+    assert ss.near_miss_detail(f(8, 9), "low_sample") == "Szn 8/9 (89%)"
+    assert ss.near_miss_detail(f(7, 8), "low_sample") == "Szn 7/8 (88%)"
     assert ss.near_miss_detail(f(8, 9), None) is None
+
+
+def test_contract_labels_and_unknown_rest_counts_as_rested():
+    from datetime import date as _d
+
+    from app.services.etl.nba.streak_config import load_config
+    from app.services.etl.nba.streak_scoring import Game, Tonight, score_filters
+
+    cfg = load_config()
+    games = [
+        Game(i, None, _d(2026, 11, i), 2026, 1, 2, True, None if i == 1 else 2,
+             30.0, {"points": 30.0}, True, None)
+        for i in range(1, 7)
+    ]  # fmt: skip
+    t = Tonight(_d(2026, 11, 20), 2026, True, 3, 1, None, None, None, None)
+    fs = {
+        f["key"]: f
+        for f in score_filters(
+            games, "points", 20.5, "over", t, cfg, position_enabled=True
+        )
+    }
+    assert fs["season"]["label"] == "Szn"
+    assert fs["rest"]["label"] == "Rested" and fs["rest"]["games"] == 6

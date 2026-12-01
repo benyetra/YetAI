@@ -204,7 +204,7 @@ def score_filters(
                 else _off("position", "Pos", pmin, "no matchup data")
             )
 
-    season_f = _build("season", "Season", this, market, line, side, mg["season"], cfg)
+    season_f = _build("season", "Szn", this, market, line, side, mg["season"], cfg)
     venue_pool = [
         g for g in this if g.is_home is not None and g.is_home == tonight.is_home
     ]
@@ -219,9 +219,8 @@ def score_filters(
         cfg,
     )
     state = rest_state(tonight.days_rest)
-    rest_pool = [
-        g for g in this if g.days_rest is not None and rest_state(g.days_rest) == state
-    ]
+    # Unknown rest (first game, offseason gap) counts as rested (STREAK-COMMON decision 2).
+    rest_pool = [g for g in this if rest_state(g.days_rest) == state]
     rest = _build(
         "rest", "B2B" if state == "b2b" else "Rested", rest_pool, market, line, side,
         mg["rest_b2b" if state == "b2b" else "rest_rested"], cfg,
