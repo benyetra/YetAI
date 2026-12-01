@@ -397,12 +397,26 @@ def open_slate_week(
     return week
 
 
+SCHEDULES_URL = "https://github.com/nflverse/nflverse-data/releases/download/schedules/games.parquet"
+
+
 def load_schedule_rows(season: int) -> list[dict[str, Any]] | None:
-    """nflverse schedule rows, or None when the schedule is down."""
+    """nflverse schedule rows, or None when the schedule is down.
+
+    ``nfl_data_py.import_schedules`` reads habitatring.com/games.csv, which
+    returns 404 (seen 2026-12-01); nflverse publishes the same games table as a
+    release parquet, tried second."""
     try:
         import nfl_data_py as nfl
 
         return nfl.import_schedules([int(season)]).to_dict(orient="records")
+    except Exception:
+        pass
+    try:
+        import pandas as pd
+
+        frame = pd.read_parquet(SCHEDULES_URL)
+        return frame[frame["season"] == int(season)].to_dict(orient="records")
     except Exception:
         return None
 

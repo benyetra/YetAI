@@ -64,6 +64,7 @@ ADMIN_FIREABLE_TASKS: dict[str, float] = {
     "app.tasks.etl_pipeline.nhl.collect_player_shots_actuals": 600.0,
     "app.tasks.etl_pipeline.nhl.collect_team_totals_actuals": 300.0,
     "app.tasks.etl_pipeline.nfl.collect_qb_actuals": 600.0,
+    "app.tasks.etl_pipeline.nfl.player_games": 900.0,
     "app.tasks.etl_pipeline.nfl.collect_kicker_actuals": 300.0,
     "app.tasks.etl_pipeline.nfl.qb_dynamic": 600.0,
     "app.tasks.etl_pipeline.nfl.qb_betting": 300.0,
