@@ -121,60 +121,20 @@ class History:
         i = bisect_left(dates, d)
         return self._team_games[(team_id, dates[i - 1])] if i else []
 
-    def lineup(self, game_key, team_id: int, d: date) -> list:
-        """Starters of ``team_id`` in game ``game_key`` (rows are looked up through a date < d)."""
+    def lineup_vs(self, row, d: date) -> list:
+        """Starters facing ``row`` (the opposing five in that game), only for games before ``d``."""
+        if row.game_date >= d:
+            return []
+        me = self.game(row)
         return [
-            r
-            for r in self._team_games.get((team_id, game_key[1]), [])
-            if r.started and game_key[1] < d and self.key(r) == game_key
+            x
+            for x in self._team_games.get((row.opponent_team_id, row.game_date), [])
+            if x.started and same_game_other_side(me, self.game(x))
         ]
 
     def box_on(self, pid: int, d: date):
         """Grading only: the player's box row on ``d`` (never used for picks)."""
         return self._on_date.get((pid, d))
-
-    @staticmethod
-    def key(row):
-        """Same-game key. # TODO(merge): use streak_finder's same-game helper."""
-        if row.api_game_id is not None:
-            return ("g", row.game_date, row.api_game_id)
-        if row.team_id is not None:
-            return ("t", row.game_date, frozenset((row.team_id, row.opponent_team_id)))
-        return None
-
-
-# ---------- line of record (TODO(merge): use streak_finder's helpers when merged) ----------
-
-
-def _evenness(r) -> float:
-    from app.services.odds_math import american_to_prob
-
-    if r.over_price and r.under_price:
-        return abs(american_to_prob(r.over_price) - american_to_prob(r.under_price))
-    return 1.0
-
-
-def pick_line(rows, default_book: str):
-    """rows: each book's observation at the line time -> (line, book_of_record|None, rows at line).
-
-    FanDuel (default book) line priced closest to even; else the modal line across offerable
-    books (most books, ties -> lower line) with the book chosen later by best price."""
-    from app.services.odds_math import REFERENCE_ONLY_BOOKS, consensus_only_books
-
-    skip = REFERENCE_ONLY_BOOKS | consensus_only_books()
-    ok = [
-        r for r in rows
-        if r.line is not None and (r.over_price or r.under_price) and r.book not in skip
-    ]  # fmt: skip
-    book = [r for r in ok if r.book == default_book]
-    if book:
-        r = min(book, key=lambda r: (_evenness(r), r.line))
-        return r.line, default_book, [x for x in ok if x.line == r.line]
-    if not ok:
-        return None
-    n = Counter(r.line for r in {(r.book, r.line): r for r in ok}.values())
-    line = min(n, key=lambda ln: (-n[ln], ln))
-    return line, None, [x for x in ok if x.line == line]
 
 
 # ---------- data + day loop ----------
@@ -209,6 +169,12 @@ def _utc_naive(d: date, hhmm: str) -> datetime:
     h, m = (int(x) for x in hhmm.split(":"))
     et = datetime.combine(d, time(h, m), tzinfo=EASTERN)
     return et.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+from app.services.etl.nba.streak_finder import (  # noqa: E402  one shared implementation
+    line_of_record,
+    same_game_other_side,
+)
 
 
 def _slots_of(history, roster_pos, rows, cfg):
@@ -251,7 +217,7 @@ def _tonight(data, cfg, pid, rows, team_id, opp_id, is_home, d, slot_cache):
         return Tonight(**base), "module_missing"
 
     def slots(key_team, game_rows):
-        k = (key_team, game_rows[0].game_date, H.key(game_rows[0]))
+        k = (key_team, tuple(sorted(r.id for r in game_rows)))
         if k not in slot_cache:
             slot_cache[k] = _slots_of(H, data.roster_pos, game_rows, cfg)
         return slot_cache[k]
@@ -264,19 +230,22 @@ def _tonight(data, cfg, pid, rows, team_id, opp_id, is_home, d, slot_cache):
     starter = next((p for p, sl in (opp_slots or {}).items() if sl == my_slot), None)
     if my_slot is None or starter is None:
         return Tonight(**base), "direct"  # scorer falls back to vs-team
-    s_keys = {H.key(r): r for r in H.before(starter, d)}
+    s_by_date = defaultdict(list)
+    for sr in H.before(starter, d):
+        s_by_date[sr.game_date].append(H.game(sr))
     ids = frozenset(
         r.id
         for r in rows
-        if (sr := s_keys.get(H.key(r))) is not None
-        and (sr.team_id is None or sr.team_id == r.opponent_team_id)
+        if any(
+            same_game_other_side(H.game(r), m) for m in s_by_date.get(r.game_date, [])
+        )
     )
     # position_all: this season's games whose opposing five had a starter at that slot
     all_ids = set()
     for r in rows:
-        if season_start_year(r.game_date) != s or H.key(r) is None:
+        if season_start_year(r.game_date) != s:
             continue
-        five = H.lineup(H.key(r), r.opponent_team_id, d)
+        five = H.lineup_vs(r, d)
         if five and my_slot in (slots(r.opponent_team_id, five) or {}).values():
             all_ids.add(r.id)
     base.update(
@@ -318,11 +287,14 @@ def run_days(
             cov["line_after_tip"] += 1
             continue
         rows_at = snaps.rows_at(obs, at)
-        picked = pick_line(rows_at, cfg.default_book)
-        if picked is None:
+        line, fd_row = (
+            line_of_record(rows_at, cfg.default_book) if rows_at else (None, None)
+        )
+        if line is None:
             continue
         days_with_lines.add(d)
-        line, book_of_record, line_rows = picked
+        book_of_record = fd_row.book if fd_row is not None else None
+        line_rows = [r for r in rows_at if r.line == line]
         pid = data.keys.get(pkey)
         if pid is None:
             cov["unmatched_names"] += 1

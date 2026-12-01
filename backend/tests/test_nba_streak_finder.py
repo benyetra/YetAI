@@ -377,15 +377,15 @@ def test_modal_line_tie_goes_to_the_line_closest_to_the_median():
 
     # lines 20.5, 20.5, 22.5, 25.5: no mode tie -> 20.5
     assert (
-        sf._line_of_record([r("a", 20.5), r("b", 20.5), r("c", 22.5)], "fanduel")[0]
+        sf.line_of_record([r("a", 20.5), r("b", 20.5), r("c", 22.5)], "fanduel")[0]
         == 20.5
     )
     # 20.5 vs 22.5 one book each, median 21.5 equidistant -> lower
-    assert sf._line_of_record([r("a", 22.5), r("b", 20.5)], "fanduel")[0] == 20.5
+    assert sf.line_of_record([r("a", 22.5), r("b", 20.5)], "fanduel")[0] == 20.5
     # three lines one book each, median 22.5 -> 22.5
-    got = sf._line_of_record([r("a", 20.5), r("b", 22.5), r("c", 30.5)], "fanduel")[0]
+    got = sf.line_of_record([r("a", 20.5), r("b", 22.5), r("c", 30.5)], "fanduel")[0]
     assert got == 22.5
-    assert sf._line_of_record([r("pinnacle", 20.5)], "fanduel") == (None, None)
+    assert sf.line_of_record([r("pinnacle", 20.5)], "fanduel") == (None, None)
 
 
 def test_best_price_is_at_the_same_line_and_never_reference_or_consensus(w):

@@ -166,7 +166,7 @@ def _offerable(obs):
     return [r for r in obs if r.book not in skip and r.line is not None]
 
 
-def _line_of_record(obs, default_book: str):
+def line_of_record(obs, default_book: str):
     """-> (line, the default book's row or None); None line when nothing is offerable."""
     fd = [r for r in obs if r.book == default_book and r.line is not None]
     if fd:
@@ -218,7 +218,7 @@ def _candidates(db, today: date, now_naive: datetime, cfg) -> list[_Cand]:
     out = []
     for (key, market), rows in groups.items():
         obs = snaps.rows_at(rows, now_naive)
-        line, fd_row = _line_of_record(obs, cfg.default_book) if obs else (None, None)
+        line, fd_row = line_of_record(obs, cfg.default_book) if obs else (None, None)
         if line is not None:
             out.append(_Cand(key, market, obs, line, fd_row))
     return out
