@@ -5,7 +5,7 @@ import { SlidersHorizontal } from 'lucide-react';
 import type { StreakBoard, StreakSide } from '@/lib/api/streaks';
 import type { BoardState } from '@/lib/streakBoardState';
 import type { WeekKey } from '@/lib/streakBoardState';
-import { hasActiveFilters } from '@/lib/streakBoardState';
+import { CLEARED_FILTERS, MIN_EDGE_OPTIONS, STREAK_SORTS, hasActiveFilters, type StreakSort } from '@/lib/streakBoardState';
 import { useStreakLeague } from '@/lib/streakLeague';
 import StreakWeekPicker from './StreakWeekPicker';
 
@@ -24,7 +24,7 @@ export default function StreakFilters({
 }) {
   const league = useStreakLeague();
   const [open, setOpen] = useState(false);
-  const active = [state.market, state.game, state.side, state.minPrice != null].filter(Boolean).length;
+  const active = [state.market, state.game, state.side, state.minPrice != null, state.minEdge != null].filter(Boolean).length;
   return (
     <div className="card sb-toolbar" role="group" aria-label="Streak filters">
       {league.slateUnit === 'day' ? (
@@ -94,8 +94,31 @@ export default function StreakFilters({
           <option key={p} value={p}>{`Min price: ${p > 0 ? `+${p}` : p}`}</option>
         ))}
       </select>
+      <select
+        className="select"
+        aria-label="Minimum edge"
+        title="Hide anything whose edge (hit rate minus implied probability) is below this"
+        value={state.minEdge == null ? '' : String(Math.round(state.minEdge * 100))}
+        onChange={(e) => onChange({ minEdge: e.target.value === '' ? null : Number(e.target.value) / 100 })}
+      >
+        <option value="">Min edge: Any</option>
+        {MIN_EDGE_OPTIONS.map((pts) => (
+          <option key={pts} value={pts}>{`Min edge: ${pts === 0 ? 'Positive' : `+${pts}%`}`}</option>
+        ))}
+      </select>
+      <select
+        className="select"
+        aria-label="Sort by"
+        title="Withdrawn picks always sit at the bottom"
+        value={state.sort}
+        onChange={(e) => onChange({ sort: e.target.value as StreakSort })}
+      >
+        {STREAK_SORTS.map(([key, label]) => (
+          <option key={key} value={key}>{label}</option>
+        ))}
+      </select>
       {hasActiveFilters(state) ? (
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ q: '', market: '', game: '', side: '', minPrice: null })}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(CLEARED_FILTERS)}>
           Clear filters
         </button>
       ) : null}

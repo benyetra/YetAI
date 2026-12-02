@@ -16,8 +16,26 @@ export interface BoardState {
   game: string;
   side: StreakSide | '';
   minPrice: number | null;
+  /** Client-side: hide picks whose edge is below this (a rate, 0.1 = +10%). Picks with no edge are hidden too. */
+  minEdge: number | null;
+  /** Client-side row order; 'rank' keeps the API order. */
+  sort: StreakSort;
   pick: number | null;
 }
+
+export type StreakSort = 'rank' | 'edge' | 'hit_rate' | 'price';
+export const STREAK_SORTS: Array<[StreakSort, string]> = [
+  ['rank', 'Sort: Best match'],
+  ['edge', 'Sort: Edge'],
+  ['hit_rate', 'Sort: Hit rate'],
+  ['price', 'Sort: Price'],
+];
+/** Min-edge choices, in percentage points. */
+export const MIN_EDGE_OPTIONS = [0, 10, 20, 30];
+const isSort = (v: string | null): v is StreakSort => STREAK_SORTS.some(([k]) => k === v);
+
+/** Patch that clears every filter (the sort is not a filter and stays). */
+export const CLEARED_FILTERS: Partial<BoardState> = { q: '', market: '', game: '', side: '', minPrice: null, minEdge: null };
 
 type Query = { get(name: string): string | null };
 
@@ -34,6 +52,9 @@ export function parseBoardState(sp: Query, today: string, unit: 'day' | 'week' =
   const price = sp.get('min_price');
   const pick = Number(sp.get('pick'));
   const minPrice = price == null || price === '' ? NaN : Number(price);
+  const edgeRaw = sp.get('min_edge');
+  const minEdgePts = edgeRaw == null || edgeRaw === '' ? NaN : Number(edgeRaw);
+  const sort = sp.get('sort');
   const slate: Partial<BoardState> = unit === 'week'
     ? (() => { const season = posInt(sp.get('season')); const week = posInt(sp.get('week')); return season != null && week != null ? { season, week } : { season: null, week: null }; })()
     : {};
@@ -47,6 +68,8 @@ export function parseBoardState(sp: Query, today: string, unit: 'day' | 'week' =
     game: sp.get('game') ?? '',
     side: side === 'over' || side === 'under' ? side : '',
     minPrice: Number.isFinite(minPrice) ? minPrice : null,
+    minEdge: Number.isFinite(minEdgePts) ? minEdgePts / 100 : null,
+    sort: isSort(sort) ? sort : 'rank',
     pick: Number.isInteger(pick) && pick > 0 ? pick : null,
   };
 }
@@ -62,12 +85,14 @@ export function buildBoardQuery(s: BoardState, today: string): string {
   if (s.game) q.set('game', s.game);
   if (s.side) q.set('side', s.side);
   if (s.minPrice != null) q.set('min_price', String(s.minPrice));
+  if (s.minEdge != null) q.set('min_edge', String(Math.round(s.minEdge * 1000) / 10));
+  if (s.sort && s.sort !== 'rank') q.set('sort', s.sort);
   if (s.pick != null) q.set('pick', String(s.pick));
   const out = q.toString();
   return out ? `?${out}` : '';
 }
 
-/** Server-side params (date/tier/market/side/min_price); the game filter is client-side. */
+/** Server-side params (date/tier/market/side/min_price); game, min edge and sort are client-side. */
 export function boardApiParams(s: BoardState): StreakBoardParams {
   // Week leagues (season key present): season + week, or nothing for the default week; never a date.
   const slate: StreakBoardParams = s.season === undefined ? { date: s.date } : s.season != null && s.week != null ? { season: s.season, week: s.week } : {};
@@ -88,13 +113,48 @@ export const fallsBackToAll = (s: Pick<BoardState, 'tab' | 'explicitQualified'>,
   s.tab === 'qualified' && !s.explicitQualified && !!counts && counts.qualified === 0 && counts.near_miss === 0;
 
 export const hasActiveFilters = (s: BoardState): boolean =>
-  !!(s.q || s.market || s.game || s.side || s.minPrice != null);
+  !!(s.q || s.market || s.game || s.side || s.minPrice != null || s.minEdge != null);
 
 /** Live picks keep API rank order; withdrawn ones sink below them. */
 export function orderPicks(picks: StreakPick[]): StreakPick[] {
   const live = picks.filter((p) => !p.withdrawn_reason);
   const gone = picks.filter((p) => p.withdrawn_reason);
   return [...live, ...gone];
+}
+
+export function filterByEdge(picks: StreakPick[], minEdge: number | null | undefined): StreakPick[] {
+  if (minEdge == null) return picks;
+  // Half a tenth of a point of slack so a displayed "+10.0%" passes a 10% bar despite float noise.
+  return picks.filter((p) => p.edge != null && Number.isFinite(p.edge) && p.edge >= minEdge - 0.0005);
+}
+
+/** Decimal payout for an American price (higher = better for the bettor). */
+const payout = (price: number | null): number | null =>
+  price == null || !Number.isFinite(price) || price === 0 ? null : price > 0 ? 1 + price / 100 : 1 + 100 / -price;
+
+const sortValue = (p: StreakPick, sort: StreakSort): number | null =>
+  sort === 'edge' ? p.edge : sort === 'hit_rate' ? p.min_rate : sort === 'price' ? payout(p.price) : null;
+
+/**
+ * Orders picks for display: withdrawn picks always sink. 'rank' keeps the API order; the others sort
+ * high to low with missing values last and API order as the tie-break (stable sort).
+ */
+export function sortPicks(picks: StreakPick[], sort: StreakSort = 'rank'): StreakPick[] {
+  const ordered = orderPicks(picks);
+  if (sort === 'rank') return ordered;
+  const idx = new Map(ordered.map((p, i) => [p, i]));
+  return [...ordered].sort((a, b) => {
+    const wa = a.withdrawn_reason ? 1 : 0;
+    const wb = b.withdrawn_reason ? 1 : 0;
+    if (wa !== wb) return wa - wb;
+    const va = sortValue(a, sort);
+    const vb = sortValue(b, sort);
+    const na = va == null || !Number.isFinite(va);
+    const nb = vb == null || !Number.isFinite(vb);
+    if (na !== nb) return na ? 1 : -1;
+    if (!na && !nb && va !== vb) return (vb as number) - (va as number);
+    return (idx.get(a) ?? 0) - (idx.get(b) ?? 0);
+  });
 }
 
 export function filterByPlayer(picks: StreakPick[], q: string): StreakPick[] {

@@ -143,6 +143,28 @@ test.describe('Streak Finder', () => {
     expect(errors).toEqual([]);
   });
 
+  test('edge filter and sort reorder and trim the rows, and live in the URL', async ({ page }) => {
+    const { errors } = await open(page, `${URL}?tab=all`);
+    await expect(rows(page).first()).toBeVisible();
+    const edges = async () => (await rows(page).locator('.sb-edge-val').allTextContents())
+      .map((t) => Number(t.replace(/[^\d.+-]/g, '')));
+    await page.getByLabel('Sort by').selectOption('edge');
+    await expect(page).toHaveURL(/sort=edge/);
+    const sorted = await edges();
+    expect(sorted.length).toBeGreaterThan(1);
+    expect(sorted).toEqual([...sorted].sort((a, b) => b - a));
+    await page.getByLabel('Minimum edge').selectOption('20');
+    await expect(page).toHaveURL(/min_edge=20/);
+    const kept = await edges();
+    expect(kept.length).toBeLessThanOrEqual(sorted.length);
+    for (const e of kept) expect(e).toBeGreaterThanOrEqual(20);
+    // Clear filters drops the edge bar but keeps the chosen sort.
+    await page.getByRole('button', { name: 'Clear filters' }).first().click();
+    await expect(page).not.toHaveURL(/min_edge/);
+    await expect(page).toHaveURL(/sort=edge/);
+    expect(errors).toEqual([]);
+  });
+
   test('row shows edge in points, tone chips and a capitalised best book', async ({ page }) => {
     await open(page);
     const first = rows(page).first();

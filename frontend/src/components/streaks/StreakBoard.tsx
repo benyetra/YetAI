@@ -14,7 +14,7 @@ import { EDGE_TITLE } from '@/lib/streakDisplay';
 import { NBA_STREAK_LEAGUE, StreakLeagueProvider, useStreakLeague, type StreakLeague } from '@/lib/streakLeague';
 import { easternIso } from '@/lib/easternDate';
 import {
-  boardApiParams, buildBoardQuery, emptyKind, fallsBackToAll, filterByGame, filterByPlayer, hasActiveFilters, orderPicks, parseBoardState, sameWeek, weekBefore, weekIsPast, type BoardState, type WeekKey,
+  CLEARED_FILTERS, boardApiParams, buildBoardQuery, emptyKind, fallsBackToAll, filterByEdge, filterByGame, filterByPlayer, hasActiveFilters, sortPicks, parseBoardState, sameWeek, weekBefore, weekIsPast, type BoardState, type WeekKey,
 } from '@/lib/streakBoardState';
 
 /** Identifies the slate and server filters an All props count belongs to. */
@@ -98,7 +98,10 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
   const isPast = league.slateUnit === 'week' ? (!!board && weekIsPast(board.games)) || weekBefore(viewWeek, defaultWeek) : state.date < today;
   // Typing stays responsive on long boards: the input updates now, the row filter catches up.
   const deferredQ = useDeferredValue(state.q);
-  const picks = useMemo(() => orderPicks(filterByPlayer(filterByGame(board?.picks ?? [], state.game), deferredQ)), [board, state.game, deferredQ]);
+  const picks = useMemo(
+    () => sortPicks(filterByEdge(filterByPlayer(filterByGame(board?.picks ?? [], state.game), deferredQ), state.minEdge), state.sort),
+    [board, state.game, deferredQ, state.minEdge, state.sort],
+  );
 
   if (error instanceof StreakApiError && error.status === 403) {
     return (
@@ -138,7 +141,7 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
   // The held board belongs to another tier for a moment after a tab change or the All props fallback: skeleton, never its stale rows.
   const showSkel = loading || (!!board && boardTier !== view.tab);
   const slateWord = isPast ? league.copy.pastSlateWord : league.copy.slateWord;
-  const onlyQuery = !!state.q.trim() && !state.market && !state.game && !state.side && state.minPrice == null;
+  const onlyQuery = !!state.q.trim() && !state.market && !state.game && !state.side && state.minPrice == null && state.minEdge == null;
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
@@ -196,7 +199,7 @@ function StreakBoardInner({ onUpgrade, showGamble = true }: { onUpgrade: () => v
               <EmptyState
                 title="No props match these filters"
                 action={hasActiveFilters(state) ? (
-                  <button type="button" className="btn btn-sm" onClick={() => update({ q: '', market: '', game: '', side: '', minPrice: null })}>Clear filters</button>
+                  <button type="button" className="btn btn-sm" onClick={() => update(CLEARED_FILTERS)}>Clear filters</button>
                 ) : undefined}
               />
             )}
