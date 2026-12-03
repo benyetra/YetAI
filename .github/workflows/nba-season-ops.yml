@@ -189,6 +189,8 @@ jobs:
           grep -E "run_nba_update_pipeline|run_nba_pregame_refresh|NBA .*pipeline|etl_pipeline.*phase" worker.log | cut -c1-400 | tail -12 || true
           echo "== latest worker log lines (progress check)"
           grep -E "^\[2026-" worker.log | sort | tail -n 10 | cut -c1-240
+          echo "== NBA task failures with full tracebacks (last 24h)"
+          grep -E -A30 "etl_pipeline\.nba\.[a-z_]+ failed in phase" worker.log | cut -c1-300 | tail -150 || true
           echo "== NBA generate_* task activity (last lines)"
           grep -E "generate_(points|rebounds|assists)_predictions|today_active_players" worker.log | cut -c1-300 | tail -12 || true
 
