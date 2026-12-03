@@ -23,6 +23,19 @@ ESPN_SCOREBOARD = (
 
 EASTERN = ZoneInfo("America/New_York")
 
+# ESPN answers the worker with 403 to the default python-requests client; send what a
+# browser sends. (If ESPN blocks the address itself, fetch_games_for_date falls back.)
+ESPN_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Referer": "https://www.espn.com/",
+    "Origin": "https://www.espn.com",
+}
+
 # Static map: ESPN team id (string) → NBA.com team id.
 # Verified against http://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams
 ESPN_TO_NBA_TEAM_ID: dict[str, int] = {
@@ -103,9 +116,28 @@ def fetch_games_for_date(target_date: date | None = None) -> list[dict]:
     ESPN team ids don't map to NBA.com (G-League, exhibition, etc.) are dropped.
     """
     params = {"dates": target_date.strftime("%Y%m%d")} if target_date else None
-    response = requests.get(ESPN_SCOREBOARD, params=params, timeout=10)
-    response.raise_for_status()
-    data = response.json()
+    try:
+        response = requests.get(
+            ESPN_SCOREBOARD, params=params, headers=ESPN_HEADERS, timeout=10
+        )
+        response.raise_for_status()
+        data = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        if target_date is None:
+            raise
+        from app.services.etl.nba._slate_fallback import fallback_games_for_date
+
+        games, source = fallback_games_for_date(target_date)
+        if not games:
+            raise
+        logger.warning(
+            "ESPN scoreboard unavailable for %s (%s); using %d games from %s",
+            target_date,
+            exc,
+            len(games),
+            source,
+        )
+        return games
 
     games: list[dict] = []
     for event in data.get("events", []) or []:
@@ -181,6 +213,7 @@ def fetch_final_scores(target_date: date) -> list[dict]:
     response = requests.get(
         ESPN_SCOREBOARD,
         params={"dates": target_date.strftime("%Y%m%d")},
+        headers=ESPN_HEADERS,
         timeout=15,
     )
     response.raise_for_status()
@@ -202,7 +235,9 @@ def fetch_team_rosters() -> dict[int, list[str]]:
     rosters: dict[int, list[str]] = {}
     for espn_id, nba_team_id in ESPN_TO_NBA_TEAM_ID.items():
         try:
-            response = requests.get(ESPN_TEAM_ROSTER.format(espn_id), timeout=10)
+            response = requests.get(
+                ESPN_TEAM_ROSTER.format(espn_id), headers=ESPN_HEADERS, timeout=10
+            )
             response.raise_for_status()
             athletes = response.json().get("athletes") or []
         except (requests.RequestException, ValueError) as exc:
