@@ -37,7 +37,7 @@ def fetch_game_scores_from_api(game_date: date) -> List[Dict]:
     Fetch game scores for a specific date from API-Sports.
     Returns list of game results.
     """
-    api_key = settings.NBA_API_KEY or os.getenv("NBA_API_KEY")
+    api_key = getattr(settings, "NBA_API_KEY", None) or os.getenv("NBA_API_KEY")
     if not api_key:
         logger.warning("API_SPORTS_KEY not set - cannot fetch scores")
         return []
