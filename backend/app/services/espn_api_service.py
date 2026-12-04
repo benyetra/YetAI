@@ -10,6 +10,8 @@ from typing import Dict, List, Optional
 from datetime import datetime, timezone
 import requests
 
+from app.services.espn_results import ESPN_HEADERS
+
 logger = logging.getLogger(__name__)
 
 
@@ -28,11 +30,7 @@ class ESPNAPIService:
 
     def __init__(self):
         self.session = requests.Session()
-        self.session.headers.update(
-            {
-                "User-Agent": "Mozilla/5.0 (compatible; YetAI-Sports/1.0)",
-            }
-        )
+        self.session.headers.update(ESPN_HEADERS)
 
     def get_scoreboard(self, sport_key: str) -> Optional[Dict]:
         """

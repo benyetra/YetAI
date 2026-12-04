@@ -21,6 +21,20 @@ GameState = Literal["final", "in_progress", "scheduled", "postponed", "cancelled
 BASE_URL = "https://site.api.espn.com/apis/site/v2/sports"
 TIMEOUT = 10
 
+# ESPN answers the Railway worker with 403 Forbidden to the default python-requests
+# client (since 2026-12-02), which left settlement retrying forever. Every ESPN client
+# in the app (this module, the NBA/WNBA ETL, espn_api_service) sends these instead.
+ESPN_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Referer": "https://www.espn.com/",
+    "Origin": "https://www.espn.com",
+}
+
 _COLLEGE_LIMIT = "300"
 
 # league -> (sport path, league slug, extra scoreboard params)
@@ -194,7 +208,7 @@ def clear_cache() -> None:
 def _get_json(url: str, params: dict | None = None) -> dict:
     key = (url, tuple(sorted((params or {}).items())))
     if key not in _cache:
-        resp = requests.get(url, params=params, timeout=TIMEOUT)
+        resp = requests.get(url, params=params, headers=ESPN_HEADERS, timeout=TIMEOUT)
         resp.raise_for_status()
         _cache[key] = resp.json()
     return _cache[key]

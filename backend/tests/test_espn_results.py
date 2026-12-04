@@ -406,7 +406,7 @@ def test_cache_and_http_errors(monkeypatch):
     monkeypatch.setattr(
         er.requests,
         "get",
-        lambda url, params=None, timeout=None: (
+        lambda url, params=None, timeout=None, headers=None: (
             calls.append(timeout),
             Resp(next(codes)),
         )[1],
@@ -419,6 +419,42 @@ def test_cache_and_http_errors(monkeypatch):
     with pytest.raises(er.requests.HTTPError):
         er._get_json("other")
     er.clear_cache()
+
+
+def test_requests_send_browser_headers(monkeypatch):
+    """ESPN 403s the default python-requests client from the Railway worker (2026-12-02):
+    settlement must send the same browser headers the NBA ETL does."""
+    er.clear_cache()
+    seen = {}
+
+    class Resp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {}
+
+    def fake_get(url, params=None, timeout=None, headers=None):
+        seen["headers"] = headers
+        return Resp()
+
+    monkeypatch.setattr(er.requests, "get", fake_get)
+    er._get_json("https://site.api.espn.com/x")
+    assert seen["headers"] is er.ESPN_HEADERS
+    assert "Mozilla/5.0" in seen["headers"]["User-Agent"]
+    assert seen["headers"]["Referer"] == "https://www.espn.com/"
+    er.clear_cache()
+
+
+def test_every_espn_client_shares_the_same_headers():
+    from app.services import espn_api_service
+    from app.services.etl.nba import _espn as nba_espn
+    from app.services.etl.wnba import _espn as wnba_espn
+
+    assert nba_espn.ESPN_HEADERS is er.ESPN_HEADERS
+    assert wnba_espn.ESPN_HEADERS is er.ESPN_HEADERS
+    svc = espn_api_service.ESPNAPIService()
+    assert svc.session.headers["User-Agent"] == er.ESPN_HEADERS["User-Agent"]
 
 
 # --- review fixes: both teams must match; exact before loose ---------------

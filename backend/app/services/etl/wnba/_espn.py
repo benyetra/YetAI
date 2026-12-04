@@ -13,6 +13,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from app.services.espn_results import ESPN_HEADERS
+
 logger = logging.getLogger(__name__)
 
 ESPN_SCOREBOARD = (
@@ -45,7 +47,7 @@ def _parse_iso(value: str | None) -> datetime | None:
 def fetch_games(game_date: date) -> list[dict]:
     """Return one dict per game on `game_date`. Score fields are None until completed."""
     params = {"dates": _fmt_yyyymmdd(game_date)}
-    r = requests.get(ESPN_SCOREBOARD, params=params, timeout=15)
+    r = requests.get(ESPN_SCOREBOARD, params=params, headers=ESPN_HEADERS, timeout=15)
     if r.status_code != 200:
         logger.warning("ESPN WNBA scoreboard returned %s", r.status_code)
         return []
@@ -93,7 +95,7 @@ def fetch_games(game_date: date) -> list[dict]:
 
 def fetch_injuries() -> tuple[list[dict], bool]:
     """Return (injury rows, fetch_ok). ``fetch_ok`` is False when ESPN is unreachable."""
-    r = requests.get(ESPN_INJURIES, timeout=15)
+    r = requests.get(ESPN_INJURIES, headers=ESPN_HEADERS, timeout=15)
     if r.status_code != 200:
         logger.warning("ESPN WNBA injuries returned %s", r.status_code)
         return [], False

@@ -27,6 +27,7 @@ on:
           - backtest-totals
           - audit-props
           - slate-check
+          - bets-check
           - props-experiment
           - repair-recent-game-dates
         default: verify
@@ -164,6 +165,38 @@ jobs:
           set -euo pipefail
           export DATABASE_URL="$(python3 scripts/resolve_railway_database_url.py)"
           PYTHONPATH=. python3 scripts/nba_slate_check.py
+
+      - name: YetAI Bets settlement state (read-only)
+        if: inputs.action == 'bets-check'
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          POSTGRES_SERVICE_ID: 421f0104-94c9-478a-8f11-d19955df0d37
+          DEBUG: "false"
+        run: |
+          set -euo pipefail
+          export DATABASE_URL="$(python3 scripts/resolve_railway_database_url.py)"
+          PYTHONPATH=. python3 scripts/yetai_bets_check.py --days 3
+
+      - name: Worker log - settlement task results (read-only)
+        if: inputs.action == 'bets-check'
+        continue-on-error: true
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          set -uo pipefail
+          : > bets.log
+          for svc in 9b9982f4-82b7-4e0f-88a0-3212221fecf4; do
+            for i in 0 1 2 3; do
+              timeout 60 railway logs --service "$svc" \
+                --lines 5000 --since "$((i * 3 + 3))h" --until "$((i * 3))h" \
+                >> bets.log 2>&1 || true
+            done
+          done
+          echo "bets.log: $(wc -l < bets.log) lines"
+          echo "== settlement runs (last 12h)"
+          grep -E "yetai_bets\.settle|YetAI verification complete|YETAI_SETTLEMENT_VOID|YetAI settlement failed" bets.log | cut -c1-300 | tail -20 || true
+          echo "== ESPN 403 / errors on the worker (last 12h)"
+          grep -E "403|Forbidden|ESPN error|ESPN payload" bets.log | cut -c1-300 | tail -15 || true
 
       - name: Worker log - prop line coverage and Odds API (read-only)
         if: inputs.action == 'slate-check'
