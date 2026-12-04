@@ -503,12 +503,39 @@ def grade_pick(bet_like, db=None) -> Outcome:
         return _grade(spec, bet_like)
     except Exception as exc:
         if _transport_error(exc):
-            return Outcome("error", f"ESPN error: {str(exc)[:120]}")
+            return _box_fallback(bet_like, db) or Outcome(
+                "error", f"ESPN error: {str(exc)[:120]}"
+            )
         if isinstance(exc, EspnPayloadError):
             return Outcome("error", f"ESPN payload: {exc}")
         if isinstance(exc, (ValueError, TypeError, KeyError, AttributeError)):
             return Outcome("ungradeable", f"Bad pick data: {type(exc).__name__}")
         return Outcome("error", f"{type(exc).__name__}: {str(exc)[:120]}")
+
+
+def _box_fallback(bet_like, db) -> Outcome | None:
+    """ESPN is unreachable: grade an NBA prop from the stored box score, else None."""
+    try:
+        spec = grading_spec(bet_like)
+        if not spec or db is None or spec.get("side") not in ("over", "under"):
+            return None
+        from app.services import yetai_nba_box_fallback as box
+
+        value = box.box_stat(db, spec, getattr(bet_like, "commence_time", None))
+        if value is None or spec.get("line") is None:
+            return None
+        line = float(spec["line"])
+        kind = _compare(value, line, spec["side"])
+        label = spec["stat"].replace("_", " ")
+        return Outcome(
+            kind,
+            f"{kind.title()}: {spec['player']} {spec['side']} {_fmt(line)} {label} "
+            f"({_fmt(value)})",
+        )
+    except (
+        Exception
+    ):  # a fallback must never turn a retry into a crash or a wrong grade
+        return None
 
 
 def _grade(spec: dict, bet_like) -> Outcome:
