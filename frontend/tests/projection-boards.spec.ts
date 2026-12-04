@@ -148,6 +148,49 @@ for (const sport of SPORTS) {
   });
 }
 
+test.describe('game projections EV filter and sort', () => {
+  test('NBA: sort by EV, min EV hides games below it, both live in the URL', async ({ page }) => {
+    const errors = await load(page, 'nba', 'openGames');
+    const cards = page.locator('.proj-card');
+    await expect(cards).toHaveCount(3);
+    // game 2's total (+3.1% EV) outranks game 1's spread (+2.4%); game 3 has no pick and goes last.
+    const before = await cards.allTextContents();
+    await page.getByLabel('Sort games by').selectOption('edge');
+    await expect(page).toHaveURL(/gp_sort=edge/);
+    const after = await cards.allTextContents();
+    expect(after).toEqual([before[1], before[0], before[2]]);
+    await page.getByLabel('Minimum expected value').selectOption('3');
+    await expect(page).toHaveURL(/gp_min_edge=3/);
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first().locator('.proj-pick-bet')).toContainText(/Over\s*221\.5/);
+    await expect(page.getByTestId('game-proj-count')).toHaveText('1 of 3 games');
+    // Spread only: no spread pick reaches +3%.
+    await page.getByLabel('Edge on').selectOption('spread');
+    await expect(page.getByTestId('game-proj-filtered-empty')).toBeVisible();
+    await page.getByRole('button', { name: 'Clear EV filter' }).click();
+    await expect(page).not.toHaveURL(/gp_min_edge/);
+    await expect(cards).toHaveCount(3);
+    expect(errors).toEqual([]);
+  });
+
+  test('a cold load with gp_* params applies them', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await mockBoard(page, 'nba', 'openGames');
+    await page.goto('/predictions/nba?gp_min_edge=2&gp_sort=edge');
+    await expect(page.locator('.proj-card')).toHaveCount(2);
+    await expect(page.getByLabel('Minimum expected value')).toHaveValue('2');
+    expect(errors).toEqual([]);
+  });
+
+  test('withheld markets: no picks, so a min EV hides every game', async ({ page }) => {
+    const errors = await load(page, 'nfl', 'withheld');
+    await page.getByLabel('Minimum expected value').selectOption('1');
+    await expect(page.getByTestId('game-proj-filtered-empty')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});
+
 // Screenshots: BOARD_SCREENS=1 [BOARD_SCREENS_DIR=<dir>, default test-results/board-screens] [BOARD_SHOTS_SUBDIR=before|after] npx playwright test tests/projection-boards.spec.ts -g screenshots
 test.describe('board screenshots', () => {
   test.skip(!process.env.BOARD_SCREENS, 'set BOARD_SCREENS=1 to capture');
