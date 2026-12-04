@@ -15,6 +15,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from app.services.espn_results import ESPN_HEADERS
+
 logger = logging.getLogger(__name__)
 
 ESPN_SCOREBOARD = (
@@ -22,19 +24,6 @@ ESPN_SCOREBOARD = (
 )
 
 EASTERN = ZoneInfo("America/New_York")
-
-# ESPN answers the worker with 403 to the default python-requests client; send what a
-# browser sends. (If ESPN blocks the address itself, fetch_games_for_date falls back.)
-ESPN_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-    ),
-    "Accept": "application/json, text/plain, */*",
-    "Accept-Language": "en-US,en;q=0.9",
-    "Referer": "https://www.espn.com/",
-    "Origin": "https://www.espn.com",
-}
 
 # Static map: ESPN team id (string) → NBA.com team id.
 # Verified against http://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams

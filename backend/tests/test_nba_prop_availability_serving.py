@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import functools
 import importlib.util
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -80,7 +81,20 @@ def install(monkeypatch, stat, db, *, declares_v4):
     return stub
 
 
+def pin_clock(monkeypatch, mod):
+    """Whether a game has started reads the wall clock; TARGET is a fixed date, so pin the
+    clock to noon (ET) on game day, or the generators go quiet once TARGET is past."""
+    noon = datetime(TARGET.year, TARGET.month, TARGET.day, 17, 0, tzinfo=UTC)
+    monkeypatch.setattr(
+        mod,
+        "active_players_not_started",
+        functools.partial(mod.active_players_not_started, now=noon),
+    )
+
+
 def run_generator(monkeypatch, mod, db):
+    pin_clock(monkeypatch, mod)
+
     def fake_fanduel(row_, **kw):
         row_.fanduel_line = 20.0
         row_.fanduel_over_under = "OVER"
@@ -187,6 +201,7 @@ def test_last10_path_sets_low_sample(monkeypatch):
     season(db)
     tonight(db)
     mod = generate_three_pt_made_predictions
+    pin_clock(monkeypatch, mod)
     monkeypatch.setattr(mod, "SessionLocal", lambda: db)
     monkeypatch.setattr(db, "close", lambda: None)
     monkeypatch.setattr(
