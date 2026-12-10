@@ -28,9 +28,14 @@ on:
           - audit-props
           - slate-check
           - bets-check
+          - finals-check
           - props-experiment
           - repair-recent-game-dates
         default: verify
+      date:
+        description: Date to check (finals-check only; default yesterday ET)
+        required: false
+        default: ""
       start:
         description: Backfill start (YYYY-MM-DD)
         required: false
@@ -165,6 +170,20 @@ jobs:
           set -euo pipefail
           export DATABASE_URL="$(python3 scripts/resolve_railway_database_url.py)"
           PYTHONPATH=. python3 scripts/nba_slate_check.py
+
+      - name: API-Sports finals vs stored and ESPN (read-only)
+        if: inputs.action == 'finals-check'
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          POSTGRES_SERVICE_ID: 421f0104-94c9-478a-8f11-d19955df0d37
+          CELERY_SERVICE_ID: 9b9982f4-82b7-4e0f-88a0-3212221fecf4
+          CHECK_DATE: ${{ inputs.date }}
+          DEBUG: "false"
+        run: |
+          set -euo pipefail
+          export DATABASE_URL="$(python3 scripts/resolve_railway_database_url.py)"
+          export NBA_API_KEY="$(python3 scripts/resolve_railway_variable.py NBA_API_KEY)"
+          PYTHONPATH=. python3 scripts/nba_finals_check.py ${CHECK_DATE:+--date "$CHECK_DATE"}
 
       - name: YetAI Bets settlement state (read-only)
         if: inputs.action == 'bets-check'
