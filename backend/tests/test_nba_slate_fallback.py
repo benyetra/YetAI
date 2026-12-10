@@ -116,3 +116,118 @@ def test_events_used_when_no_stored_lines_and_db_errors_are_survived():
     ):
         games, source = fb.fallback_games_for_date(TODAY)
     assert source == "odds_api_events" and games[0]["home_team_id"] == POR
+
+
+# --- an off day is not an outage (API-Sports answered, no NBA games) ---------
+
+from app.services.etl.nba import _finals  # noqa: E402
+
+OFF_DAY = date(2026, 12, 9)  # no NBA games
+HOME_DET, AWAY_MEM = 10, 19  # API-Sports team ids
+
+
+def _api_game(gid, start, status="Scheduled", league="standard"):
+    short = {"Finished": 3, "Scheduled": 1}[status]
+    return {
+        "id": gid,
+        "league": league,
+        "date": {"start": start},
+        "status": {"short": short, "long": status},
+        "teams": {"home": {"id": HOME_DET}, "visitors": {"id": AWAY_MEM}},
+        "scores": {"home": {"points": None}, "visitors": {"points": None}},
+    }
+
+
+@pytest.fixture
+def nothing_stored(monkeypatch):
+    _finals.clear_cache()
+    monkeypatch.setattr(fb, "games_from_stored_lines", lambda d: [])
+    monkeypatch.setattr(fb, "games_from_odds_events", lambda d: [])
+    yield
+    _finals.clear_cache()
+
+
+def test_api_sports_slate_lists_every_status_on_the_eastern_date(monkeypatch):
+    _finals.clear_cache()
+    day = date(2026, 12, 2)
+    games = [
+        _api_game(1, "2026-12-03T00:10:00Z"),  # 7:10pm ET Dec 2, returned under Dec 3
+        _api_game(2, "2026-12-02T00:00:00Z"),  # Dec 1 in ET: another day
+        _api_game(3, "2026-12-03T00:10:00Z", league="vegas"),
+    ]
+    monkeypatch.setattr(
+        _finals,
+        "api_request",
+        lambda e, params=None: {
+            "response": games if params["date"] == "2026-12-03" else []
+        },
+    )
+    assert _finals.api_sports_slate(day) == [(1610612765, 1610612763)]
+
+
+def test_api_sports_slate_answered_with_no_games_is_an_empty_list(monkeypatch):
+    _finals.clear_cache()
+    monkeypatch.setattr(_finals, "api_request", lambda e, params=None: {"response": []})
+    assert _finals.api_sports_slate(OFF_DAY) == []
+
+
+@pytest.mark.parametrize("failure", ["none", "raises", "second_day_fails"])
+def test_api_sports_slate_that_could_not_be_asked_is_none_not_empty(
+    monkeypatch, failure
+):
+    _finals.clear_cache()
+    calls = []
+
+    def fake(endpoint, params=None):
+        calls.append(params["date"])
+        if failure == "raises":
+            raise RuntimeError("NBA_API_KEY env var is required")
+        if failure == "none" or len(calls) == 2:
+            return None
+        return {"response": []}
+
+    monkeypatch.setattr(_finals, "api_request", fake)
+    assert _finals.api_sports_slate(OFF_DAY) is None
+
+
+def test_api_sports_slate_offseason_is_unknown(monkeypatch):
+    _finals.clear_cache()
+    monkeypatch.setattr(
+        _finals, "api_request", lambda *a, **k: pytest.fail("fetched offseason")
+    )
+    assert _finals.api_sports_slate(date(2026, 7, 15)) is None
+
+
+def test_fallback_reports_an_off_day_apart_from_an_outage(nothing_stored, monkeypatch):
+    monkeypatch.setattr(_finals, "api_request", lambda e, params=None: {"response": []})
+    assert fb.fallback_games_for_date(OFF_DAY) == ([], fb.NO_GAMES)
+    _finals.clear_cache()
+    monkeypatch.setattr(_finals, "api_request", lambda e, params=None: None)
+    assert fb.fallback_games_for_date(OFF_DAY) == ([], "none")
+
+
+def test_fallback_uses_api_sports_games_when_nothing_else_knows(
+    nothing_stored, monkeypatch
+):
+    monkeypatch.setattr(
+        _finals,
+        "api_request",
+        lambda e, params=None: {"response": [_api_game(1, "2026-12-10T00:10:00Z")]},
+    )
+    games, source = fb.fallback_games_for_date(date(2026, 12, 9))
+    assert source == "api_sports" and games[0]["home_team_id"] == 1610612765
+
+
+def test_403_on_an_off_day_is_no_games_not_a_task_failure(nothing_stored, monkeypatch):
+    monkeypatch.setattr(_finals, "api_request", lambda e, params=None: {"response": []})
+    with patch.object(_espn.requests, "get", side_effect=_forbidden):
+        assert _espn.fetch_games_for_date(OFF_DAY) == []
+
+
+def test_403_with_api_sports_down_still_raises(nothing_stored, monkeypatch):
+    monkeypatch.setattr(_finals, "api_request", lambda e, params=None: None)
+    with (
+        patch.object(_espn.requests, "get", side_effect=_forbidden),
+        pytest.raises(requests.HTTPError),
+    ):
+        _espn.fetch_games_for_date(OFF_DAY)

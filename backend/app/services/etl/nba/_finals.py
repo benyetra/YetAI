@@ -54,49 +54,83 @@ def _points(game: dict, side: str) -> int | None:
     return None
 
 
+def _et_day_games(games: list[dict], day: date) -> dict[int, dict]:
+    """NBA games (any status) whose Eastern tip-off date is ``day``, one per game id."""
+    out: dict[int, dict] = {}
+    for game in games or []:
+        if is_nba_league_game(game) and game_eastern_date(game, date.min) == day:
+            out[game.get("id") or len(out)] = game
+    return out
+
+
+def _mapped_teams(game: dict) -> tuple[int, int] | None:
+    teams = game.get("teams") or {}
+    home = API_SPORTS_TO_NBA.get((teams.get("home") or {}).get("id"))
+    away = API_SPORTS_TO_NBA.get((teams.get("visitors") or {}).get("id"))
+    if home in NBA_TEAM_NAMES and away in NBA_TEAM_NAMES and home != away:
+        return home, away
+    return None
+
+
 def parse_api_sports_finals(games: list[dict], day: date) -> list[dict]:
     """Finished NBA games whose Eastern tip-off date is ``day``."""
-    finals: dict[int, dict] = {}
-    for game in games or []:
-        if not (is_nba_league_game(game) and _finished(game)):
+    finals = []
+    for game in _et_day_games(games, day).values():
+        teams, hs, aws = (
+            _mapped_teams(game),
+            _points(game, "home"),
+            _points(game, "visitors"),
+        )
+        if not (_finished(game) and teams and hs is not None and aws is not None):
             continue
-        if game_eastern_date(game, date.min) != day:
-            continue
-        teams = game.get("teams") or {}
-        home = API_SPORTS_TO_NBA.get((teams.get("home") or {}).get("id"))
-        away = API_SPORTS_TO_NBA.get((teams.get("visitors") or {}).get("id"))
-        hs, aws = _points(game, "home"), _points(game, "visitors")
-        if not (home in NBA_TEAM_NAMES and away in NBA_TEAM_NAMES and home != away):
-            continue
-        if hs is None or aws is None:
-            continue
-        finals[game.get("id") or len(finals)] = {
-            "home_team_name": NBA_TEAM_NAMES[home],
-            "away_team_name": NBA_TEAM_NAMES[away],
-            "home_score": hs,
-            "away_score": aws,
-        }
-    return list(finals.values())
+        finals.append(
+            {
+                "home_team_name": NBA_TEAM_NAMES[teams[0]],
+                "away_team_name": NBA_TEAM_NAMES[teams[1]],
+                "home_score": hs,
+                "away_score": aws,
+            }
+        )
+    return finals
 
 
-def api_sports_finals(day: date) -> list[dict]:
-    """Finals for one Eastern date from API-Sports; [] on any failure (never raises)."""
+def _raw_games(day: date) -> list[dict] | None:
+    """API-Sports games for one Eastern date; None when it could not be asked (no key,
+    request failed, offseason), so "no games" is only ever a successful empty answer."""
     hit = _cache.get(day)
     if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
         return hit[1]
     if is_offseason_date(day):  # Summer League / preseason: not games we grade
-        return []
+        return None
     games: list[dict] = []
     try:
         for query_day in (day, day + timedelta(days=1)):
             data = api_request("games", params={"date": query_day.isoformat()})
-            games += (data or {}).get("response") or []
+            if not data:  # api_request returns None once its retries are spent
+                return None
+            games += data.get("response") or []
     except Exception as exc:  # noqa: BLE001 - a fallback must not raise its own error
-        logger.warning("API-Sports finals for %s failed: %s", day, exc)
-        return []
-    finals = parse_api_sports_finals(games, day)
-    _cache[day] = (time.monotonic(), finals)
-    return finals
+        logger.warning("API-Sports games for %s failed: %s", day, exc)
+        return None
+    _cache[day] = (time.monotonic(), games)
+    return games
+
+
+def api_sports_finals(day: date) -> list[dict]:
+    """Finals for one Eastern date from API-Sports; [] on any failure (never raises)."""
+    return parse_api_sports_finals(_raw_games(day) or [], day)
+
+
+def api_sports_slate(day: date) -> list[tuple[int, int]] | None:
+    """(home, away) NBA.com team ids of every NBA game on an Eastern date, any status.
+
+    [] means API-Sports answered and there are no NBA games that day; None means it
+    could not be asked (the caller must not read that as an off day)."""
+    games = _raw_games(day)
+    if games is None:
+        return None
+    pairs = (_mapped_teams(g) for g in _et_day_games(games, day).values())
+    return [p for p in pairs if p]
 
 
 def stored_finals(db, day: date) -> list[dict]:

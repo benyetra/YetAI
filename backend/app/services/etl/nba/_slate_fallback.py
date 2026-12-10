@@ -7,7 +7,9 @@ active players, and the prop boards and the Streak Finder go empty for the day.
 The Odds API already knows the slate:
 1. pred_nba_game_lines rows for the date (written by update_game_lines from the
    Odds API; they also cover yesterday, whose games the events list no longer has);
-2. otherwise the Odds API events list for basketball_nba, which costs no credits.
+2. otherwise the Odds API events list for basketball_nba, which costs no credits;
+3. otherwise API-Sports ``games`` (the box-score ETL's client), which also tells an
+   off day (it answered, no NBA games) from an outage (it could not be asked).
 
 Returns the same dicts as _espn.fetch_games_for_date, keyed on NBA.com team ids.
 """
@@ -135,8 +137,21 @@ def _fetch_events() -> list[dict]:
     return resp.json() or []
 
 
+NO_GAMES = "api_sports_no_games"
+
+
+def games_from_api_sports(target_date: date) -> list[dict] | None:
+    """Games API-Sports has for the date; None when it could not be asked."""
+    from app.services.etl.nba._finals import api_sports_slate
+
+    pairs = api_sports_slate(target_date)
+    return None if pairs is None else _dedupe([_game(h, a) for h, a in pairs])
+
+
 def fallback_games_for_date(target_date: date) -> tuple[list[dict], str]:
-    """(games, source). Empty list when neither source knows the date."""
+    """(games, source). An empty list with source ``NO_GAMES`` means API-Sports answered
+    and there are no NBA games that day (an off day, not an outage); with source "none"
+    no source knows the date."""
     try:
         games = games_from_stored_lines(target_date)
     except Exception as exc:  # noqa: BLE001
@@ -145,4 +160,13 @@ def fallback_games_for_date(target_date: date) -> tuple[list[dict], str]:
     if games:
         return games, "pred_nba_game_lines"
     games = games_from_odds_events(target_date)
-    return games, ("odds_api_events" if games else "none")
+    if games:
+        return games, "odds_api_events"
+    try:
+        known = games_from_api_sports(target_date)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("slate fallback: API-Sports slate failed: %s", exc)
+        known = None
+    if known:
+        return known, "api_sports"
+    return [], (NO_GAMES if known == [] else "none")

@@ -114,11 +114,14 @@ def fetch_games_for_date(target_date: date | None = None) -> list[dict]:
     except (requests.RequestException, ValueError) as exc:
         if target_date is None:
             raise
-        from app.services.etl.nba._slate_fallback import fallback_games_for_date
+        from app.services.etl.nba._slate_fallback import (
+            NO_GAMES,
+            fallback_games_for_date,
+        )
 
         games, source = fallback_games_for_date(target_date)
-        if not games:
-            raise
+        if not games and source != NO_GAMES:
+            raise  # nobody knows the date: a real outage stays visible
         logger.warning(
             "ESPN scoreboard unavailable for %s (%s); using %d games from %s",
             target_date,
