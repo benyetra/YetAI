@@ -8,6 +8,7 @@ callers persist the returned `Outcome`.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
@@ -18,6 +19,7 @@ import requests
 
 from app.services import espn_results, mlb_results
 
+logger = logging.getLogger(__name__)
 _ET = ZoneInfo("America/New_York")
 _GAME_MARKETS = ("moneyline", "spread", "total")
 SOCCER = "SOCCER"  # generic "Soccer" admin label: league is resolved by searching ESPN
@@ -514,28 +516,77 @@ def grade_pick(bet_like, db=None) -> Outcome:
 
 
 def _box_fallback(bet_like, db) -> Outcome | None:
-    """ESPN is unreachable: grade an NBA prop from the stored box score, else None."""
+    """ESPN is unreachable: grade an NBA pick from data we already hold, else None.
+
+    Props read the stored box score; moneyline, spread and total read the final score
+    (stored finals, then API-Sports). Anything unclear stays None, so the pick waits."""
     try:
         spec = grading_spec(bet_like)
-        if not spec or db is None or spec.get("side") not in ("over", "under"):
+        if not spec or spec.get("league") != "NBA":
             return None
-        from app.services import yetai_nba_box_fallback as box
-
-        value = box.box_stat(db, spec, getattr(bet_like, "commence_time", None))
-        if value is None or spec.get("line") is None:
-            return None
-        line = float(spec["line"])
-        kind = _compare(value, line, spec["side"])
-        label = spec["stat"].replace("_", " ")
-        return Outcome(
-            kind,
-            f"{kind.title()}: {spec['player']} {spec['side']} {_fmt(line)} {label} "
-            f"({_fmt(value)})",
-        )
+        if spec.get("market") == "player_prop":
+            return _prop_from_box(spec, bet_like, db)
+        if spec.get("market") in _GAME_MARKETS:
+            return _game_from_finals(spec, db)
+        return None
     except (
         Exception
     ):  # a fallback must never turn a retry into a crash or a wrong grade
         return None
+
+
+def _prop_from_box(spec: dict, bet_like, db) -> Outcome | None:
+    if db is None or spec.get("side") not in ("over", "under"):
+        return None
+    from app.services import yetai_nba_box_fallback as box
+
+    value = box.box_stat(db, spec, getattr(bet_like, "commence_time", None))
+    if value is None or spec.get("line") is None:
+        return None
+    line = float(spec["line"])
+    kind = _compare(value, line, spec["side"])
+    label = spec["stat"].replace("_", " ")
+    return Outcome(
+        kind,
+        f"{kind.title()}: {spec['player']} {spec['side']} {_fmt(line)} {label} "
+        f"({_fmt(value)})",
+    )
+
+
+def _game_from_finals(spec: dict, db) -> Outcome | None:
+    market, side = spec["market"], spec.get("side")
+    if side not in (("over", "under") if market == "total" else ("home", "away")):
+        return None
+    line = spec.get("line")
+    if market in ("spread", "total"):
+        if line is None:
+            return None
+        line = float(line)
+    day = _to_date(spec.get("game_date"))
+    if not day:
+        return None
+    from app.services.etl.nba._espn import NBA_TEAM_NAMES
+    from app.services.etl.nba._finals import fallback_finals
+    from app.services.etl.nba._slate_fallback import team_id_for
+
+    home_id, away_id = team_id_for(spec.get("home_team")), team_id_for(
+        spec.get("away_team")
+    )
+    if not (home_id and away_id and home_id != away_id):
+        return None
+    home, away = NBA_TEAM_NAMES[home_id], NBA_TEAM_NAMES[away_id]
+    finals, source = fallback_finals(day, db)
+    scores = set()
+    for g in finals:
+        if (g["home_team_name"], g["away_team_name"]) == (home, away):
+            scores.add((g["home_score"], g["away_score"]))
+        elif (g["home_team_name"], g["away_team_name"]) == (away, home):
+            scores.add((g["away_score"], g["home_score"]))  # oriented to the pick
+    if len(scores) != 1:  # not found, or two sources of one day disagree: wait
+        return None
+    hs, aws = scores.pop()
+    logger.info("YETAI_FINALS_FALLBACK %s @ %s %s source=%s", away, home, day, source)
+    return _score_outcome(spec, market, side, line, hs, aws)
 
 
 def _grade(spec: dict, bet_like) -> Outcome:
@@ -658,7 +709,15 @@ def _grade_game(spec: dict, league: str, game, line) -> Outcome:
         if soccer:  # extra time/penalties and no derivable 90-minute score
             return Outcome("void", f"No regulation score: {game.detail}")
         return Outcome("not_ready", "No final score")
-    hs, aws = game.home_score, game.away_score
+    return _score_outcome(
+        spec, market, side, line, game.home_score, game.away_score, soccer
+    )
+
+
+def _score_outcome(
+    spec: dict, market: str, side: str, line, hs: int, aws: int, soccer: bool = False
+) -> Outcome:
+    """won | lost | pushed with the result text, from a final score."""
     kind = game_result(market, side, line, hs, aws, soccer)
     if market == "total":
         return Outcome(

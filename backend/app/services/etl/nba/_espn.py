@@ -199,14 +199,28 @@ def parse_final_scores(data: dict) -> list[dict]:
 
 def fetch_final_scores(target_date: date) -> list[dict]:
     """parse_final_scores for one Eastern calendar date."""
-    response = requests.get(
-        ESPN_SCOREBOARD,
-        params={"dates": target_date.strftime("%Y%m%d")},
-        headers=ESPN_HEADERS,
-        timeout=15,
-    )
-    response.raise_for_status()
-    return parse_final_scores(response.json())
+    try:
+        response = requests.get(
+            ESPN_SCOREBOARD,
+            params={"dates": target_date.strftime("%Y%m%d")},
+            headers=ESPN_HEADERS,
+            timeout=15,
+        )
+        response.raise_for_status()
+        return parse_final_scores(response.json())
+    except (requests.RequestException, ValueError) as exc:
+        from app.services.etl.nba._finals import api_sports_finals
+
+        finals = api_sports_finals(target_date)
+        if not finals:
+            raise  # neither source knows the date: a real outage stays visible
+        logger.warning(
+            "ESPN finals unavailable for %s (%s); using %d games from API-Sports",
+            target_date,
+            exc,
+            len(finals),
+        )
+        return finals
 
 
 ESPN_TEAM_ROSTER = (
