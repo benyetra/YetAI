@@ -4030,6 +4030,32 @@ class OddsLineSnapshot(Base):
     )
 
 
+class ArbOpportunity(Base):
+    """A cross-book arbitrage found by the poller; closed_at is set when a scan stops finding it."""
+
+    __tablename__ = "arb_opportunities"
+
+    id = Column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True)
+    dedupe_key = Column(Text, nullable=False, unique=True)
+    sport_key = Column(Text, nullable=False)
+    event_id = Column(Text, nullable=False)
+    home_team = Column(Text, nullable=True)
+    away_team = Column(Text, nullable=True)
+    commence_time = Column(DateTime(timezone=True), nullable=True)
+    market = Column(Text, nullable=False)
+    line = Column(Numeric, nullable=True)
+    edge_pct = Column(Numeric, nullable=False)
+    legs = Column(JSON().with_variant(JSONB(), "postgresql"), nullable=False)
+    first_seen_at = Column(DateTime(timezone=True), nullable=False)
+    last_seen_at = Column(DateTime(timezone=True), nullable=False)
+    closed_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        Index("ix_arb_opp_sport_key", "sport_key"),
+        Index("ix_arb_opp_closed_at", "closed_at"),
+    )
+
+
 class NBAPropShadow(Base):
     """Residual-model shadow prediction for an NBA rebounds/assists line.
 

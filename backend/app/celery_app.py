@@ -33,6 +33,7 @@ celery_app = Celery(
         "app.tasks.odds_credit_alert",
         "app.tasks.league_vault_sync",
         "app.tasks.fair_price",
+        "app.tasks.arbitrage",
     ],
 )
 
@@ -75,6 +76,8 @@ BETS_QUEUE_TASKS = (
     # Seconds per run (reads the snapshot table only) and useless if it waits behind an
     # hour-long ETL task: a quote older than 30 minutes is not flagged.
     "fair_price.shadow_flag",
+    # Seconds per run; a scan that waits behind an ETL task finds only stale quotes.
+    "arbitrage.poll_and_scan",
 )
 celery_app.conf.task_default_queue = DEFAULT_QUEUE
 # Explicit routing keys: Queue(name) alone binds every queue to the "celery" key
@@ -387,6 +390,14 @@ celery_app.conf.beat_schedule["model_review_daily"] = {
 celery_app.conf.beat_schedule["odds_credits_runout_alert"] = {
     "task": "odds_credits.runout_alert",
     "schedule": crontab(hour=9, minute=40),
+}
+
+# Arbitrage poll+scan; the task is a no-op unless ARBITRAGE_ENABLED is set.
+_ARB_INTERVAL = float(os.getenv("ARB_POLL_INTERVAL_SECONDS", "300"))
+celery_app.conf.beat_schedule["arbitrage-poll-and-scan"] = {
+    "task": "arbitrage.poll_and_scan",
+    "schedule": _ARB_INTERVAL,
+    "options": {"expires": _ARB_INTERVAL},
 }
 
 if auto_picks_enabled():

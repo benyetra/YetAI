@@ -33,7 +33,10 @@ def test_chain_single_head_and_id_length():
     assert mig.down_revision == "20261201_nfl_streak_picks"
     cfg = Config()
     cfg.set_main_option("script_location", str(ROOT / "alembic"))
-    assert ScriptDirectory.from_config(cfg).get_heads() == [mig.revision]
+    script = ScriptDirectory.from_config(cfg)
+    heads = script.get_heads()
+    assert len(heads) == 1  # later migrations may build on this one
+    assert mig.revision in {r.revision for r in script.walk_revisions("base", heads[0])}
 
 
 def test_model_matches_migration_unique_week_and_downgrade_drops_table():

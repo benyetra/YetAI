@@ -89,9 +89,7 @@ class TestAuthServicePasswordSet:
         mock_session_local.return_value = _mock_db_with_users([user])
 
         svc = AuthServiceDB.__new__(AuthServiceDB)
-        result = asyncio.get_event_loop().run_until_complete(
-            svc.authenticate_user("user@example.com", "anything")
-        )
+        result = asyncio.run(svc.authenticate_user("user@example.com", "anything"))
         assert result["success"] is False
         assert "Google Sign-In" in result["error"]
 
@@ -143,9 +141,7 @@ class TestAuthServicePasswordSet:
         )
         svc.generate_token = MagicMock(return_value="tok")
 
-        result = asyncio.get_event_loop().run_until_complete(
-            svc.authenticate_user("ben@yetai.app", "secret")
-        )
+        result = asyncio.run(svc.authenticate_user("ben@yetai.app", "secret"))
         assert result["success"] is True
         assert result["user"]["id"] == 2
         assert result["access_token"] == "tok"
@@ -165,9 +161,7 @@ class TestForgotPasswordReset:
         mock_email.send_password_reset_email.return_value = True
 
         svc = AuthServiceDB.__new__(AuthServiceDB)
-        result = asyncio.get_event_loop().run_until_complete(
-            svc.request_password_reset("ben@yetai.app")
-        )
+        result = asyncio.run(svc.request_password_reset("ben@yetai.app"))
         assert result["success"] is True
         mock_email.send_password_reset_email.assert_called_once()
         kwargs = mock_email.send_password_reset_email.call_args.kwargs
@@ -186,9 +180,7 @@ class TestForgotPasswordReset:
         mock_email.send_password_reset_email.return_value = False
 
         svc = AuthServiceDB.__new__(AuthServiceDB)
-        result = asyncio.get_event_loop().run_until_complete(
-            svc.request_password_reset("ben@yetai.app")
-        )
+        result = asyncio.run(svc.request_password_reset("ben@yetai.app"))
         assert result["success"] is False
         assert result["error"] == "email_send_failed"
 
@@ -196,9 +188,7 @@ class TestForgotPasswordReset:
     def test_request_reset_surfaces_unconfigured_provider(self, mock_email):
         mock_email.is_configured.return_value = False
         svc = AuthServiceDB.__new__(AuthServiceDB)
-        result = asyncio.get_event_loop().run_until_complete(
-            svc.request_password_reset("ben@yetai.app")
-        )
+        result = asyncio.run(svc.request_password_reset("ben@yetai.app"))
         assert result["success"] is False
         assert result["error"] == "email_provider_unavailable"
 

@@ -83,6 +83,7 @@ _SPORT_SEASON_MONTHS = {
     "americanfootball_ncaaf": {8, 9, 10, 11, 12, 1},
     "basketball_nba": {10, 11, 12, 1, 2, 3, 4, 5, 6},
     "basketball_wnba": {5, 6, 7, 8, 9, 10},
+    "basketball_ncaab": {11, 12, 1, 2, 3, 4},
     "baseball_mlb": {3, 4, 5, 6, 7, 8, 9, 10},
     "icehockey_nhl": {10, 11, 12, 1, 2, 3, 4, 5, 6},
     "soccer_epl": {8, 9, 10, 11, 12, 1, 2, 3, 4, 5},
