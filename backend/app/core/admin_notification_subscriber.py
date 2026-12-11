@@ -24,6 +24,7 @@ from app.core.celery_signals import ADMIN_NOTIFICATION_CHANNEL
 from app.core.database import SessionLocal
 from app.core.redis_broker import pick_redis_url
 from app.models.database_models import AdminNotification
+from app.services.arbitrage.notify import ARBITRAGE_WS_CHANNEL
 from app.services import admin_notification_service as ans
 
 logger = logging.getLogger(__name__)
@@ -87,14 +88,22 @@ class AdminNotificationSubscriber:
             try:
                 self._client = aioredis.from_url(pick_redis_url())
                 self._pubsub = self._client.pubsub()
-                await self._pubsub.subscribe(ADMIN_NOTIFICATION_CHANNEL)
+                await self._pubsub.subscribe(
+                    ADMIN_NOTIFICATION_CHANNEL, ARBITRAGE_WS_CHANNEL
+                )
                 logger.info("subscribed to %s", ADMIN_NOTIFICATION_CHANNEL)
                 async for raw in self._pubsub.listen():
                     if self._stopping.is_set():
                         break
                     if raw.get("type") != "message":
                         continue
-                    await self._handle(raw.get("data"))
+                    channel = raw.get("channel")
+                    if isinstance(channel, bytes):
+                        channel = channel.decode("utf-8")
+                    if channel == ARBITRAGE_WS_CHANNEL:
+                        await self._relay(raw.get("data"))
+                    else:
+                        await self._handle(raw.get("data"))
             except asyncio.CancelledError:
                 raise
             except Exception:
@@ -102,6 +111,22 @@ class AdminNotificationSubscriber:
                     "admin notification subscriber error; reconnecting in 5s"
                 )
                 await asyncio.sleep(5.0)
+
+    async def _relay(self, data: Any) -> None:
+        """Arbitrage: {"user_ids": [...], "message": {...}} -> each user's socket as-is."""
+        try:
+            payload = json.loads(
+                data.decode("utf-8") if isinstance(data, bytes) else data
+            )
+            user_ids, message = payload["user_ids"], payload["message"]
+        except Exception:
+            logger.exception("malformed arbitrage pub/sub payload")
+            return
+        for uid in user_ids:
+            try:
+                await self._send_fn(message, str(uid))
+            except Exception:
+                logger.debug("arbitrage fan-out to user %s failed", uid)
 
     async def _handle(self, data: Any) -> None:
         try:

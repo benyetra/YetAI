@@ -1,0 +1,44 @@
+# Arbitrage scanner
+
+Finds guaranteed-return pre-game arbs (h2h / spreads / totals; NBA, NFL, NHL, MLB, WNBA, NCAAF, NCAAMB)
+across the `PROP_BOOKS` list. Celery task `arbitrage.poll_and_scan` (beat entry `arbitrage-poll-and-scan`):
+polls The Odds API (the snapshot hook stores the rows), then scans stored `odds_line_snapshots`, upserts
+`arb_opportunities`, closes arbs no longer found, and notifies on new ones. API: `GET /api/v1/arbitrage`.
+
+## Env vars
+
+| var | default | meaning |
+|---|---|---|
+| ARBITRAGE_ENABLED | `0` | `0` off (task is a no-op, 0 credits, API 404), `admin`, `1` all paid users |
+| ARB_POLL_INTERVAL_SECONDS | 300 | beat interval |
+| ARB_DAILY_CREDIT_BUDGET | 150 | own daily cap (credits, UTC day, budget group `arbitrage`) |
+| ARB_MAX_QUOTE_AGE_SECONDS | 600 | quotes older than this are ignored |
+| ARB_MAX_EDGE_PCT | 15 | edges above this are treated as bad data |
+| ARB_NOTIFY_MIN_EDGE | 1.0 | min edge % for websocket/SMS |
+
+## Credits
+
+3 credits per sport per poll (3 markets x 1 region; the events call is free). At the default 150 cap that is
+50 sport-polls/day, i.e. ~4 hours of 5-minute polling for one sport. Arb calls also count against the shared
+`ODDS_API_DAILY_BUDGET`. With 5 sports in season (December) at 300 s the cap is spent ~30 minutes after the
+UTC day starts (19:00 ET) and nothing is polled until the next UTC day; scans of snapshots written by other
+jobs continue. Size the pair as `cap >= 3 * sports * 86400 / interval` (e.g. 5 sports, 1800 s -> 720/day). If Redis is down the poll is skipped (fail closed); the scan still runs on stored data.
+
+## Turn on
+
+Set `ARBITRAGE_ENABLED=admin` on the API and worker/beat, optionally raise `ARB_DAILY_CREDIT_BUDGET`, restart.
+
+## Runbook (no arbs showing)
+
+1. `scanned_at` in the API response: null/old means beat or the worker is not running the task.
+2. Budget: `get_usage_by_group_sync(<utc day>)["arbitrage"]` vs cap; task result `skipped_budget`.
+3. Snapshot freshness: newest `last_seen_at` in `odds_line_snapshots` per book must be within ARB_MAX_QUOTE_AGE_SECONDS.
+4. Task result `skipped_no_events` high: nothing scheduled in the next 48h.
+
+## Known limits
+
+- The worker publishes websocket messages on Redis channel `yetai.arbitrage`; the API process's
+  `AdminNotificationSubscriber` relays them to `/ws/{user_id}` sockets. If that subscriber is down, only SMS
+  and the REST endpoint deliver.
+- Snapshots do not store draws, so 3-way h2h never fires from stored data.
+- novig and prophetx are included in the book list.
