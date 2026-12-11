@@ -49,3 +49,9 @@ The poller's daily cap is paced evenly over the UTC day (`_allowed` in `app/task
 cap gives evenly spaced polls instead of running out minutes after the day starts. Uncapped polling of N
 in-season sports every `ARB_POLL_INTERVAL_SECONDS` needs `3 * N * 86400 / interval` credits a day
 (5 sports at 300 s = 4,320). At most 2 SMS are sent per scan, best edge first; websocket gets every new arb.
+
+## Limiting sports
+
+`ARB_SPORTS` (comma-separated Odds API sport keys, default `basketball_nba,americanfootball_nfl`) sets which
+sports are polled. Two sports at 300 s = 1,728 credits a day (about 52K a month). Other sports are still
+scanned for free from snapshots that existing jobs write, but those are refreshed far less often.

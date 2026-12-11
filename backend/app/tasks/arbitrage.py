@@ -26,6 +26,7 @@ CONTRACT_SPORTS = (
     "americanfootball_ncaaf",
     "basketball_ncaab",
 )
+DEFAULT_POLL_SPORTS = "basketball_nba,americanfootball_nfl"
 POLL_COST = 3  # h2h,spreads,totals x 1 region
 _FMT = "%Y-%m-%dT%H:%M:%SZ"
 
@@ -50,8 +51,12 @@ def _poll(now: datetime, result: dict) -> None:
         "commenceTimeTo": (now + timedelta(hours=48)).strftime(_FMT),
     }
     cap = int(os.getenv("ARB_DAILY_CREDIT_BUDGET", "150"))
+    # ARB_SPORTS limits what is polled (each sport costs 3 credits a poll); the scan stays on all.
+    polled = [
+        x.strip() for x in os.getenv("ARB_SPORTS", DEFAULT_POLL_SPORTS).split(",")
+    ]
     for sport in CONTRACT_SPORTS:
-        if not sport_in_season(sport):
+        if sport not in polled or not sport_in_season(sport):
             continue
         resp = sync_odds_get(
             f"{ODDS_API_BASE}/sports/{sport}/events",

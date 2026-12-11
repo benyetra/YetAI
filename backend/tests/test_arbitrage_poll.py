@@ -109,6 +109,24 @@ def test_poll_params_and_season(env):
     assert "fanduel" in p["bookmakers"] and "commenceTimeTo" in p
 
 
+def test_arb_sports_limits_polling(env, monkeypatch):
+    monkeypatch.setattr(task, "sport_in_season", lambda s: True)
+    task.poll_and_scan()
+    odds = [c[0] for c in env.calls if c[0].endswith("/odds")]
+    assert (
+        len(odds) == 2
+        and "basketball_nba" in odds[0]
+        and "americanfootball_nfl" in odds[1]
+    )
+    env.calls.clear()
+    monkeypatch.setenv("ARB_SPORTS", "icehockey_nhl")
+    task.poll_and_scan()
+    assert [c[0] for c in env.calls if c[0].endswith("/odds")][0].count(
+        "icehockey_nhl"
+    ) == 1
+    assert len(env.calls) == 2  # one free events call, one odds call
+
+
 def test_no_events_no_odds_call(env, monkeypatch):
     monkeypatch.setattr(
         task, "sync_odds_get",
