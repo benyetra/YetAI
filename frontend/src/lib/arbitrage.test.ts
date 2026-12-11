@@ -1,6 +1,6 @@
 import fixture from '../../tests/fixtures/arbitrage.json';
 import {
-  ARB_BOOKS, arbitrageEnabled, bookLabel, isStale, legStakes, legText, marketText, normalizeArbResponse, quoteAgeSeconds, stakeOutcome,
+  ARB_BOOKS, arbitrageEnabled, bookLabel, legNote, isStale, legStakes, legText, marketText, normalizeArbResponse, quoteAgeSeconds, stakeOutcome,
 } from './arbitrage';
 
 const legs = [
@@ -100,5 +100,19 @@ describe('books', () => {
     expect(ARB_BOOKS).toContain('williamhill_us');
     expect(ARB_BOOKS).not.toContain('pinnacle');
     expect(ARB_BOOKS.every((k) => bookLabel(k) !== k)).toBe(true);
+  });
+});
+
+describe('exchanges', () => {
+  it('offers Kalshi and Polymarket US in the books filter, with labels', () => {
+    expect(ARB_BOOKS).toEqual(expect.arrayContaining(['kalshi', 'polymarket_us']));
+    expect(ARB_BOOKS).toHaveLength(10);
+    expect(bookLabel('kalshi')).toBe('Kalshi');
+    expect(bookLabel('polymarket_us')).toBe('Polymarket');
+  });
+
+  it('flags only fee-charging legs', () => {
+    expect(legNote({ fee_rate: 0.07 })).toContain('after fees');
+    expect(legNote({ fee_rate: 0 })).toBe('');
   });
 });

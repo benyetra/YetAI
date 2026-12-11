@@ -11,7 +11,6 @@ from app.models.predictions_models import OddsLineSnapshot
 from app.services import odds_api_budget
 from app.services.arbitrage import notify, store
 from app.services.arbitrage.detector import find_arbs, quotes_from_snapshots
-from app.services.etl.nba._fanduel_lines import PROP_BOOKS
 from app.services.odds_api_service import sport_in_season
 from app.services.odds_api_sync import ODDS_API_BASE, sync_odds_get
 
@@ -25,6 +24,11 @@ CONTRACT_SPORTS = (
     "basketball_wnba",
     "americanfootball_ncaaf",
     "basketball_ncaab",
+)
+# Ten books bill as one region. Bettable books only: pinnacle (reference) would waste a slot.
+DEFAULT_ARB_BOOKS = (
+    "fanduel,draftkings,betmgm,williamhill_us,espnbet,"
+    "betrivers,hardrockbet,novig,kalshi,polymarket_us"
 )
 DEFAULT_POLL_SPORTS = "basketball_nba,americanfootball_nfl"
 POLL_COST = 3  # h2h,spreads,totals x 1 region
@@ -85,7 +89,7 @@ def _poll(now: datetime, result: dict) -> None:
             f"{ODDS_API_BASE}/sports/{sport}/odds",
             params={
                 "apiKey": key,
-                "bookmakers": PROP_BOOKS,
+                "bookmakers": os.getenv("ARB_BOOKS", DEFAULT_ARB_BOOKS),
                 "markets": "h2h,spreads,totals",
                 "oddsFormat": "american",
                 **window,

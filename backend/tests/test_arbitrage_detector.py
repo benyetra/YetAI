@@ -247,3 +247,35 @@ def test_snapshots_roundtrip_to_arb():
     (a,) = find_arbs(quotes_from_snapshots(rows), NOW)
     assert a["edge_pct"] == 3.73
     assert a["legs"][1]["label"] == "New York Knicks +3.5"
+
+
+def test_exchange_fee_shrinks_edge():
+    # kalshi +110: p = 1/2.10 = 0.476190; cost = p + 0.07*p*(1-p) = 0.476190 + 0.017460 = 0.493651
+    # fanduel +105: 0.487805. S = 0.981456; edge = (1/0.981456 - 1)*100 = 1.89 (3.73 before fees)
+    (a,) = find_arbs([q("home", "kalshi", 110), q("away", "fanduel", 105)], NOW)
+    assert a["edge_pct"] == 1.89
+    home, away = a["legs"]
+    assert home["price_american"] == 110 and home["price_decimal"] == 2.0257
+    assert home["fee_rate"] == 0.07 and away["fee_rate"] == 0.0
+    # equal payout after fees: stake_pct * net decimal is the same on both legs
+    assert home["stake_pct"] * home["price_decimal"] == pytest.approx(
+        away["stake_pct"] * away["price_decimal"], abs=0.01
+    )
+
+
+def test_exchange_fee_can_remove_the_arb():
+    # kalshi +102 / fanduel +100 is a 0.5% arb before fees; cost 0.512548 + 0.5 > 1 after
+    assert find_arbs([q("home", "kalshi", 102), q("away", "fanduel", 100)], NOW) == []
+
+
+def test_best_price_is_chosen_after_fees(monkeypatch):
+    quotes = [
+        q("home", "kalshi", 110),
+        q("home", "draftkings", 108),
+        q("away", "fanduel", 105),
+    ]
+    (a,) = find_arbs(quotes, NOW)
+    assert a["legs"][0]["book"] == "draftkings"  # 2.08 beats kalshi's 2.0257 net
+    monkeypatch.setenv("ARB_BOOK_FEES", "")
+    (a,) = find_arbs(quotes, NOW)
+    assert a["legs"][0]["book"] == "kalshi"

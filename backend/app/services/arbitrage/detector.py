@@ -9,6 +9,29 @@ from typing import Iterable, Optional
 from app.services.odds_math import REFERENCE_ONLY_BOOKS, american_to_decimal
 
 MARKETS = ("h2h", "spreads", "totals")
+# Taker fee coefficient per exchange: fee per $1 contract bought at price p is rate * p * (1 - p).
+# polymarket_us: 0.11 is its app/web tier 1 (docs.polymarket.us/fees, read 2026-12-10).
+# kalshi: 0.07 is the commonly cited general rate, NOT confirmed from Kalshi's own schedule.
+DEFAULT_BOOK_FEES = "kalshi:0.07,polymarket_us:0.11,polymarket:0.05"
+
+
+def book_fees() -> dict:
+    """ARB_BOOK_FEES ("book:rate,book:rate") -> {book: rate}; unset uses DEFAULT_BOOK_FEES."""
+    out = {}
+    for part in os.getenv("ARB_BOOK_FEES", DEFAULT_BOOK_FEES).split(","):
+        book, _, rate = part.partition(":")
+        if book.strip() and rate.strip():
+            out[book.strip().lower()] = float(rate)
+    return out
+
+
+def net_decimal(decimal: float, rate: float) -> float:
+    """Decimal odds after an exchange's taker fee: each $1 of payout costs p + rate*p*(1-p)."""
+    # ponytail: ignores per-order cent rounding and volume rebates; matters only on tiny stakes
+    p = 1 / decimal
+    return 1 / (p + rate * p * (1 - p))
+
+
 _ORDER = {"home": 0, "away": 1, "draw": 2, "over": 0, "under": 1}
 
 
@@ -96,6 +119,11 @@ def find_arbs(
     if max_edge_pct is None:
         max_edge_pct = float(os.getenv("ARB_MAX_EDGE_PCT", "15"))
 
+    fees = book_fees()
+
+    def dec(q: Quote) -> float:
+        return net_decimal(american_to_decimal(q.price_american), fees.get(q.book, 0.0))
+
     groups: dict = defaultdict(list)
     for q in quotes:
         if q.book in REFERENCE_ONLY_BOOKS or q.commence_time <= now:
@@ -114,14 +142,12 @@ def find_arbs(
         else:
             required = ("home", "away")
         best = {}
-        for q in sorted(
-            qs, key=lambda q: (-american_to_decimal(q.price_american), q.book)
-        ):
+        for q in sorted(qs, key=lambda q: (-dec(q), q.book)):
             best.setdefault(q.outcome, q)
         if any(o not in best for o in required):
             continue
         legs_q = [best[o] for o in required]
-        decs = [american_to_decimal(q.price_american) for q in legs_q]
+        decs = [dec(q) for q in legs_q]
         total = sum(1 / d for d in decs)
         if total >= 1:
             continue
@@ -136,7 +162,9 @@ def find_arbs(
                 "label": _label(Quote(**{**q.__dict__, "line": line})),
                 "book": q.book,
                 "price_american": q.price_american,
+                # After fees: price_american is what the book shows, price_decimal what it pays.
                 "price_decimal": round(d, 4),
+                "fee_rate": fees.get(q.book, 0.0),
                 "stake_pct": round((1 / d) / total * 100, 3),
                 "book_updated_at": (
                     q.book_updated_at.isoformat() if q.book_updated_at else None

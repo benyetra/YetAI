@@ -11,6 +11,8 @@ export interface ArbLeg {
   price_decimal: number;
   stake_pct: number;
   book_updated_at: string;
+  /** Exchange taker fee rate already netted out of price_decimal; 0 for sportsbooks. */
+  fee_rate: number;
 }
 
 export interface ArbOpportunity {
@@ -49,7 +51,8 @@ export const ARB_SPORTS: Array<{ key: string; label: string }> = [
 
 /** Odds API bookmaker keys, sent as-is in `books=`. Pinnacle is reference-only and never a leg. */
 export const ARB_BOOKS = [
-  'draftkings', 'fanduel', 'betmgm', 'williamhill_us', 'espnbet', 'betrivers', 'hardrockbet', 'novig', 'prophetx',
+  'draftkings', 'fanduel', 'betmgm', 'williamhill_us', 'espnbet', 'betrivers', 'hardrockbet', 'novig', 'kalshi',
+  'polymarket_us',
 ];
 
 export const BOOK_LABELS: Record<string, string> = {
@@ -62,9 +65,16 @@ export const BOOK_LABELS: Record<string, string> = {
   hardrockbet: 'Hard Rock Bet',
   novig: 'Novig',
   prophetx: 'ProphetX',
+  kalshi: 'Kalshi',
+  polymarket_us: 'Polymarket',
+  polymarket: 'Polymarket (intl)',
 };
 
 export const bookLabel = (key: string): string => BOOK_LABELS[key] ?? key;
+
+/** Exchange legs: the edge is after fees, but the quote is a resting order of unknown size. */
+export const legNote = (leg: Pick<ArbLeg, 'fee_rate'>): string =>
+  leg.fee_rate > 0 ? ' · after fees, check size' : '';
 
 export const STALE_SECONDS = 300;
 
@@ -105,6 +115,7 @@ function normalizeLeg(r: Raw): ArbLeg {
     price_decimal: num(r.price_decimal),
     stake_pct: num(r.stake_pct),
     book_updated_at: str(r.book_updated_at),
+    fee_rate: num(r.fee_rate),
   };
 }
 
