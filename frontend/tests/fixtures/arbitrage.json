@@ -1,0 +1,175 @@
+{
+  "scanned_at": "2026-12-10T12:09:45Z",
+  "opportunities": [
+    {
+      "id": 101,
+      "sport_key": "basketball_nba",
+      "event_id": "evt101",
+      "home_team": "Boston Celtics",
+      "away_team": "New York Knicks",
+      "commence_time": "2026-12-10T17:10:00Z",
+      "market": "h2h",
+      "line": null,
+      "edge_pct": 2.44,
+      "legs": [
+        {
+          "outcome": "home",
+          "label": "Boston Celtics",
+          "book": "draftkings",
+          "price_american": 110,
+          "price_decimal": 2.1,
+          "stake_pct": 48.78,
+          "book_updated_at": "2026-12-10T12:09:20Z"
+        },
+        {
+          "outcome": "away",
+          "label": "New York Knicks",
+          "book": "fanduel",
+          "price_american": 100,
+          "price_decimal": 2,
+          "stake_pct": 51.22,
+          "book_updated_at": "2026-12-10T12:09:20Z"
+        }
+      ],
+      "first_seen_at": "2026-12-10T11:58:00Z",
+      "last_seen_at": "2026-12-10T12:09:20Z",
+      "closed_at": null
+    },
+    {
+      "id": 105,
+      "sport_key": "baseball_mlb",
+      "event_id": "evt105",
+      "home_team": "Chicago Cubs",
+      "away_team": "St. Louis Cardinals",
+      "commence_time": "2026-12-10T19:10:00Z",
+      "market": "h2h",
+      "line": null,
+      "edge_pct": "2.31",
+      "legs": [
+        {
+          "outcome": "home",
+          "label": "Chicago Cubs",
+          "book": "espnbet",
+          "price_american": "115",
+          "price_decimal": "2.15",
+          "stake_pct": "47.59",
+          "book_updated_at": "2026-12-10T12:09:20Z"
+        },
+        {
+          "outcome": "away",
+          "label": "St. Louis Cardinals",
+          "book": "hardrockbet",
+          "price_american": "-105",
+          "price_decimal": "1.952",
+          "stake_pct": "52.41",
+          "book_updated_at": "2026-12-10T12:09:20Z"
+        }
+      ],
+      "first_seen_at": "2026-12-10T11:58:00Z",
+      "last_seen_at": "2026-12-10T12:09:20Z",
+      "closed_at": null
+    },
+    {
+      "id": 103,
+      "sport_key": "icehockey_nhl",
+      "event_id": "evt103",
+      "home_team": "Toronto Maple Leafs",
+      "away_team": "Montreal Canadiens",
+      "commence_time": "2026-12-10T16:10:00Z",
+      "market": "totals",
+      "line": 6.5,
+      "edge_pct": 1.99,
+      "legs": [
+        {
+          "outcome": "over",
+          "label": "Over",
+          "book": "draftkings",
+          "price_american": 106,
+          "price_decimal": 2.06,
+          "stake_pct": 49.51,
+          "book_updated_at": "2026-12-10T12:09:20Z"
+        },
+        {
+          "outcome": "under",
+          "label": "Under",
+          "book": "betrivers",
+          "price_american": 102,
+          "price_decimal": 2.02,
+          "stake_pct": 50.49,
+          "book_updated_at": "2026-12-10T12:09:20Z"
+        }
+      ],
+      "first_seen_at": "2026-12-10T11:58:00Z",
+      "last_seen_at": "2026-12-10T12:09:20Z",
+      "closed_at": null
+    },
+    {
+      "id": 104,
+      "sport_key": "basketball_nba",
+      "event_id": "evt104",
+      "home_team": "Denver Nuggets",
+      "away_team": "Phoenix Suns",
+      "commence_time": "2026-12-10T15:30:00Z",
+      "market": "totals",
+      "line": 221.5,
+      "edge_pct": 1.72,
+      "legs": [
+        {
+          "outcome": "over",
+          "label": "Over",
+          "book": "fanatics",
+          "price_american": 107,
+          "price_decimal": 2.07,
+          "stake_pct": 49.14,
+          "book_updated_at": "2026-12-10T12:01:00Z"
+        },
+        {
+          "outcome": "under",
+          "label": "Under",
+          "book": "pinnacle",
+          "price_american": 100,
+          "price_decimal": 2,
+          "stake_pct": 50.86,
+          "book_updated_at": "2026-12-10T12:01:00Z"
+        }
+      ],
+      "first_seen_at": "2026-12-10T11:58:00Z",
+      "last_seen_at": "2026-12-10T12:01:00Z",
+      "closed_at": null
+    },
+    {
+      "id": 102,
+      "sport_key": "americanfootball_nfl",
+      "event_id": "evt102",
+      "home_team": "Buffalo Bills",
+      "away_team": "Miami Dolphins",
+      "commence_time": "2026-12-11T13:10:00Z",
+      "market": "spreads",
+      "line": -3.5,
+      "edge_pct": 1.23,
+      "legs": [
+        {
+          "outcome": "home",
+          "label": "Buffalo Bills",
+          "book": "betmgm",
+          "price_american": 105,
+          "price_decimal": 2.05,
+          "stake_pct": 49.38,
+          "book_updated_at": "2026-12-10T12:09:20Z"
+        },
+        {
+          "outcome": "away",
+          "label": "Miami Dolphins",
+          "book": "caesars",
+          "price_american": 100,
+          "price_decimal": 2,
+          "stake_pct": 50.62,
+          "book_updated_at": "2026-12-10T12:09:20Z"
+        }
+      ],
+      "first_seen_at": "2026-12-10T11:58:00Z",
+      "last_seen_at": "2026-12-10T12:09:20Z",
+      "closed_at": null
+    }
+  ]
+}

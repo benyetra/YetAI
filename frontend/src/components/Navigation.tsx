@@ -22,7 +22,9 @@ import {
   Shield,
   Calculator,
   LineChart,
+  Scale,
 } from 'lucide-react';
+import { arbitrageEnabled } from '@/lib/arbitrage';
 import { useAuth } from './Auth';
 import { Avatar } from './Avatar';
 import { useNotifications } from './NotificationProvider';
@@ -65,6 +67,7 @@ const ROUTE_LABELS: Record<string, string> = {
   '/leaderboard': 'Leaderboard',
   '/profile': 'Profile',
   '/admin': 'Admin',
+  '/arbitrage': 'Arbitrage',
   '/upgrade': 'Upgrade',
   '/odds': 'Odds',
   '/chat': 'Chat',
@@ -220,7 +223,11 @@ export function Sidebar() {
         {renderNavGroup(mainNavigation)}
 
         <div className="nav-section">Tools</div>
-        {renderNavGroup(toolsNavigation)}
+        {renderNavGroup(
+          arbitrageEnabled() && user?.is_admin
+            ? [...toolsNavigation, { name: 'Arbitrage', href: '/arbitrage', icon: Scale, requiresAuth: true }]
+            : toolsNavigation,
+        )}
 
         {isAuthenticated && (
           <>
