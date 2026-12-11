@@ -30,6 +30,19 @@ POLL_COST = 3  # h2h,spreads,totals x 1 region
 _FMT = "%Y-%m-%dT%H:%M:%SZ"
 
 
+def _allowed(cap: int, now: datetime) -> float:
+    """Credits the poller may have spent so far today: the cap, paced evenly over the UTC day.
+
+    Without pacing a small cap is gone minutes after the budget day starts and nothing polls
+    until tomorrow; with it, any cap turns into evenly spaced polls.
+    """
+    # ponytail: even pacing, dead hours included; weight by slate times if overnight polls matter
+    elapsed = (
+        now - now.replace(hour=0, minute=0, second=0, microsecond=0)
+    ).total_seconds()
+    return cap * elapsed / 86400
+
+
 def _poll(now: datetime, result: dict) -> None:
     key = os.getenv("ODDS_API_KEY") or settings.ODDS_API_KEY
     window = {
@@ -60,7 +73,7 @@ def _poll(now: datetime, result: dict) -> None:
             result["skipped_budget"] += 1
             continue
         used = odds_api_budget.get_usage_by_group_sync(now.date().isoformat())
-        if used.get("arbitrage", 0) + POLL_COST > cap:
+        if used.get("arbitrage", 0) + POLL_COST > _allowed(cap, now):
             result["skipped_budget"] += 1
             continue
         sync_odds_get(

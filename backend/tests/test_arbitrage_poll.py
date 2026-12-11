@@ -34,6 +34,9 @@ def env(monkeypatch):
     monkeypatch.setenv("ARBITRAGE_ENABLED", "admin")
     monkeypatch.setattr(task, "sport_in_season", lambda s: s == "basketball_nba")
     monkeypatch.setattr(store, "set_scanned_at", lambda now: None)
+    monkeypatch.setattr(
+        task, "_allowed", lambda cap, now: cap
+    )  # pacing tested on its own
     calls = []
 
     def fake_get(url, **kw):
@@ -123,6 +126,28 @@ def test_cap_hit_still_scans(env, monkeypatch):
     r = task.poll_and_scan()
     assert [c[0].endswith("/events") for c in env.calls] == [True]
     assert r["skipped_budget"] == 1 and r["polled"] == 0 and r["new"] == 1
+
+
+def test_pacing_spreads_cap_over_utc_day():
+    from app.tasks.arbitrage import _allowed
+
+    day = datetime(2026, 12, 10, tzinfo=timezone.utc)
+    assert _allowed(150, day) == 0
+    assert _allowed(150, day + timedelta(hours=12)) == 75
+    assert _allowed(150, day + timedelta(hours=24) - timedelta(seconds=1)) < 150
+
+
+def test_sms_capped_per_scan(env):
+    add_users(env.db)
+    rows = [
+        ArbOpportunity(id=i, dedupe_key=str(i), sport_key="basketball_nba", event_id="e", home_team="H",
+                       away_team="A", commence_time=NOW, market="h2h", edge_pct=e, legs=[],
+                       first_seen_at=NOW, last_seen_at=NOW)
+        for i, e in enumerate([1.5, 3.0, 2.0, 1.1])
+    ]  # fmt: skip
+    assert notify.notify_new(env.db, rows) == 4
+    assert len(env.sms) == notify.SMS_MAX_PER_SCAN  # one opted-in admin, best two arbs
+    assert "3.00%" in env.sms[0][1] or "3.00%" in env.sms[1][1]
 
 
 def test_redis_down_skips_poll_still_scans(env, monkeypatch):

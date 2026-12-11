@@ -17,6 +17,7 @@ from app.services.arbitrage import store
 logger = logging.getLogger(__name__)
 
 ARBITRAGE_WS_CHANNEL = "yetai.arbitrage"
+SMS_MAX_PER_SCAN = 2
 
 
 def _publish_ws(message: dict, user_ids: list) -> None:
@@ -66,12 +67,14 @@ def _sms_body(api: dict) -> str:
 
 
 async def _notify(users: list, rows: list) -> None:
+    # Texts cost money and one game can throw several book pairings at once: SMS the best few.
+    sms_rows = sorted(rows, key=lambda r: -float(r.edge_pct))[:SMS_MAX_PER_SCAN]
     for row in rows:
         api = store.to_api(row)
         _publish_ws(
             {"type": "arbitrage_opportunity", "data": api}, [str(u.id) for u in users]
         )
-        for u in users:
+        for u in users if row in sms_rows else ():
             try:
                 ns = u.notification_settings or {}
                 phone = (

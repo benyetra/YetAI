@@ -42,3 +42,10 @@ Set `ARBITRAGE_ENABLED=admin` on the API and worker/beat, optionally raise `ARB_
   and the REST endpoint deliver.
 - Snapshots do not store draws, so 3-way h2h never fires from stored data.
 - novig and prophetx are included in the book list.
+
+## Pacing and SMS cap
+
+The poller's daily cap is paced evenly over the UTC day (`_allowed` in `app/tasks/arbitrage.py`), so a small
+cap gives evenly spaced polls instead of running out minutes after the day starts. Uncapped polling of N
+in-season sports every `ARB_POLL_INTERVAL_SECONDS` needs `3 * N * 86400 / interval` credits a day
+(5 sports at 300 s = 4,320). At most 2 SMS are sent per scan, best edge first; websocket gets every new arb.
