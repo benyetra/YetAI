@@ -4,8 +4,8 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { PowerOff } from 'lucide-react';
 import { PredictionsError } from '@/components/PredictionsTable';
 import {
-  ARB_BOOKS, ARB_SPORTS, ArbApiError, fetchArbitrage, formatAge, formatAmerican, isStale, legStakes,
-  legText, marketText, matchesFilters, normalizeArbOpportunity, quoteAgeSeconds, sportLabel, stakeOutcome,
+  ARB_BOOKS, ARB_SPORTS, ArbApiError, bookLabel, fetchArbitrage, formatAge, formatAmerican, isStale, legStakes,
+  legText, marketText, matchesFilters, normalizeArbOpportunity, quoteAgeSeconds, sportLabel, STALE_SECONDS, stakeOutcome,
   type ArbOpportunity, type ArbStatus, type StakeRound,
 } from '@/lib/arbitrage';
 
@@ -36,16 +36,22 @@ const usd = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(2)}`;
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-function Calculator({ opp }: { opp: ArbOpportunity }) {
+function Calculator({ opp, idSuffix, ageSeconds }: { opp: ArbOpportunity; idSuffix: string; ageSeconds: number }) {
   const [totalText, setTotalText] = useState('100');
   const [round, setRound] = useState<StakeRound>(0);
   const total = Number(totalText);
   const valid = Number.isFinite(total) && total > 0;
   const stakes = useMemo(() => legStakes(valid ? total : 0, opp.legs, round), [valid, total, opp.legs, round]);
   const out = useMemo(() => stakeOutcome(stakes, opp.legs), [stakes, opp.legs]);
-  const id = `arb-calc-${opp.id}`;
+  const id = `arb-calc-${opp.id}-${idSuffix}`;
+  const stale = ageSeconds > STALE_SECONDS;
   return (
     <div style={{ display: 'grid', gap: 10 }}>
+      {stale ? (
+        <p role="note" data-testid="arb-calc-stale" style={{ margin: 0, fontSize: 13, fontWeight: 600 }}>
+          Quote is {Number.isFinite(ageSeconds) ? `${Math.floor(ageSeconds / 60)} min` : 'of unknown age'} old, re-check prices
+        </p>
+      ) : null}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
         <label htmlFor={`${id}-total`} style={{ display: 'grid', gap: 4, fontSize: 12 }}>
           Total stake ($)
@@ -63,7 +69,7 @@ function Calculator({ opp }: { opp: ArbOpportunity }) {
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 4, fontSize: 13 }}>
         {opp.legs.map((l, i) => (
           <li key={i} data-testid="arb-leg-stake">
-            <strong>{usd(stakes[i])}</strong> on {legText(opp, l)} at {l.book} ({formatAmerican(l.price_american)}) → pays {usd(out.payouts[i])}
+            <strong>{usd(stakes[i])}</strong> on {legText(opp, l)} at {bookLabel(l.book)} ({formatAmerican(l.price_american)}) → pays {usd(out.payouts[i])}
           </li>
         ))}
       </ul>
@@ -186,7 +192,7 @@ export default function ArbBoard() {
           <div style={{ display: 'flex', gap: '4px 14px', flexWrap: 'wrap' }}>
             {bookOptions.map((b) => (
               <label key={b} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}>
-                <input type="checkbox" checked={books.includes(b)} onChange={() => toggleBook(b)} /> {b}
+                <input type="checkbox" checked={books.includes(b)} onChange={() => toggleBook(b)} /> {bookLabel(b)}
               </label>
             ))}
           </div>
@@ -204,7 +210,46 @@ export default function ArbBoard() {
           <p className="dim" style={{ margin: 0 }}>No arbitrage opportunities right now.</p>
         </section>
       ) : (
-        <div role="region" aria-label="Arbitrage opportunities" tabIndex={0} style={{ overflowX: 'auto' }}>
+        <>
+        <ul className="md:hidden m-0 grid list-none gap-2.5 p-0" aria-label="Arbitrage opportunities">
+          {sorted.map((o) => {
+            const stale = isStale(o, now);
+            const expanded = open === o.id;
+            return (
+              <li key={o.id} data-testid="arb-card" className="card card-tight" style={{ display: 'grid', gap: 8, opacity: stale || o.closed_at ? 0.7 : 1 }}>
+                <div>
+                  <div style={{ fontWeight: 600 }}>{o.away_team} @ {o.home_team}</div>
+                  <div className="dim" style={{ fontSize: 12 }}>{sportLabel(o.sport_key)} · {when(o.commence_time)}</div>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
+                  <span>{marketText(o)}</span>
+                  <strong>{o.edge_pct.toFixed(2)}%</strong>
+                </div>
+                <div style={{ display: 'grid', gap: 2, fontSize: 13 }}>
+                  {o.legs.map((l, i) => (
+                    <div key={i}>{bookLabel(l.book)}: {legText(o, l)} {formatAmerican(l.price_american)}</div>
+                  ))}
+                </div>
+                <div style={{ fontSize: 12 }}>
+                  Oldest quote {formatAge(quoteAgeSeconds(o, now))}
+                  {stale ? <span className="pill" data-testid="arb-card-stale" style={{ marginLeft: 6 }}>stale</span> : null}
+                  {o.closed_at ? <span className="pill" style={{ marginLeft: 6 }}>closed</span> : null}
+                </div>
+                <div>
+                  <button type="button" className="btn btn-sm" aria-expanded={expanded} aria-controls={`arb-calc-${o.id}-card`} onClick={() => setOpen(expanded ? null : o.id)}>
+                    {expanded ? 'Hide' : 'Calculate'}
+                  </button>
+                </div>
+                {expanded ? (
+                  <div id={`arb-calc-${o.id}-card`}>
+                    <Calculator opp={o} idSuffix="card" ageSeconds={quoteAgeSeconds(o, now)} />
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="hidden md:block" role="region" aria-label="Arbitrage opportunities table" tabIndex={0} style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', minWidth: 760, borderCollapse: 'collapse', fontSize: 13 }}>
             <caption className="sr-only">Arbitrage opportunities sorted by edge, highest first</caption>
             <thead>
@@ -228,7 +273,7 @@ export default function ArbBoard() {
                       <td style={{ padding: '8px', fontWeight: 600 }}>{o.edge_pct.toFixed(2)}%</td>
                       <td style={{ padding: '8px' }}>
                         {o.legs.map((l, i) => (
-                          <div key={i}>{l.book}: {legText(o, l)} {formatAmerican(l.price_american)}</div>
+                          <div key={i}>{bookLabel(l.book)}: {legText(o, l)} {formatAmerican(l.price_american)}</div>
                         ))}
                       </td>
                       <td style={{ padding: '8px' }}>
@@ -237,18 +282,15 @@ export default function ArbBoard() {
                         {o.closed_at ? <span className="pill" style={{ marginLeft: 6 }}>closed</span> : null}
                       </td>
                       <td style={{ padding: '8px' }}>
-                        <button type="button" className="btn btn-sm" aria-expanded={expanded} aria-controls={`arb-calc-${o.id}`} onClick={() => setOpen(expanded ? null : o.id)}>
+                        <button type="button" className="btn btn-sm" aria-expanded={expanded} aria-controls={`arb-calc-${o.id}-table`} onClick={() => setOpen(expanded ? null : o.id)}>
                           {expanded ? 'Hide' : 'Calculate'}
                         </button>
                       </td>
                     </tr>
                     {expanded ? (
-                      <tr id={`arb-calc-${o.id}`}>
+                      <tr id={`arb-calc-${o.id}-table`}>
                         <td colSpan={8} style={{ padding: '8px 8px 14px', borderBottom: '1px solid var(--border)' }}>
-                          {/* sticky: stays in view when the table region is scrolled sideways on phones */}
-                          <div style={{ position: 'sticky', left: 8, width: 'min(100%, calc(100vw - 56px))' }}>
-                            <Calculator opp={o} />
-                          </div>
+                          <Calculator opp={o} idSuffix="table" ageSeconds={quoteAgeSeconds(o, now)} />
                         </td>
                       </tr>
                     ) : null}
@@ -258,6 +300,7 @@ export default function ArbBoard() {
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       <p className="dim" style={{ margin: 0, fontSize: 12.5, maxWidth: 720 }}>

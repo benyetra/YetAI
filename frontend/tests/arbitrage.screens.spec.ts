@@ -32,8 +32,9 @@ for (const s of [{ w: 1440, h: 900, mobile: false }, { w: 390, h: 844, mobile: t
     const page = await ctx.newPage();
     await mock(page);
     await page.goto('/arbitrage');
-    await expect(page.getByTestId('arb-row')).toHaveCount(5);
-    if (s.mobile) await page.getByRole('button', { name: 'Calculate' }).first().click();
+    await expect(page.getByTestId(s.mobile ? 'arb-card' : 'arb-row')).toHaveCount(5);
+    // stale row (id 104) is 4th by edge; open its calculator on the phone so the warning shows
+    if (s.mobile) await page.getByTestId('arb-card').nth(3).getByRole('button', { name: 'Calculate' }).click();
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important} nextjs-portal{display:none!important}' });
     await page.waitForTimeout(500);
     const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));

@@ -1,6 +1,6 @@
 import fixture from '../../tests/fixtures/arbitrage.json';
 import {
-  arbitrageEnabled, isStale, legStakes, legText, marketText, normalizeArbResponse, quoteAgeSeconds, stakeOutcome,
+  ARB_BOOKS, arbitrageEnabled, bookLabel, isStale, legStakes, legText, marketText, normalizeArbResponse, quoteAgeSeconds, stakeOutcome,
 } from './arbitrage';
 
 const legs = [
@@ -87,5 +87,18 @@ describe('normalizer + flag', () => {
     expect(arbitrageEnabled('0')).toBe(false);
     expect(arbitrageEnabled('On')).toBe(true);
     expect(arbitrageEnabled('1')).toBe(true);
+  });
+});
+
+describe('books', () => {
+  it('labels known keys and falls back to the raw key', () => {
+    expect(bookLabel('williamhill_us')).toBe('Caesars');
+    expect(bookLabel('draftkings')).toBe('DraftKings');
+    expect(bookLabel('mystery_book')).toBe('mystery_book');
+  });
+  it('uses real Odds API keys and never pinnacle', () => {
+    expect(ARB_BOOKS).toContain('williamhill_us');
+    expect(ARB_BOOKS).not.toContain('pinnacle');
+    expect(ARB_BOOKS.every((k) => bookLabel(k) !== k)).toBe(true);
   });
 });

@@ -117,7 +117,7 @@
         {
           "outcome": "over",
           "label": "Over",
-          "book": "fanatics",
+          "book": "novig",
           "price_american": 107,
           "price_decimal": 2.07,
           "stake_pct": 49.14,
@@ -126,7 +126,7 @@
         {
           "outcome": "under",
           "label": "Under",
-          "book": "pinnacle",
+          "book": "prophetx",
           "price_american": 100,
           "price_decimal": 2,
           "stake_pct": 50.86,
@@ -160,7 +160,7 @@
         {
           "outcome": "away",
           "label": "Miami Dolphins",
-          "book": "caesars",
+          "book": "williamhill_us",
           "price_american": 100,
           "price_decimal": 2,
           "stake_pct": 50.62,

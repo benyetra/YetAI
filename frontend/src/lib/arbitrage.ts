@@ -47,10 +47,24 @@ export const ARB_SPORTS: Array<{ key: string; label: string }> = [
   { key: 'basketball_ncaab', label: 'NCAAMB' },
 ];
 
+/** Odds API bookmaker keys, sent as-is in `books=`. Pinnacle is reference-only and never a leg. */
 export const ARB_BOOKS = [
-  'draftkings', 'fanduel', 'betmgm', 'caesars', 'espnbet', 'betrivers',
-  'fanatics', 'hardrockbet', 'ballybet', 'betonlineag', 'bovada', 'pinnacle',
+  'draftkings', 'fanduel', 'betmgm', 'williamhill_us', 'espnbet', 'betrivers', 'hardrockbet', 'novig', 'prophetx',
 ];
+
+export const BOOK_LABELS: Record<string, string> = {
+  draftkings: 'DraftKings',
+  fanduel: 'FanDuel',
+  betmgm: 'BetMGM',
+  williamhill_us: 'Caesars',
+  espnbet: 'ESPN BET',
+  betrivers: 'BetRivers',
+  hardrockbet: 'Hard Rock Bet',
+  novig: 'Novig',
+  prophetx: 'ProphetX',
+};
+
+export const bookLabel = (key: string): string => BOOK_LABELS[key] ?? key;
 
 export const STALE_SECONDS = 300;
 
