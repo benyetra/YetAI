@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { PowerOff } from 'lucide-react';
 import { PredictionsError } from '@/components/PredictionsTable';
 import {
-  ARB_BOOKS, ARB_SPORTS, ArbApiError, bookLabel, fetchArbitrage, formatAge, formatAmerican, isStale, legStakes,
+  ARB_BOOKS, ARB_SPORTS, ArbApiError, bookLabel, legNote, fetchArbitrage, formatAge, formatAmerican, isStale, legStakes,
   legText, marketText, matchesFilters, normalizeArbOpportunity, quoteAgeSeconds, sportLabel, STALE_SECONDS, stakeOutcome,
   type ArbOpportunity, type ArbStatus, type StakeRound,
 } from '@/lib/arbitrage';
@@ -69,7 +69,7 @@ function Calculator({ opp, idSuffix, ageSeconds }: { opp: ArbOpportunity; idSuff
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 4, fontSize: 13 }}>
         {opp.legs.map((l, i) => (
           <li key={i} data-testid="arb-leg-stake">
-            <strong>{usd(stakes[i])}</strong> on {legText(opp, l)} at {bookLabel(l.book)} ({formatAmerican(l.price_american)}) → pays {usd(out.payouts[i])}
+            <strong>{usd(stakes[i])}</strong> on {legText(opp, l)} at {bookLabel(l.book)} ({formatAmerican(l.price_american)}) → pays {usd(out.payouts[i])}{l.fee_rate > 0 ? ' after fees' : ''}
           </li>
         ))}
       </ul>
@@ -227,7 +227,7 @@ export default function ArbBoard() {
                 </div>
                 <div style={{ display: 'grid', gap: 2, fontSize: 13 }}>
                   {o.legs.map((l, i) => (
-                    <div key={i}>{bookLabel(l.book)}: {legText(o, l)} {formatAmerican(l.price_american)}</div>
+                    <div key={i}>{bookLabel(l.book)}: {legText(o, l)} {formatAmerican(l.price_american)}{legNote(l)}</div>
                   ))}
                 </div>
                 <div style={{ fontSize: 12 }}>
@@ -273,7 +273,7 @@ export default function ArbBoard() {
                       <td style={{ padding: '8px', fontWeight: 600 }}>{o.edge_pct.toFixed(2)}%</td>
                       <td style={{ padding: '8px' }}>
                         {o.legs.map((l, i) => (
-                          <div key={i}>{bookLabel(l.book)}: {legText(o, l)} {formatAmerican(l.price_american)}</div>
+                          <div key={i}>{bookLabel(l.book)}: {legText(o, l)} {formatAmerican(l.price_american)}{legNote(l)}</div>
                         ))}
                       </td>
                       <td style={{ padding: '8px' }}>

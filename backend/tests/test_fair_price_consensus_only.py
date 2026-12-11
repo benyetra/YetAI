@@ -21,7 +21,13 @@ def q(book, o=-110, u=-110, line=6.5):
 
 def test_env_parsing(monkeypatch):
     monkeypatch.delenv("FAIR_PRICE_CONSENSUS_ONLY_BOOKS", raising=False)
-    assert odds_math.consensus_only_books() == {"novig", "prophetx"}
+    assert odds_math.consensus_only_books() == {
+        "novig",
+        "prophetx",
+        "kalshi",
+        "polymarket_us",
+        "polymarket",
+    }
     monkeypatch.setenv("FAIR_PRICE_CONSENSUS_ONLY_BOOKS", "")
     assert odds_math.consensus_only_books() == frozenset()
     monkeypatch.setenv("FAIR_PRICE_CONSENSUS_ONLY_BOOKS", " NoVig , x ")

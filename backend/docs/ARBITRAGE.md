@@ -55,3 +55,14 @@ in-season sports every `ARB_POLL_INTERVAL_SECONDS` needs `3 * N * 86400 / interv
 `ARB_SPORTS` (comma-separated Odds API sport keys, default `basketball_nba,americanfootball_nfl`) sets which
 sports are polled. Two sports at 300 s = 1,728 credits a day (about 52K a month). Other sports are still
 scanned for free from snapshots that existing jobs write, but those are refreshed far less often.
+
+## Books and exchange fees
+
+`ARB_BOOKS` (default: fanduel, draftkings, betmgm, williamhill_us, espnbet, betrivers, hardrockbet, novig,
+kalshi, polymarket_us) is what the poller asks for. Keep it at 10 or fewer: an 11th book doubles the credits.
+
+Exchange prices are quoted before fees, so the detector prices each leg after the taker fee
+`rate * p * (1 - p)` per $1 contract. `ARB_BOOK_FEES` (default `kalshi:0.07,polymarket_us:0.11,polymarket:0.05`)
+sets the rates. In a leg, `price_american` is what the exchange shows and `price_decimal` is what it pays after
+the fee; `fee_rate` is the rate used. The Kalshi rate is not confirmed from Kalshi's schedule: check it.
+Exchange quotes are resting orders of unknown size, so check the available size before staking.

@@ -39,7 +39,7 @@ REFERENCE_ONLY_BOOKS = frozenset({"pinnacle"})
 # Exchange prices are resting orders of unknown size; the backtest CLV of their flags was
 # +0.59 points vs +2.82 at retail. They inform the consensus but are never flagged or offered
 # as the best price.
-CONSENSUS_ONLY_DEFAULT = "novig,prophetx"
+CONSENSUS_ONLY_DEFAULT = "novig,prophetx,kalshi,polymarket_us,polymarket"
 
 
 def consensus_only_books() -> frozenset:
