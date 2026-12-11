@@ -186,6 +186,10 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({ chil
               });
               break;
 
+            case 'arbitrage_opportunity':
+              window.dispatchEvent(new CustomEvent('yetai:arbitrage', { detail: data.data }));
+              break;
+
             case 'odds_change':
               addNotification({
                 type: 'odds_change',
