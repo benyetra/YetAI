@@ -220,6 +220,9 @@ else his last 10 across seasons): each static S3 model lost to it on correctly d
   retrains spread and points/rebounds/assists (plus the residual models); a
   model that fails its gate leaves the live model in place. See "Promote gate".
 - Read-only checks: Season Ops `backtest-totals`, `audit-props`, `debug-totals`.
+  `audit-props` also prints a **last-10 baseline** per stat (same rule as `etl/nba/_last10.py`,
+  no training): its MAE and over/under hit rate against the stored line, next to the live
+  projection's, on the same lined rows. A model that cannot beat it has nothing to add.
 
 ## Promote gate (`promote-gate-v1`)
 
