@@ -51,6 +51,12 @@ def projection(db, player_id: int, before: date, stat: str) -> float | None:
         .limit(_WINDOW)
         .all()
     )
+    return average(rows, before)
+
+
+def average(rows, before: date) -> float | None:
+    """Last-10 average from (game_date, value) rows, newest first, all dated
+    before `before` with non-null values. Pure; `projection` and the audit use it."""
     if len(rows) < _MIN_GAMES:
         return None
     opener = season_opener(before)
