@@ -169,3 +169,113 @@ def test_record_response_filters_endpoints(monkeypatch):
     assert seen == []
     monkeypatch.setenv("ODDS_SNAPSHOTS_ENABLED", "0")
     assert snaps.record_response(url, {"oddsFormat": "american"}, _event()) is None
+
+
+# ---------- retention ----------
+
+
+def _obs(event, market, book, first_seen, commence, line, game_date, player=""):
+    return OddsLineSnapshot(
+        sport="basketball_nba",
+        event_id=event,
+        commence_time=commence,
+        game_date=game_date,
+        market=market,
+        player_key=player,
+        book=book,
+        line=line,
+        over_price=-110,
+        under_price=-110,
+        first_seen_at=first_seen,
+        last_seen_at=first_seen,
+    )
+
+
+def _old_game(db, gd, event="ev-old"):
+    """Five fanduel observations and two draftkings ones for one game on ``gd``."""
+    tip = datetime(gd.year, gd.month, gd.day, 23, 0)
+    fd = [tip - timedelta(hours=h) for h in (10, 8, 6, 3, 1)]
+    for i, t in enumerate(fd):
+        db.add(_obs(event, "totals", "fanduel", t, tip, 220.5 + i, gd))
+    # Two alternate lines seen in one fetch share a first_seen_at: kept together.
+    db.add(_obs(event, "totals", "fanduel", fd[-1], tip, 230.5, gd))
+    dk = [tip - timedelta(hours=h) for h in (9, 2)]
+    for i, t in enumerate(dk):
+        db.add(_obs(event, "totals", "draftkings", t, tip, 221.0 + i, gd))
+    db.commit()
+    return tip, fd, dk
+
+
+def test_prune_keeps_opening_and_close_per_book(db):
+    today = date(2026, 12, 17)
+    old = today - timedelta(days=60)
+    recent = today - timedelta(days=10)
+    tip, fd, dk = _old_game(db, old)
+    _old_game(db, recent, event="ev-recent")
+    before_close = {
+        (r.book, r.line)
+        for r in snaps.close_of(
+            db.query(OddsLineSnapshot).filter_by(event_id="ev-old").all()
+        )
+    }
+    total = db.query(OddsLineSnapshot).count()
+
+    dry = snaps.prune(db, today, 45)
+    assert dry["deleted"] == 3 and dry["dates"] == 1 and not dry["apply"]
+    assert db.query(OddsLineSnapshot).count() == total  # dry run deletes nothing
+
+    res = snaps.prune(db, today, 45, apply=True)
+    assert res["deleted"] == 3
+    left = db.query(OddsLineSnapshot).filter_by(event_id="ev-old").all()
+    fd_left = sorted((r.first_seen_at, r.line) for r in left if r.book == "fanduel")
+    # Opening, plus both rows of the closing fetch.
+    assert fd_left == [(fd[0], 220.5), (fd[-1], 224.5), (fd[-1], 230.5)]
+    assert {r.first_seen_at for r in left if r.book == "draftkings"} == set(dk)
+    assert {(r.book, r.line) for r in snaps.close_of(left)} == before_close
+    # The recent game is untouched.
+    assert db.query(OddsLineSnapshot).filter_by(event_id="ev-recent").count() == 8
+    # A second run finds nothing more.
+    assert snaps.prune(db, today, 45, apply=True)["deleted"] == 0
+
+
+def test_prune_never_reaches_inside_the_floor(db):
+    today = date(2026, 12, 17)
+    _old_game(db, today - timedelta(days=31))
+    res = snaps.prune(db, today, 7, apply=True)
+    assert res["keep_days"] == snaps.MIN_KEEP_DAYS
+    assert res["deleted"] == 0 and db.query(OddsLineSnapshot).count() == 8
+
+
+def test_prune_oldest_bound_and_no_start_time(db):
+    today = date(2026, 12, 17)
+    _old_game(db, today - timedelta(days=90), event="ev-ancient")
+    gd = today - timedelta(days=50)
+    for h in (5, 3, 1):
+        t = datetime(gd.year, gd.month, gd.day, 20 - h, 0)
+        db.add(_obs("ev-nostart", "h2h", "fanduel", t, None, None, gd))
+    db.commit()
+    res = snaps.prune(db, today, 45, apply=True, oldest=today - timedelta(days=59))
+    assert res["dates"] == 1 and res["deleted"] == 1  # middle of the no-start game
+    assert db.query(OddsLineSnapshot).filter_by(event_id="ev-ancient").count() == 8
+    left = db.query(OddsLineSnapshot).filter_by(event_id="ev-nostart").all()
+    assert len(left) == 2  # earliest and latest stay
+
+
+def test_keep_days_env(monkeypatch):
+    monkeypatch.delenv("ODDS_SNAPSHOT_KEEP_DAYS", raising=False)
+    assert snaps.keep_days() == snaps.DEFAULT_KEEP_DAYS
+    monkeypatch.setenv("ODDS_SNAPSHOT_KEEP_DAYS", "10")
+    assert snaps.keep_days() == snaps.MIN_KEEP_DAYS
+    monkeypatch.setenv("ODDS_SNAPSHOT_KEEP_DAYS", "nope")
+    assert snaps.keep_days() == snaps.DEFAULT_KEEP_DAYS
+    monkeypatch.delenv("ODDS_SNAPSHOT_PRUNE_ENABLED", raising=False)
+    assert not snaps.retention_enabled()
+    monkeypatch.setenv("ODDS_SNAPSHOT_PRUNE_ENABLED", "true")
+    assert snaps.retention_enabled()
+
+
+def test_prune_task_is_off_by_default(monkeypatch):
+    monkeypatch.delenv("ODDS_SNAPSHOT_PRUNE_ENABLED", raising=False)
+    from app.tasks.odds_retention import prune_snapshots
+
+    assert prune_snapshots.run() == {"status": "disabled"}

@@ -17,7 +17,7 @@ import logging
 import os
 import re
 from collections import defaultdict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Optional
 from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
@@ -337,3 +337,121 @@ def quotes_at(db, game_date: date, market: str, name_or_key: str, at: datetime) 
 
 def to_quotes(rows: Iterable) -> list[Quote]:
     return [Quote(r.book, r.line, r.over_price, r.under_price) for r in rows]
+
+
+# ---------- retention ----------
+
+# The daily model review and its shadow section read every observation of the last 30 days
+# (model_review_service.MODEL_WINDOW_DAYS / SHADOW_WINDOW_DAYS) and fair-price grading reads
+# 7. Pruning nearer than this floor would change their answers, so it is refused.
+MIN_KEEP_DAYS = 35
+DEFAULT_KEEP_DAYS = 45
+# The daily task re-checks this many days before the cutoff, so missed runs catch up.
+CATCH_UP_DAYS = 14
+_DELETE_CHUNK = 1000
+
+
+def retention_enabled() -> bool:
+    """ODDS_SNAPSHOT_PRUNE_ENABLED turns the daily prune on (default off)."""
+    v = os.getenv("ODDS_SNAPSHOT_PRUNE_ENABLED", "").strip().lower()
+    return v in ("1", "true", "yes", "on")
+
+
+def keep_days() -> int:
+    """ODDS_SNAPSHOT_KEEP_DAYS (default 45), never below MIN_KEEP_DAYS."""
+    raw = os.getenv("ODDS_SNAPSHOT_KEEP_DAYS", "").strip()
+    try:
+        n = int(raw) if raw else DEFAULT_KEEP_DAYS
+    except ValueError:
+        logger.warning(
+            "ODDS_SNAPSHOT_KEEP_DAYS=%r is not a number; using %s",
+            raw,
+            DEFAULT_KEEP_DAYS,
+        )
+        n = DEFAULT_KEEP_DAYS
+    return max(n, MIN_KEEP_DAYS)
+
+
+def prune_ids(rows: Iterable) -> list[int]:
+    """Ids to delete from old observations: all but each identity's opening and closing.
+
+    Per identity (event, market, player, book) the kept observations are the opening (the
+    earliest first_seen_at held) and the close (the latest first seen before commence_time,
+    as ``close_of`` reads it). With no commence_time the latest observation stays instead.
+    Rows sharing a first_seen_at (alternate lines seen in one fetch) stay or go together, so
+    opening and closing reads give the same answer after a prune as before it.
+    """
+    by_identity: dict[tuple, list] = defaultdict(list)
+    for r in rows:
+        by_identity[_identity(r)].append(r)
+    drop: list[int] = []
+    for obs in by_identity.values():
+        times = {r.first_seen_at for r in obs}
+        keep = {min(times)}
+        starts = [r.commence_time for r in obs if r.commence_time is not None]
+        if starts:
+            start = min(starts)
+            before = [t for t in times if t < start]
+            if before:
+                keep.add(max(before))
+        else:
+            keep.add(max(times))
+        drop.extend(r.id for r in obs if r.first_seen_at not in keep)
+    return drop
+
+
+def prune(
+    db,
+    today: date,
+    keep: int = DEFAULT_KEEP_DAYS,
+    *,
+    apply: bool = False,
+    oldest: Optional[date] = None,
+) -> dict:
+    """Drop in-between observations of games older than ``keep`` days (opening and close stay).
+
+    Works one game date at a time and commits after each, so a large first run holds no long
+    lock. ``oldest`` bounds the dates looked at (the daily task passes cutoff minus
+    CATCH_UP_DAYS); None sweeps every date. Without ``apply`` nothing is deleted.
+    """
+    from app.models.predictions_models import OddsLineSnapshot as S
+
+    keep = max(int(keep), MIN_KEEP_DAYS)
+    cutoff = today - timedelta(days=keep)
+    q = db.query(S.game_date).filter(S.game_date.isnot(None), S.game_date < cutoff)
+    if oldest is not None:
+        q = q.filter(S.game_date >= oldest)
+    dates = [d for (d,) in q.distinct().order_by(S.game_date)]
+    out = {
+        "apply": apply,
+        "keep_days": keep,
+        "cutoff": cutoff.isoformat(),
+        "dates": 0,
+        "rows_seen": 0,
+        "deleted": 0,
+    }
+    for d in dates:
+        rows = (
+            db.query(
+                S.id,
+                S.event_id,
+                S.market,
+                S.player_key,
+                S.book,
+                S.first_seen_at,
+                S.commence_time,
+            )
+            .filter(S.game_date == d)
+            .all()
+        )
+        ids = prune_ids(rows)
+        out["dates"] += 1
+        out["rows_seen"] += len(rows)
+        out["deleted"] += len(ids)
+        if apply and ids:
+            for i in range(0, len(ids), _DELETE_CHUNK):
+                db.query(S).filter(S.id.in_(ids[i : i + _DELETE_CHUNK])).delete(
+                    synchronize_session=False
+                )
+            db.commit()
+    return out

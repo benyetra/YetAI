@@ -34,6 +34,7 @@ celery_app = Celery(
         "app.tasks.league_vault_sync",
         "app.tasks.fair_price",
         "app.tasks.arbitrage",
+        "app.tasks.odds_retention",
     ],
 )
 
@@ -156,6 +157,14 @@ celery_app.conf.beat_schedule = {
     "fair-price-shadow-grade": {
         "task": "fair_price.shadow_grade",
         "schedule": crontab(hour=8, minute=30),  # ET (celery tz)
+        "options": {"expires": 10800},
+    },
+    # odds_line_snapshots retention: games older than ODDS_SNAPSHOT_KEEP_DAYS (default 45)
+    # keep only each book's opening and closing quote. No-op unless
+    # ODDS_SNAPSHOT_PRUNE_ENABLED is set. Runbook: docs/runbooks/odds-snapshot-retention.md.
+    "odds-snapshots-prune": {
+        "task": "odds_snapshots.prune",
+        "schedule": crontab(hour=4, minute=45),  # ET (celery tz)
         "options": {"expires": 10800},
     },
     "fair-price-fit-weights": {
