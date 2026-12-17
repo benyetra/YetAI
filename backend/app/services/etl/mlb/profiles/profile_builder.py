@@ -183,9 +183,19 @@ def aggregate_batter(
     }
 
 
-def load_pitches(prefix: str | None = None) -> pd.DataFrame:
-    """Load all parquet partitions listed in season manifests under prefix."""
+# Oldest data any window reads: 3yr_decay looks back 365 * 3 days from as_of.
+WINDOW_YEARS_BACK = 3
+
+
+def load_pitches(
+    prefix: str | None = None, since_year: int | None = None
+) -> pd.DataFrame:
+    """Load parquet partitions listed in season manifests under prefix.
+
+    ``since_year`` skips older seasons so a rebuild holds only the data its windows read.
+    """
     root = (prefix or base_prefix()).rstrip("/")
+    first_year = max(2018, since_year) if since_year else 2018
     frames: list[pd.DataFrame] = []
     if root.startswith("s3://"):
         import boto3
@@ -193,7 +203,7 @@ def load_pitches(prefix: str | None = None) -> pd.DataFrame:
         from urllib.parse import urlparse
 
         client = boto3.client("s3")
-        for year in range(2018, date.today().year + 1):
+        for year in range(first_year, date.today().year + 1):
             for part in read_manifest(year):
                 if not part.startswith("s3://"):
                     continue
@@ -213,6 +223,8 @@ def load_pitches(prefix: str | None = None) -> pd.DataFrame:
                 int(p.name.split("=")[1]) for p in base.glob("season=*") if p.is_dir()
             }
         for season in sorted(seasons):
+            if since_year and season < since_year:
+                continue
             for part in read_manifest(season):
                 p = Path(part)
                 if p.is_file():
@@ -304,7 +316,7 @@ def rebuild_all_profiles(
         PROFILE_VERSION,
         prefix,
     )
-    df = load_pitches(prefix)
+    df = load_pitches(prefix, since_year=as_of.year - WINDOW_YEARS_BACK)
     if df.empty:
         logger.warning("no pitch data loaded for profile rebuild")
         return {
