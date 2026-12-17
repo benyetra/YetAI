@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from datetime import date
 
@@ -23,7 +24,17 @@ def main() -> int:
         default=None,
         help="Override MLB_STATCAST_S3_PREFIX for pitch parquet",
     )
+    p.add_argument(
+        "--force",
+        action="store_true",
+        help="Run even when MLB_JOBS_ENABLED is not true (off-season)",
+    )
     args = p.parse_args()
+    # Off-season the Railway cron would load years of pitches and write a full set of
+    # snapshots identical to yesterday's. Same switch as the MLB beat jobs (AGENTS.md).
+    if not args.force and os.getenv("MLB_JOBS_ENABLED", "false").lower() != "true":
+        logger.info("MLB_JOBS_ENABLED is not true: off-season, skipping rebuild")
+        return 0
     as_of = date.fromisoformat(args.as_of) if args.as_of else date.today()
     counts = rebuild_all_profiles(as_of_date=as_of, prefix=args.prefix)
     logger.info("rebuild complete as_of=%s counts=%s", as_of, counts)

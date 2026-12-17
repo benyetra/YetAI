@@ -49,3 +49,61 @@ def test_aggregate_batter_whiff_shrunk():
     assert prof is not None
     assert "whiff_by_pitch" in prof
     assert "FF" in prof["whiff_by_pitch"] or "SL" in prof["whiff_by_pitch"]
+
+
+def test_load_pitches_skips_seasons_older_than_since_year(tmp_path, monkeypatch):
+    from app.services.etl.mlb.profiles import profile_builder as pb
+
+    for season in (2019, 2022, 2023, 2025):
+        d = tmp_path / f"season={season}"
+        d.mkdir()
+        f = d / "part.parquet"
+        pd.DataFrame({"season": [season]}).to_parquet(f)
+        (d / "_manifest.json").write_text("{}")
+    monkeypatch.setattr(
+        pb,
+        "read_manifest",
+        lambda season: [str(tmp_path / f"season={season}" / "part.parquet")],
+    )
+    every = pb.load_pitches(str(tmp_path))
+    assert sorted(every["season"]) == [2019, 2022, 2023, 2025]
+    recent = pb.load_pitches(str(tmp_path), since_year=2022)
+    assert sorted(recent["season"]) == [2022, 2023, 2025]
+
+
+def test_rebuild_loads_only_the_seasons_its_windows_read(monkeypatch):
+    from app.services.etl.mlb.profiles import profile_builder as pb
+
+    seen = {}
+
+    def fake_load(prefix=None, since_year=None):
+        seen["since_year"] = since_year
+        return pd.DataFrame()
+
+    monkeypatch.setattr(pb, "load_pitches", fake_load)
+    pb.rebuild_all_profiles(as_of_date=date(2026, 7, 1))
+    # 3yr_decay reaches back 3 * 365 days from 2026-07-01, into 2023.
+    assert seen["since_year"] == 2023
+
+
+def test_rebuild_script_skips_off_season(monkeypatch):
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "mlb_rebuild_profiles.py"
+    spec = importlib.util.spec_from_file_location("mlb_rebuild_profiles_cli", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    calls = []
+    monkeypatch.setattr(
+        mod, "rebuild_all_profiles", lambda **kw: calls.append(kw) or {}
+    )
+    monkeypatch.delenv("MLB_JOBS_ENABLED", raising=False)
+    monkeypatch.setattr(sys, "argv", ["mlb_rebuild_profiles.py"])
+    assert mod.main() == 0 and calls == []
+    monkeypatch.setattr(sys, "argv", ["mlb_rebuild_profiles.py", "--force"])
+    assert mod.main() == 0 and len(calls) == 1
+    monkeypatch.setenv("MLB_JOBS_ENABLED", "true")
+    monkeypatch.setattr(sys, "argv", ["mlb_rebuild_profiles.py"])
+    assert mod.main() == 0 and len(calls) == 2
