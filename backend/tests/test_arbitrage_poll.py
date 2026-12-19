@@ -161,11 +161,13 @@ def test_sms_capped_per_scan(env):
         ArbOpportunity(id=i, dedupe_key=str(i), sport_key="basketball_nba", event_id="e", home_team="H",
                        away_team="A", commence_time=NOW, market="h2h", edge_pct=e, legs=[],
                        first_seen_at=NOW, last_seen_at=NOW)
-        for i, e in enumerate([1.5, 3.0, 2.0, 1.1])
+        for i, e in enumerate([4.0, 6.0, 5.0, 3.5, 3.4])
     ]  # fmt: skip
-    assert notify.notify_new(env.db, rows) == 4
+    assert (
+        notify.notify_new(env.db, rows) == 4
+    )  # 3.4 is under the 3.5 default; 3.5 itself counts
     assert len(env.sms) == notify.SMS_MAX_PER_SCAN  # one opted-in admin, best two arbs
-    assert "3.00%" in env.sms[0][1] or "3.00%" in env.sms[1][1]
+    assert "6.00%" in env.sms[0][1] or "6.00%" in env.sms[1][1]
 
 
 def test_redis_down_skips_poll_still_scans(env, monkeypatch):
@@ -220,3 +222,10 @@ def test_api_process_relays_arbitrage_message_to_each_socket():
     raw = json.dumps({"user_ids": ["1", "3"], "message": msg}).encode()
     asyncio.run(AdminNotificationSubscriber(send_fn=send)._relay(raw))
     assert sent == [(msg, "1"), (msg, "3")]
+
+
+def test_notify_min_edge_default(monkeypatch):
+    from app.services.arbitrage import notify
+
+    monkeypatch.delenv("ARB_NOTIFY_MIN_EDGE", raising=False)
+    assert notify._min_edge() == 3.5

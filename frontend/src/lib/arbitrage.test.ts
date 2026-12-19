@@ -106,7 +106,9 @@ describe('books', () => {
 describe('exchanges', () => {
   it('offers Kalshi and Polymarket US in the books filter, with labels', () => {
     expect(ARB_BOOKS).toEqual(expect.arrayContaining(['kalshi', 'polymarket_us']));
-    expect(ARB_BOOKS).toHaveLength(10);
+    expect(ARB_BOOKS).toHaveLength(8);
+    expect(ARB_BOOKS).not.toEqual(expect.arrayContaining(['betrivers']));
+    expect(ARB_BOOKS).not.toEqual(expect.arrayContaining(['novig']));
     expect(bookLabel('kalshi')).toBe('Kalshi');
     expect(bookLabel('polymarket_us')).toBe('Polymarket');
   });

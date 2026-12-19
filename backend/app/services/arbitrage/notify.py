@@ -36,7 +36,7 @@ def _publish_ws(message: dict, user_ids: list) -> None:
 
 
 def _min_edge() -> float:
-    return float(os.getenv("ARB_NOTIFY_MIN_EDGE", "1.0"))
+    return float(os.getenv("ARB_NOTIFY_MIN_EDGE", "3.5"))
 
 
 def _eligible_users(db) -> list:
