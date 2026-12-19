@@ -51,8 +51,7 @@ export const ARB_SPORTS: Array<{ key: string; label: string }> = [
 
 /** Odds API bookmaker keys, sent as-is in `books=`. Pinnacle is reference-only and never a leg. */
 export const ARB_BOOKS = [
-  'draftkings', 'fanduel', 'betmgm', 'williamhill_us', 'espnbet', 'betrivers', 'hardrockbet', 'novig', 'kalshi',
-  'polymarket_us',
+  'draftkings', 'fanduel', 'betmgm', 'williamhill_us', 'espnbet', 'hardrockbet', 'kalshi', 'polymarket_us',
 ];
 
 export const BOOK_LABELS: Record<string, string> = {

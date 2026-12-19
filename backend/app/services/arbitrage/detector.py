@@ -13,6 +13,14 @@ MARKETS = ("h2h", "spreads", "totals")
 # polymarket_us: 0.11 is its app/web tier 1 (docs.polymarket.us/fees, read 2026-12-10).
 # kalshi: 0.07 is the commonly cited general rate, NOT confirmed from Kalshi's own schedule.
 DEFAULT_BOOK_FEES = "kalshi:0.07,polymarket_us:0.11,polymarket:0.05"
+# Books never used as a leg. Other jobs still store their quotes, so the poller's list alone is not enough.
+DEFAULT_EXCLUDED_BOOKS = "betrivers,novig"
+
+
+def excluded_books() -> frozenset:
+    """ARB_EXCLUDED_BOOKS ("book,book"); unset uses DEFAULT_EXCLUDED_BOOKS, empty excludes none."""
+    raw = os.getenv("ARB_EXCLUDED_BOOKS", DEFAULT_EXCLUDED_BOOKS)
+    return frozenset(b.strip().lower() for b in raw.split(",") if b.strip())
 
 
 def book_fees() -> dict:
@@ -120,13 +128,14 @@ def find_arbs(
         max_edge_pct = float(os.getenv("ARB_MAX_EDGE_PCT", "15"))
 
     fees = book_fees()
+    skip_books = REFERENCE_ONLY_BOOKS | excluded_books()
 
     def dec(q: Quote) -> float:
         return net_decimal(american_to_decimal(q.price_american), fees.get(q.book, 0.0))
 
     groups: dict = defaultdict(list)
     for q in quotes:
-        if q.book in REFERENCE_ONLY_BOOKS or q.commence_time <= now:
+        if q.book in skip_books or q.commence_time <= now:
             continue
         if (now - q.last_seen_at).total_seconds() > max_age_s:
             continue

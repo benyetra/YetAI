@@ -124,6 +124,18 @@ def test_reference_book_dropped():
     assert find_arbs([q("home", "pinnacle", 110), q("away", "b", 105)], NOW) == []
 
 
+def test_excluded_books_dropped(monkeypatch):
+    monkeypatch.delenv("ARB_EXCLUDED_BOOKS", raising=False)
+    for book in ("betrivers", "novig"):
+        assert find_arbs([q("home", book, 110), q("away", "b", 105)], NOW) == []
+    # the best remaining price is used instead of the excluded one
+    quotes = [q("home", "novig", 150), q("home", "a", 110), q("away", "b", 105)]
+    (a,) = find_arbs(quotes, NOW)
+    assert {x["book"] for x in a["legs"]} == {"a", "b"}
+    monkeypatch.setenv("ARB_EXCLUDED_BOOKS", "")
+    assert len(find_arbs([q("home", "novig", 110), q("away", "b", 105)], NOW)) == 1
+
+
 def test_same_book_dropped():
     assert find_arbs([q("home", "a", 110), q("away", "a", 105)], NOW) == []
 

@@ -41,7 +41,7 @@ Set `ARBITRAGE_ENABLED=admin` on the API and worker/beat, optionally raise `ARB_
   `AdminNotificationSubscriber` relays them to `/ws/{user_id}` sockets. If that subscriber is down, only SMS
   and the REST endpoint deliver.
 - Snapshots do not store draws, so 3-way h2h never fires from stored data.
-- novig and prophetx are included in the book list.
+- prophetx is not polled. betrivers and novig are excluded entirely (see Books and exchange fees).
 
 ## Pacing and SMS cap
 
@@ -58,8 +58,12 @@ scanned for free from snapshots that existing jobs write, but those are refreshe
 
 ## Books and exchange fees
 
-`ARB_BOOKS` (default: fanduel, draftkings, betmgm, williamhill_us, espnbet, betrivers, hardrockbet, novig,
-kalshi, polymarket_us) is what the poller asks for. Keep it at 10 or fewer: an 11th book doubles the credits.
+`ARB_BOOKS` (default: fanduel, draftkings, betmgm, williamhill_us, espnbet, hardrockbet, kalshi, polymarket_us)
+is what the poller asks for. Keep it at 10 or fewer: an 11th book doubles the credits.
+
+`ARB_EXCLUDED_BOOKS` (default `betrivers,novig`) lists books the detector never uses as a leg. Other jobs (NBA
+lines) still store quotes from them, so leaving a book out of `ARB_BOOKS` alone does not keep it out of arbs.
+Set it to an empty string to exclude none.
 
 Exchange prices are quoted before fees, so the detector prices each leg after the taker fee
 `rate * p * (1 - p)` per $1 contract. `ARB_BOOK_FEES` (default `kalshi:0.07,polymarket_us:0.11,polymarket:0.05`)

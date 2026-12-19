@@ -25,10 +25,10 @@ CONTRACT_SPORTS = (
     "americanfootball_ncaaf",
     "basketball_ncaab",
 )
-# Ten books bill as one region. Bettable books only: pinnacle (reference) would waste a slot.
+# Up to ten books bill as one region. Bettable books only: pinnacle (reference) would waste a slot.
+# betrivers and novig are not polled and never form a leg (detector.ARB_EXCLUDED_BOOKS).
 DEFAULT_ARB_BOOKS = (
-    "fanduel,draftkings,betmgm,williamhill_us,espnbet,"
-    "betrivers,hardrockbet,novig,kalshi,polymarket_us"
+    "fanduel,draftkings,betmgm,williamhill_us,espnbet,hardrockbet,kalshi,polymarket_us"
 )
 DEFAULT_POLL_SPORTS = "basketball_nba,americanfootball_nfl"
 POLL_COST = 3  # h2h,spreads,totals x 1 region
