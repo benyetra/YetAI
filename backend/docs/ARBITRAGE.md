@@ -14,7 +14,7 @@ polls The Odds API (the snapshot hook stores the rows), then scans stored `odds_
 | ARB_DAILY_CREDIT_BUDGET | 150 | own daily cap (credits, UTC day, budget group `arbitrage`) |
 | ARB_MAX_QUOTE_AGE_SECONDS | 600 | quotes older than this are ignored |
 | ARB_MAX_EDGE_PCT | 15 | edges above this are treated as bad data |
-| ARB_NOTIFY_MIN_EDGE | 1.0 | min edge % for websocket/SMS |
+| ARB_NOTIFY_MIN_EDGE | 3.5 | min edge % for websocket/SMS |
 
 ## Credits
 
