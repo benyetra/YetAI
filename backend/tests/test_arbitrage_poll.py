@@ -163,7 +163,9 @@ def test_sms_capped_per_scan(env):
                        first_seen_at=NOW, last_seen_at=NOW)
         for i, e in enumerate([4.0, 6.0, 5.0, 3.5, 3.4])
     ]  # fmt: skip
-    assert notify.notify_new(env.db, rows) == 4  # 3.4 is under the 3.5 default; 3.5 itself counts
+    assert (
+        notify.notify_new(env.db, rows) == 4
+    )  # 3.4 is under the 3.5 default; 3.5 itself counts
     assert len(env.sms) == notify.SMS_MAX_PER_SCAN  # one opted-in admin, best two arbs
     assert "6.00%" in env.sms[0][1] or "6.00%" in env.sms[1][1]
 
