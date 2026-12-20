@@ -23,7 +23,7 @@ from app.services.auto_pick.record_gate import all_key_rows
 
 
 def dry_run(db, slate_date: date, now: datetime | None = None, providers=None) -> dict:
-    """Would-publish picks + drop summary for ``slate_date`` (default now = the morning run, 13:30 ET)."""
+    """Would-publish picks + drop summary for ``slate_date`` (default now = the morning run, 12:30 ET)."""
     if now is None:
         now = to_naive_utc(datetime.combine(slate_date, MORNING_RUN_ET, tzinfo=EASTERN))
     if providers is None:

@@ -27,14 +27,14 @@ def test_latest_refresh_start_by_et_time():
     assert latest_refresh_start(_utc(6, 0)) == datetime(
         2026, 5, 21, 22, 30
     )  # 02:00 ET -> 18:30
-    assert latest_refresh_start(_utc(15, 0)) == _utc(7, 30)  # 11:00 ET -> 03:30 ET
-    assert latest_refresh_start(_utc(17, 30)) == _utc(16, 0)  # 13:30 ET -> 12:00 ET
+    assert latest_refresh_start(_utc(14, 30)) == _utc(7, 30)  # 10:30 ET -> 03:30 ET
+    assert latest_refresh_start(_utc(16, 30)) == _utc(15, 0)  # 12:30 ET -> 11:00 ET
     assert latest_refresh_start(_utc(22, 0)) == _utc(21, 0)  # 18:00 ET -> 17:00 ET
     assert latest_refresh_start(_utc(23, 0)) == _utc(22, 30)  # 19:00 ET -> 18:30 ET
 
 
 def test_latest_refresh_start_is_exact_at_the_start_and_handles_winter_time():
-    assert latest_refresh_start(_utc(16, 0)) == _utc(16, 0)  # 12:00 ET sharp
+    assert latest_refresh_start(_utc(15, 0)) == _utc(15, 0)  # 11:00 ET sharp
     # 2026-11-17 is EST (UTC-5): 03:30 ET = 08:30 UTC.
     assert latest_refresh_start(datetime(2026, 11, 17, 9, 0)) == datetime(
         2026, 11, 17, 8, 30
@@ -48,7 +48,7 @@ def test_latest_refresh_start_accepts_aware_now():
     assert latest_refresh_start(aware) == _utc(21, 0)
 
 
-NOW = _utc(17, 30)  # 13:30 ET; latest refresh started 16:00 UTC
+NOW = _utc(16, 30)  # 12:30 ET; latest refresh started 15:00 UTC
 
 
 def _gate(projected_at=..., now=NOW, **kw):
@@ -58,12 +58,12 @@ def _gate(projected_at=..., now=NOW, **kw):
 
 
 def test_projection_older_than_latest_refresh_is_stale():
-    assert _gate(_utc(15, 59)) == "stale_line"
+    assert _gate(_utc(14, 59)) == "stale_line"
 
 
 def test_projection_after_the_refresh_start_is_fresh():
-    assert _gate(_utc(16, 1)) is None
-    assert _gate(_utc(16, 0)) is None  # at the start: the refresh wrote it
+    assert _gate(_utc(15, 1)) is None
+    assert _gate(_utc(15, 0)) is None  # at the start: the refresh wrote it
 
 
 def test_projection_older_than_three_hours_is_stale_even_after_a_refresh_start():
@@ -81,8 +81,8 @@ def test_missing_timestamp_is_stale_but_missing_key_is_not_checked():
 def test_aware_projected_at_is_accepted():
     from datetime import timezone
 
-    assert _gate(datetime(2026, 5, 22, 16, 30, tzinfo=timezone.utc)) is None
-    assert _gate(datetime(2026, 5, 22, 15, 0, tzinfo=timezone.utc)) == "stale_line"
+    assert _gate(datetime(2026, 5, 22, 15, 30, tzinfo=timezone.utc)) is None
+    assert _gate(datetime(2026, 5, 22, 14, 0, tzinfo=timezone.utc)) == "stale_line"
 
 
 def test_fresh_false_skips_the_check():
@@ -137,10 +137,10 @@ def test_no_pick_run_starts_inside_an_nba_refresh_window():
             assert not 0 <= gap < 60, (run, start)
 
 
-def test_auto_pick_runs_at_1330_reserving_one_and_1800():
+def test_auto_pick_runs_at_1230_reserving_one_and_1800():
     beat = _beat()
-    assert (MORNING_RUN_ET, EVENING_RUN_ET) == (time(13, 30), time(18, 0))
-    assert beat["daily"] == [[13], [30]] and beat["topup"] == [[18], [0]]
+    assert (MORNING_RUN_ET, EVENING_RUN_ET) == (time(12, 30), time(18, 0))
+    assert beat["daily"] == [[12], [30]] and beat["topup"] == [[18], [0]]
     assert beat["daily_kwargs"] == {"reserve_slots": 1}
     assert "expires" in beat["daily_opts"] and "expires" in beat["topup_opts"]
 

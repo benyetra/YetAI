@@ -121,7 +121,7 @@ celery_app.conf.beat_schedule = {
     },
     "nba-pregame-refresh": {
         "task": "app.tasks.etl_pipeline.run_nba_pregame_refresh",
-        "schedule": crontab(hour=[12, 17], minute=0),  # ET (celery tz)
+        "schedule": crontab(hour=[11, 17], minute=0),  # ET (celery tz)
         "options": {"expires": 7200},
     },
     # Lineups are due 30 minutes before a 19:00 ET tip, so this re-run picks up late
@@ -199,8 +199,8 @@ celery_app.conf.beat_schedule = {
     },
     # Gameday late availability — refresh QB/kicker boards as Q→Out locks in,
     # then reprice spreads/totals (QB-out ±3.5). Horizon matches game lines (14d).
-    # Sun 10:00 / 12:30 / 15:30 ET; Mon 17:00 / 18:15 MNF; Thu 10:00 / 17:00 / 19:00 TNF;
-    # Sat 12:30.
+    # Sun 10:00 / 11:30 / 15:30 ET; Mon 17:00 / 18:15 MNF; Thu 10:00 / 17:00 / 19:00 TNF;
+    # Sat 11:30. The 11:30 runs finish before the 12:30 auto-pick run (13:00 kickoffs).
     "nfl-gameday-availability-sun-am": {
         "task": "app.tasks.etl_pipeline.run_nfl_gameday_availability",
         "schedule": crontab(hour=10, minute=0, day_of_week="0"),
@@ -208,7 +208,7 @@ celery_app.conf.beat_schedule = {
     },
     "nfl-gameday-availability-sun-mid": {
         "task": "app.tasks.etl_pipeline.run_nfl_gameday_availability",
-        "schedule": crontab(hour=12, minute=30, day_of_week="0"),
+        "schedule": crontab(hour=11, minute=30, day_of_week="0"),
         "options": {"expires": 7200},
     },
     "nfl-gameday-availability-sun-pm": {
@@ -248,7 +248,7 @@ celery_app.conf.beat_schedule = {
     },
     "nfl-gameday-availability-sat": {
         "task": "app.tasks.etl_pipeline.run_nfl_gameday_availability",
-        "schedule": crontab(hour=12, minute=30, day_of_week="6"),
+        "schedule": crontab(hour=11, minute=30, day_of_week="6"),
         "options": {"expires": 7200},
     },
     # NFL Streak Finder board (no Odds API credits); NFL_STREAK_FINDER_ENABLED gates it
@@ -411,7 +411,8 @@ celery_app.conf.beat_schedule["arbitrage-poll-and-scan"] = {
 
 if auto_picks_enabled():
     # Celery timezone is America/New_York: these are ET wall times. Each run follows an NBA
-    # refresh (12:00 and 17:00) by enough time for it to finish, so picks use fresh prices.
+    # refresh (11:00 and 17:00) by enough time for it to finish, so picks use fresh prices.
+    # The morning run is 12:30 ET so 13:00 NFL kickoffs and afternoon NBA tips are included.
     # The morning run leaves one slot for the evening run, which fills the day to the cap.
     celery_app.conf.beat_schedule["auto_pick_yetai_bets_daily"] = {
         "task": "auto_pick.yetai_bets",

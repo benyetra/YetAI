@@ -6,17 +6,18 @@ from zoneinfo import ZoneInfo
 
 EASTERN = ZoneInfo("America/New_York")
 # ET wall times of the two beat runs (celery_app.py schedules them). Each sits after a
-# NBA refresh start with time for it to finish: the 12:00 refresh has 90 minutes before the
+# NBA refresh start with time for it to finish: the 11:00 refresh has 90 minutes before the
 # morning run, the 17:00 refresh has 60 before the evening run (tips are 19:00+ ET, so the
-# 20-minute start buffer still holds). The morning run uses EVENING_RUN_ET to decide whether
+# 20-minute start buffer still holds). The morning run is 12:30 so 13:00 NFL kickoffs and
+# afternoon NBA tips are still open (20-minute start buffer). The morning run uses EVENING_RUN_ET to decide whether
 # holding a slot back is worthwhile.
-MORNING_RUN_ET = time(13, 30)
+MORNING_RUN_ET = time(12, 30)
 EVENING_RUN_ET = time(18, 0)
 
-# ET start times of the NBA projection refreshes (the 03:30 pipeline, the 12:00 / 17:00
+# ET start times of the NBA projection refreshes (the 03:30 pipeline, the 11:00 / 17:00
 # pregame refreshes and the 18:30 late-scratch refresh, which runs after both pick runs).
 # Must equal every NBA refresh beat entry in celery_app.py; a test fails on drift.
-NBA_REFRESH_STARTS_ET = (time(3, 30), time(12, 0), time(17, 0), time(18, 30))
+NBA_REFRESH_STARTS_ET = (time(3, 30), time(11, 0), time(17, 0), time(18, 30))
 # NHL: the 05:00 pipeline and the pregame refresh at :45 of even hours 10-20 (a refresh only
 # rewrites games starting within ~3 h, so a later game keeps its older, stale-for-picks row).
 NHL_REFRESH_STARTS_ET = (time(5, 0),) + tuple(time(h, 45) for h in range(10, 21, 2))
@@ -24,10 +25,10 @@ NHL_REFRESH_STARTS_ET = (time(5, 0),) + tuple(time(h, 45) for h in range(10, 21,
 # (Mon=0 ... Sun=6). Each must equal a beat entry in celery_app.py; a test fails on drift.
 NFL_DAILY_REFRESH_STARTS_ET = (time(4, 30),)
 NFL_WEEKDAY_REFRESH_STARTS_ET: dict[int, tuple] = {
-    6: (time(10, 0), time(12, 30), time(15, 30)),  # Sunday
+    6: (time(10, 0), time(11, 30), time(15, 30)),  # Sunday
     0: (time(17, 0), time(18, 15)),  # Monday
     3: (time(10, 0), time(17, 0), time(19, 0)),  # Thursday
-    5: (time(12, 30),),  # Saturday
+    5: (time(11, 30),),  # Saturday
 }
 # A priced projection older than this is not the line on the board any more.
 MAX_LINE_AGE = timedelta(hours=3)

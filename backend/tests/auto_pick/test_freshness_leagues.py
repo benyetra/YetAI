@@ -25,13 +25,13 @@ def _utc(et_hour, et_minute=0, day=SUNDAY):
 
 
 def test_nfl_sunday_latest_refresh_is_the_game_day_run():
-    assert latest_refresh_start(_utc(13, 30), "NFL") == _utc(12, 30)
+    assert latest_refresh_start(_utc(12, 30), "NFL") == _utc(11, 30)
     assert latest_refresh_start(_utc(18, 0), "NFL") == _utc(15, 30)
     # Tuesday has only the 04:30 pipeline
     tue = SUNDAY + timedelta(days=2)
     assert latest_refresh_start(_utc(13, 30, tue), "NFL") == _utc(4, 30, tue)
     # NBA at the same time keeps its own schedule
-    assert latest_refresh_start(_utc(13, 30), "NBA") == _utc(12, 0)
+    assert latest_refresh_start(_utc(12, 30), "NBA") == _utc(11, 0)
 
 
 def test_nhl_latest_refresh():
@@ -51,13 +51,13 @@ def _gate(league, projected_at, now):
 
 
 def test_stale_line_uses_the_candidates_league():
-    now = _utc(13, 30)
-    # Written by the NFL 12:30 refresh: fresh for NFL...
-    assert _gate("NFL", _utc(12, 35), now) is None
-    # ...but an NFL row from the 10:00 run is older than the 12:30 refresh.
+    now = _utc(12, 30)
+    # Written by the NFL 11:30 refresh: fresh for NFL...
+    assert _gate("NFL", _utc(11, 35), now) is None
+    # ...but an NFL row from the 10:00 run is older than the 11:30 refresh.
     assert _gate("NFL", _utc(10, 5), now) == "stale_line"
-    # An NHL row from the 12:45 refresh is fresh at 13:30; one from 05:00 is not.
-    assert _gate("NHL", _utc(12, 50), now) is None
+    # An NHL row from the 10:45 refresh is fresh at 12:30; one from 05:00 is not.
+    assert _gate("NHL", _utc(10, 50), now) is None
     assert _gate("NHL", _utc(5, 5), now) == "stale_line"
 
 

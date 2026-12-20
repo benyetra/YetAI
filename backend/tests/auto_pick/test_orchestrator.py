@@ -1,7 +1,7 @@
 """
 Tests for AutoPickOrchestrator (SQLite-backed, fake providers).
 
-Slate: 2026-05-22 ET. ``NOW`` is 11:00 ET = 15:00 UTC.
+Slate: 2026-05-22 ET. ``NOW`` is 10:30 ET = 14:30 UTC (after the 03:30 refresh, before 11:00).
 """
 
 import json
@@ -21,7 +21,7 @@ from app.services.auto_pick import orchestrator as orch_mod
 from app.services.auto_pick.candidate import BetCandidate, MarketType
 from app.services.auto_pick.orchestrator import AutoPickOrchestrator
 
-NOW = datetime(2026, 5, 22, 15, 0)
+NOW = datetime(2026, 5, 22, 14, 30)
 SLATE = date(2026, 5, 22)
 LATE = NOW + timedelta(hours=10)  # later games for top-up runs
 LEAGUES = ("NBA", "WNBA", "NFL", "MLB")
@@ -334,11 +334,11 @@ async def test_stores_selection_version_and_ev_decision(sqlite_db):
 
 @pytest.mark.asyncio
 async def test_stale_projection_is_dropped_fresh_and_keyless_are_not(sqlite_db):
-    fresh_at = datetime(2026, 5, 22, 16, 30)
-    now = datetime(2026, 5, 22, 17, 30)  # 13:30 ET, the 12:00 refresh started 16:00 UTC
+    fresh_at = datetime(2026, 5, 22, 15, 30)
+    now = datetime(2026, 5, 22, 16, 30)  # 12:30 ET, the 11:00 refresh started 15:00 UTC
     fresh, stale, keyless, missing = (_cand(i, commence=LATE) for i in (1, 2, 3, 4))
     fresh.projection_metadata["projected_at"] = fresh_at
-    stale.projection_metadata["projected_at"] = datetime(2026, 5, 22, 15, 59)
+    stale.projection_metadata["projected_at"] = datetime(2026, 5, 22, 14, 59)
     missing.projection_metadata["projected_at"] = None
     result = await _run(sqlite_db, [fresh, stale, keyless, missing], now=now)
     assert sorted(p.candidate.event_id for p in result.picks) == ["e1", "e3"]
@@ -474,7 +474,7 @@ def test_dry_run_cli_function_prints_json_and_rolls_back(sqlite_db, capsys):
 
     out = dry_run(sqlite_db, SLATE, providers=[_provider([_cand(1)])])
     json.dumps(out, default=str)
-    assert out["now_utc"] == "2026-05-22T17:30:00"  # 13:30 ET default (morning run)
+    assert out["now_utc"] == "2026-05-22T16:30:00"  # 12:30 ET default (morning run)
     (pick,) = out["would_publish"]
     assert pick["tier"] == "free" and pick["grading"]["market"] == "player_prop"
     assert sqlite_db.query(YetAIBet).count() == 0
