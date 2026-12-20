@@ -14,7 +14,7 @@ from app.services.auto_pick.orchestrator import AutoPickOrchestrator
 from app.services.yetai_grading import can_grade as _can_grade  # real gate
 from app.tasks.auto_pick import _build_providers
 
-NOW = datetime(2026, 5, 22, 15, 0)  # 11:00 ET
+NOW = datetime(2026, 5, 22, 14, 30)  # 10:30 ET (after the 03:30 refresh, before 11:00)
 DAY = date(2026, 5, 22)
 
 

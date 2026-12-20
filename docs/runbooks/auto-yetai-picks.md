@@ -10,10 +10,10 @@ API process's own scheduler every 30 min (`BetSchedulerService`, started in `mai
 
 ## Flow
 
-Celery beat (timezone `America/New_York`) fires `auto_pick.yetai_bets` at **13:30 ET** and **18:00 ET**
-(`candidate.MORNING_RUN_ET` / `EVENING_RUN_ET`). The NBA pregame refresh starts at 12:00 and 17:00 ET, so each run
+Celery beat (timezone `America/New_York`) fires `auto_pick.yetai_bets` at **12:30 ET** and **18:00 ET**
+(`candidate.MORNING_RUN_ET` / `EVENING_RUN_ET`). The NBA pregame refresh starts at 11:00 and 17:00 ET, so each run
 reads lines and prices that are at most a few hours old, and each refresh has 90 / 60 minutes to finish first.
-The 13:30 run passes `reserve_slots=1`: it publishes at most `max_picks_per_day - 1` picks (min 1). It reserves
+The 12:30 run passes `reserve_slots=1`: it publishes at most `max_picks_per_day - 1` picks (min 1). It reserves
 only if some gate-passing candidate would still be pickable at the evening run (unknown start times do not count);
 otherwise it fills to the cap now. The 18:00 run (`reserve_slots=0`, also the admin "fire now" default) fills the
 day to the cap. There is no fill-to-2 floor any more: zero picks is a normal day. Each run:
@@ -36,7 +36,7 @@ separate beat service. The worker reads every flag except the last row. The API 
 
 | Flag | Default | Effect |
 |---|---|---|
-| `AUTO_YETAI_PICKS_ENABLED` | on (unset = on) | Registers the 13:30 and 18:00 runs and the pending-expiry job in beat. `false` / `0` / `no` / `off` is the kill switch: no new picks. Settlement is unaffected. |
+| `AUTO_YETAI_PICKS_ENABLED` | on (unset = on) | Registers the 12:30 and 18:00 runs and the pending-expiry job in beat. `false` / `0` / `no` / `off` is the kill switch: no new picks. Settlement is unaffected. |
 | `AUTO_YETAI_PICKS_AUTO_PUBLISH` | `true` | `true`: picks go straight to `active`. `false`: legacy manual flow, picks are `pending_approval` until an admin approves them at `/admin/yetai-picks`. |
 | `AUTO_YETAI_PICKS_MIN_SCORE` | `55` | No effect on straight picks since selection rule ev-v1 (picks are ranked and gated by expected value). |
 | `AUTO_YETAI_PARLAY_ENABLED` | `false` | Also builds one 2-leg auto parlay (legs pass the same gates). |
@@ -127,7 +127,7 @@ A market (league, market, stat) must have earned its place on a record measured 
   on the latest date carry; older versions never mix in) that the selector would have considered, i.e. rows with a
   stored best price and consensus fair probability, inside the odds bounds, that pass the same EV gates, graded at
   `best_line` / `best_price`. It is every such row, not only the up-to-3 a day that the caps let through, and it
-  is the row's last write of the day (the 17:00 refresh overwrites the 12:00 one). This is
+  is the row's last write of the day (the 17:00 refresh overwrites the 11:00 one). This is
   the **shadow record**: while a market is withheld its candidates are not written anywhere, but the ETL keeps
   writing and grading these rows, so the record keeps building and the market can prove in. Nothing in it can reach
   a user or the public bets record. Rows with no stored price are left out, never valued at -110. Other markets'
@@ -210,8 +210,8 @@ excluded.
   ```
 
   Prints what would be published (selection, odds, score, tier, start time, grading block) and the drop summary.
-  It defaults `now` to 13:30 ET but runs with `reserve_slots=0`, so it shows evening / fire-now behaviour (up to
-  3 picks), not the 13:30 reserve behaviour.
+  It defaults `now` to 12:30 ET but runs with `reserve_slots=0`, so it shows evening / fire-now behaviour (up to
+  3 picks), not the 12:30 reserve behaviour.
 
 ### Add a source
 
@@ -259,8 +259,8 @@ latest start; a test fails if these drift from `celery_app.py`):
 
 | League | Refresh starts (ET) |
 |---|---|
-| NBA (and WNBA, MLB) | 03:30, 12:00, 17:00, 18:30; picks at 13:30 and 18:00 |
-| NFL | 04:30 daily; Sun 10:00, 12:30, 15:30; Mon 17:00, 18:15; Thu 10:00, 17:00, 19:00; Sat 12:30 |
+| NBA (and WNBA, MLB) | 03:30, 11:00, 17:00, 18:30; picks at 12:30 and 18:00 |
+| NFL | 04:30 daily; Sun 10:00, 11:30, 15:30; Mon 17:00, 18:15; Thu 10:00, 17:00, 19:00; Sat 11:30 |
 | NHL | 05:00, then :45 of even hours 10-20 (10:45 ... 20:45); a refresh rewrites only games starting within ~3 h, so a late game keeps its 05:00 row and is stale for picks |
 
 **How long each key needs to prove in.** Prove-in needs 100 gate-passing priced rows and 10 slate dates, ROI

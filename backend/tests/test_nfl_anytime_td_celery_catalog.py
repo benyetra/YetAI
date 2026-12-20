@@ -98,4 +98,4 @@ def test_gameday_availability_beat_and_catalog():
     thu_pm = beat["nfl-gameday-availability-thu-pm"]["schedule"]
     assert thu_pm.hour == {19} and thu_pm.minute == {0} and thu_pm.day_of_week == {4}
     sat = beat["nfl-gameday-availability-sat"]["schedule"]
-    assert sat.hour == {12} and sat.minute == {30} and sat.day_of_week == {6}
+    assert sat.hour == {11} and sat.minute == {30} and sat.day_of_week == {6}
