@@ -23,7 +23,7 @@ from tests.auto_pick import test_sources_nfl as nfl
 from tests.auto_pick import test_sources_nhl as nhl
 from tests.auto_pick.conftest import sqlite_db  # noqa: F401
 
-NBA_NOW = datetime(2026, 1, 15, 20, 0)  # 15:00 ET, tip 19:30 ET
+NBA_NOW = datetime(2026, 1, 15, 19, 0)  # 14:00 ET (within 3 h of the 11:00 refresh), tip 19:30 ET
 NHL_NOW = NBA_NOW  # puck drop 19:00 ET
 NFL_NOW = datetime(2026, 11, 15, 16, 0)  # Sunday 11:00 ET, kickoff 13:00 ET
 FACTORS = {"anchor": {"k": 0.1}, "model_margin": 4.0}
